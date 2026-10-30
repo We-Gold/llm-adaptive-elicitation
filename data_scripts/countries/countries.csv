@@ -1,0 +1,196 @@
+iso3,qid,fips,name,un_status
+AFG,Q889,af,Afghanistan,member
+AGO,Q916,ao,Angola,member
+ALB,Q222,al,Albania,member
+AND,Q228,an,Andorra,member
+ARE,Q878,ae,United Arab Emirates,member
+ARG,Q414,ar,Argentina,member
+ARM,Q399,am,Armenia,member
+ATG,Q781,ac,Antigua and Barbuda,member
+AUS,Q408,as,Australia,member
+AUT,Q40,au,Austria,member
+AZE,Q227,aj,Azerbaijan,member
+BDI,Q967,by,Burundi,member
+BEL,Q31,be,Belgium,member
+BEN,Q962,bn,Benin,member
+BFA,Q965,uv,Burkina Faso,member
+BGD,Q902,bg,Bangladesh,member
+BGR,Q219,bu,Bulgaria,member
+BHR,Q398,ba,Bahrain,member
+BHS,Q778,bf,The Bahamas,member
+BIH,Q225,bk,Bosnia and Herzegovina,member
+BLR,Q184,bo,Belarus,member
+BLZ,Q242,bh,Belize,member
+BOL,Q750,bl,Bolivia,member
+BRA,Q155,br,Brazil,member
+BRB,Q244,bb,Barbados,member
+BRN,Q921,bx,Brunei,member
+BTN,Q917,bt,Bhutan,member
+BWA,Q963,bc,Botswana,member
+CAF,Q929,ct,Central African Republic,member
+CAN,Q16,ca,Canada,member
+CHE,Q39,sz,Switzerland,member
+CHL,Q298,ci,Chile,member
+CHN,Q148,ch,People's Republic of China,member
+CIV,Q1008,iv,Ivory Coast,member
+CMR,Q1009,cm,Cameroon,member
+COD,Q974,cg,Democratic Republic of the Congo,member
+COG,Q971,cf,Republic of the Congo,member
+COL,Q739,co,Colombia,member
+COM,Q970,cn,Comoros,member
+CPV,Q1011,cv,Cape Verde,member
+CRI,Q800,cs,Costa Rica,member
+CUB,Q241,cu,Cuba,member
+CYP,Q229,cy,Cyprus,member
+CZE,Q213,ez,Czech Republic,member
+DEU,Q183,gm,Germany,member
+DJI,Q977,dj,Djibouti,member
+DMA,Q784,do,Dominica,member
+DNK,Q35,da,Denmark,member
+DOM,Q786,dr,Dominican Republic,member
+DZA,Q262,ag,Algeria,member
+ECU,Q736,ec,Ecuador,member
+EGY,Q79,eg,Egypt,member
+ERI,Q986,er,Eritrea,member
+ESP,Q29,sp,Spain,member
+EST,Q191,en,Estonia,member
+ETH,Q115,et,Ethiopia,member
+FIN,Q33,fi,Finland,member
+FJI,Q712,fj,Fiji,member
+FRA,Q142,fr,France,member
+FSM,Q702,fm,Federated States of Micronesia,member
+GAB,Q1000,gb,Gabon,member
+GBR,Q145,uk,United Kingdom,member
+GEO,Q230,gg,Georgia,member
+GHA,Q117,gh,Ghana,member
+GIN,Q1006,gv,Guinea,member
+GMB,Q1005,ga,The Gambia,member
+GNB,Q1007,pu,Guinea-Bissau,member
+GNQ,Q983,ek,Equatorial Guinea,member
+GRC,Q41,gr,Greece,member
+GRD,Q769,gj,Grenada,member
+GTM,Q774,gt,Guatemala,member
+GUY,Q734,gy,Guyana,member
+HND,Q783,ho,Honduras,member
+HRV,Q224,hr,Croatia,member
+HTI,Q790,ha,Haiti,member
+HUN,Q28,hu,Hungary,member
+IDN,Q252,id,Indonesia,member
+IND,Q668,in,India,member
+IRL,Q27,ei,Ireland,member
+IRN,Q794,ir,Iran,member
+IRQ,Q796,iz,Iraq,member
+ISL,Q189,ic,Iceland,member
+ISR,Q801,is,Israel,member
+ITA,Q38,it,Italy,member
+JAM,Q766,jm,Jamaica,member
+JOR,Q810,jo,Jordan,member
+JPN,Q17,ja,Japan,member
+KAZ,Q232,kz,Kazakhstan,member
+KEN,Q114,ke,Kenya,member
+KGZ,Q813,kg,Kyrgyzstan,member
+KHM,Q424,cb,Cambodia,member
+KIR,Q710,kr,Kiribati,member
+KNA,Q763,sc,Saint Kitts and Nevis,member
+KOR,Q884,ks,South Korea,member
+KWT,Q817,ku,Kuwait,member
+LAO,Q819,la,Laos,member
+LBN,Q822,le,Lebanon,member
+LBR,Q1014,li,Liberia,member
+LBY,Q1016,ly,Libya,member
+LCA,Q760,st,Saint Lucia,member
+LIE,Q347,ls,Liechtenstein,member
+LKA,Q854,ce,Sri Lanka,member
+LSO,Q1013,lt,Lesotho,member
+LTU,Q37,lh,Lithuania,member
+LUX,Q32,lu,Luxembourg,member
+LVA,Q211,lg,Latvia,member
+MAR,Q1028,mo,Morocco,member
+MCO,Q235,mn,Monaco,member
+MDA,Q217,md,Moldova,member
+MDG,Q1019,ma,Madagascar,member
+MDV,Q826,mv,Maldives,member
+MEX,Q96,mx,Mexico,member
+MHL,Q709,rm,Marshall Islands,member
+MKD,Q221,mk,North Macedonia,member
+MLI,Q912,ml,Mali,member
+MLT,Q233,mt,Malta,member
+MMR,Q836,bm,Myanmar,member
+MNE,Q236,mj,Montenegro,member
+MNG,Q711,mg,Mongolia,member
+MOZ,Q1029,mz,Mozambique,member
+MRT,Q1025,mr,Mauritania,member
+MUS,Q1027,mp,Mauritius,member
+MWI,Q1020,mi,Malawi,member
+MYS,Q833,my,Malaysia,member
+NAM,Q1030,wa,Namibia,member
+NER,Q1032,ng,Niger,member
+NGA,Q1033,ni,Nigeria,member
+NIC,Q811,nu,Nicaragua,member
+NLD,Q55,nl,Netherlands,member
+NOR,Q20,no,Norway,member
+NPL,Q837,np,Nepal,member
+NRU,Q697,nr,Nauru,member
+NZL,Q664,nz,New Zealand,member
+OMN,Q842,mu,Oman,member
+PAK,Q843,pk,Pakistan,member
+PAN,Q804,pm,Panama,member
+PER,Q419,pe,Peru,member
+PHL,Q928,rp,Philippines,member
+PLW,Q695,ps,Palau,member
+PNG,Q691,pp,Papua New Guinea,member
+POL,Q36,pl,Poland,member
+PRK,Q423,kn,North Korea,member
+PRT,Q45,po,Portugal,member
+PRY,Q733,pa,Paraguay,member
+PSE,Q219060,we gz,Palestine,observer
+QAT,Q846,qa,Qatar,member
+ROU,Q218,ro,Romania,member
+RUS,Q159,rs,Russia,member
+RWA,Q1037,rw,Rwanda,member
+SAU,Q851,sa,Saudi Arabia,member
+SDN,Q1049,su,Sudan,member
+SEN,Q1041,sg,Senegal,member
+SGP,Q334,sn,Singapore,member
+SLB,Q685,bp,Solomon Islands,member
+SLE,Q1044,sl,Sierra Leone,member
+SLV,Q792,es,El Salvador,member
+SMR,Q238,sm,San Marino,member
+SOM,Q1045,so,Somalia,member
+SRB,Q403,ri,Serbia,member
+SSD,Q958,od,South Sudan,member
+STP,Q1039,tp,São Tomé and Príncipe,member
+SUR,Q730,ns,Suriname,member
+SVK,Q214,lo,Slovakia,member
+SVN,Q215,si,Slovenia,member
+SWE,Q34,sw,Sweden,member
+SWZ,Q1050,wz,Eswatini,member
+SYC,Q1042,se,Seychelles,member
+SYR,Q858,sy,Syria,member
+TCD,Q657,cd,Chad,member
+TGO,Q945,to,Togo,member
+THA,Q869,th,Thailand,member
+TJK,Q863,ti,Tajikistan,member
+TKM,Q874,tx,Turkmenistan,member
+TLS,Q574,tt,Timor-Leste,member
+TON,Q678,tn,Tonga,member
+TTO,Q754,td,Trinidad and Tobago,member
+TUN,Q948,ts,Tunisia,member
+TUR,Q43,tu,Turkey,member
+TUV,Q672,tv,Tuvalu,member
+TZA,Q924,tz,Tanzania,member
+UGA,Q1036,ug,Uganda,member
+UKR,Q212,up,Ukraine,member
+URY,Q77,uy,Uruguay,member
+USA,Q30,us,United States,member
+UZB,Q265,uz,Uzbekistan,member
+VAT,Q237,vt,Vatican City,observer
+VCT,Q757,vc,Saint Vincent and the Grenadines,member
+VEN,Q717,ve,Venezuela,member
+VNM,Q881,vm,Vietnam,member
+VUT,Q686,nh,Vanuatu,member
+WSM,Q683,ws,Samoa,member
+YEM,Q805,ym,Yemen,member
+ZAF,Q258,sf,South Africa,member
+ZMB,Q953,za,Zambia,member
+ZWE,Q954,zi,Zimbabwe,member

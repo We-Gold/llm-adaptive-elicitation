@@ -1,0 +1,444 @@
+id,question,group,source,rule,n_yes,n_no,n_unknown,yes_share
+population_lt_50000,"Does it have fewer than 50,000 people?",population,World Bank (Wikidata fallback),population < 50000,9,186,0,0.046
+population_lt_200000,"Does it have fewer than 200,000 people?",population,World Bank (Wikidata fallback),population < 200000,19,176,0,0.097
+population_lt_2e_06,Does it have fewer than 2 million people?,population,World Bank (Wikidata fallback),population < 2e+06,49,146,0,0.251
+population_gt_1e_07,Does it have more than 10 million people?,population,World Bank (Wikidata fallback),population > 1e+07,95,100,0,0.487
+population_gt_3e_07,Does it have more than 30 million people?,population,World Bank (Wikidata fallback),population > 3e+07,50,145,0,0.256
+population_gt_1e_08,Does it have more than 100 million people?,population,World Bank (Wikidata fallback),population > 1e+08,16,179,0,0.082
+population_gt_2e_08,Does it have more than 200 million people?,population,World Bank (Wikidata fallback),population > 2e+08,7,188,0,0.036
+area_lt_300,Is its total area less than 300 km²?,area,World Bank (Wikidata fallback),area < 300,8,187,0,0.041
+area_lt_500,Is its total area less than 500 km²?,area,World Bank (Wikidata fallback),area < 500,17,178,0,0.087
+area_lt_20000,"Is its total area less than 20,000 km²?",area,World Bank (Wikidata fallback),area < 20000,45,150,0,0.231
+area_gt_100000,"Is its total area more than 100,000 km²?",area,World Bank (Wikidata fallback),area > 100000,108,87,0,0.554
+area_gt_500000,"Is its total area more than 500,000 km²?",area,World Bank (Wikidata fallback),area > 500000,53,142,0,0.272
+area_gt_2e_06,Is its total area more than 2 million km²?,area,World Bank (Wikidata fallback),area > 2e+06,12,183,0,0.062
+population_density_lt_5,Does it have fewer than 5 people per km²?,population_density,World Bank,population_density < 5,9,185,1,0.046
+population_density_lt_10,Does it have fewer than 10 people per km²?,population_density,World Bank,population_density < 10,14,180,1,0.072
+population_density_lt_30,Does it have fewer than 30 people per km²?,population_density,World Bank,population_density < 30,43,151,1,0.222
+population_density_gt_100,Does it have more than 100 people per km²?,population_density,World Bank,population_density > 100,89,105,1,0.459
+population_density_gt_200,Does it have more than 200 people per km²?,population_density,World Bank,population_density > 200,51,143,1,0.263
+population_density_gt_500,Does it have more than 500 people per km²?,population_density,World Bank,population_density > 500,16,178,1,0.082
+population_density_gt_1000,"Does it have more than 1,000 people per km²?",population_density,World Bank,population_density > 1000,6,188,1,0.031
+gdp_lt_1e_09,Is its GDP less than $1 billion?,gdp,World Bank (Wikidata fallback),gdp < 1e+09,9,184,2,0.047
+gdp_lt_2e_09,Is its GDP less than $2 billion?,gdp,World Bank (Wikidata fallback),gdp < 2e+09,17,176,2,0.088
+gdp_lt_1e_10,Is its GDP less than $10 billion?,gdp,World Bank (Wikidata fallback),gdp < 1e+10,41,152,2,0.212
+gdp_gt_5e_10,Is its GDP more than $50 billion?,gdp,World Bank (Wikidata fallback),gdp > 5e+10,94,99,2,0.487
+gdp_gt_3e_11,Is its GDP more than $300 billion?,gdp,World Bank (Wikidata fallback),gdp > 3e+11,48,145,2,0.249
+gdp_gt_1e_12,Is its GDP more than $1 trillion?,gdp,World Bank (Wikidata fallback),gdp > 1e+12,21,172,2,0.109
+gdp_gt_2e_12,Is its GDP more than $2 trillion?,gdp,World Bank (Wikidata fallback),gdp > 2e+12,11,182,2,0.057
+gdp_per_capita_lt_1000,"Is its GDP per person less than $1,000?",gdp_per_capita,World Bank,gdp_per_capita < 1000,15,178,2,0.078
+gdp_per_capita_lt_3000,"Is its GDP per person less than $3,000?",gdp_per_capita,World Bank,gdp_per_capita < 3000,49,144,2,0.254
+gdp_per_capita_gt_10000,"Is its GDP per person more than $10,000?",gdp_per_capita,World Bank,gdp_per_capita > 10000,84,109,2,0.435
+gdp_per_capita_gt_30000,"Is its GDP per person more than $30,000?",gdp_per_capita,World Bank,gdp_per_capita > 30000,43,150,2,0.223
+gdp_per_capita_gt_50000,"Is its GDP per person more than $50,000?",gdp_per_capita,World Bank,gdp_per_capita > 50000,24,169,2,0.124
+gdp_per_capita_gt_100000,"Is its GDP per person more than $100,000?",gdp_per_capita,World Bank,gdp_per_capita > 100000,5,188,2,0.026
+tourist_arrivals_lt_20000,"Does it get fewer than 20,000 international tourist visits a year?",tourist_arrivals,World Bank,tourist_arrivals < 20000,8,179,8,0.043
+tourist_arrivals_lt_50000,"Does it get fewer than 50,000 international tourist visits a year?",tourist_arrivals,World Bank,tourist_arrivals < 50000,14,173,8,0.075
+tourist_arrivals_lt_300000,"Does it get fewer than 300,000 international tourist visits a year?",tourist_arrivals,World Bank,tourist_arrivals < 300000,47,140,8,0.251
+tourist_arrivals_gt_1e_06,Does it get more than 1 million international tourist visits a year?,tourist_arrivals,World Bank,tourist_arrivals > 1e+06,90,97,8,0.481
+tourist_arrivals_gt_3e_06,Does it get more than 3 million international tourist visits a year?,tourist_arrivals,World Bank,tourist_arrivals > 3e+06,48,139,8,0.257
+tourist_arrivals_gt_1e_07,Does it get more than 10 million international tourist visits a year?,tourist_arrivals,World Bank,tourist_arrivals > 1e+07,23,164,8,0.123
+tourist_arrivals_gt_3e_07,Does it get more than 30 million international tourist visits a year?,tourist_arrivals,World Bank,tourist_arrivals > 3e+07,11,176,8,0.059
+hdi_lt_0_45,Is its Human Development Index (HDI) below 0.45?,hdi,Wikidata,hdi < 0.45,8,182,5,0.042
+hdi_lt_0_5,Is its Human Development Index (HDI) below 0.5?,hdi,Wikidata,hdi < 0.5,17,173,5,0.089
+hdi_lt_0_6,Is its Human Development Index (HDI) below 0.6?,hdi,Wikidata,hdi < 0.6,48,142,5,0.253
+hdi_gt_0_75,Is its Human Development Index (HDI) above 0.75?,hdi,Wikidata,hdi > 0.75,88,102,5,0.463
+hdi_gt_0_85,Is its Human Development Index (HDI) above 0.85?,hdi,Wikidata,hdi > 0.85,44,146,5,0.232
+hdi_gt_0_9,Is its Human Development Index (HDI) above 0.9?,hdi,Wikidata,hdi > 0.9,28,162,5,0.147
+hdi_gt_0_95,Is its Human Development Index (HDI) above 0.95?,hdi,Wikidata,hdi > 0.95,4,186,5,0.021
+life_expectancy_lt_61,Is life expectancy there less than 61 years?,life_expectancy,World Bank (Wikidata fallback),life_expectancy < 61,9,185,1,0.046
+life_expectancy_lt_63,Is life expectancy there less than 63 years?,life_expectancy,World Bank (Wikidata fallback),life_expectancy < 63,17,177,1,0.088
+life_expectancy_lt_68,Is life expectancy there less than 68 years?,life_expectancy,World Bank (Wikidata fallback),life_expectancy < 68,50,144,1,0.258
+life_expectancy_gt_74,Is life expectancy there more than 74 years?,life_expectancy,World Bank (Wikidata fallback),life_expectancy > 74,93,101,1,0.479
+life_expectancy_gt_79,Is life expectancy there more than 79 years?,life_expectancy,World Bank (Wikidata fallback),life_expectancy > 79,44,150,1,0.227
+life_expectancy_gt_83,Is life expectancy there more than 83 years?,life_expectancy,World Bank (Wikidata fallback),life_expectancy > 83,18,176,1,0.093
+life_expectancy_gt_84,Is life expectancy there more than 84 years?,life_expectancy,World Bank (Wikidata fallback),life_expectancy > 84,8,186,1,0.041
+fertility_rate_lt_1,Is the average number of children per woman less than 1?,fertility_rate,World Bank,fertility_rate < 1,3,191,1,0.015
+fertility_rate_lt_1_5,Is the average number of children per woman less than 1.5?,fertility_rate,World Bank,fertility_rate < 1.5,56,138,1,0.289
+fertility_rate_gt_2,Is the average number of children per woman more than 2?,fertility_rate,World Bank,fertility_rate > 2,97,97,1,0.5
+fertility_rate_gt_3_5,Is the average number of children per woman more than 3.5?,fertility_rate,World Bank,fertility_rate > 3.5,44,150,1,0.227
+fertility_rate_gt_4,Is the average number of children per woman more than 4?,fertility_rate,World Bank,fertility_rate > 4,25,169,1,0.129
+fertility_rate_gt_4_5,Is the average number of children per woman more than 4.5?,fertility_rate,World Bank,fertility_rate > 4.5,12,182,1,0.062
+median_age_lt_18,Is the median age there less than 18 years?,median_age,CIA Factbook,median_age < 18,10,183,2,0.052
+median_age_lt_19,Is the median age there less than 19 years?,median_age,CIA Factbook,median_age < 19,15,178,2,0.078
+median_age_lt_24,Is the median age there less than 24 years?,median_age,CIA Factbook,median_age < 24,48,145,2,0.249
+median_age_gt_31,Is the median age there more than 31 years?,median_age,CIA Factbook,median_age > 31,99,94,2,0.513
+median_age_gt_40,Is the median age there more than 40 years?,median_age,CIA Factbook,median_age > 40,49,144,2,0.254
+median_age_gt_45,Is the median age there more than 45 years?,median_age,CIA Factbook,median_age > 45,16,177,2,0.083
+median_age_gt_46,Is the median age there more than 46 years?,median_age,CIA Factbook,median_age > 46,11,182,2,0.057
+population_65_plus_lt_2,Are fewer than 2% of its people aged 65 or older?,population_65_plus,World Bank,population_65_plus < 2,2,192,1,0.01
+population_65_plus_lt_3,Are fewer than 3% of its people aged 65 or older?,population_65_plus,World Bank,population_65_plus < 3,19,175,1,0.098
+population_65_plus_lt_4,Are fewer than 4% of its people aged 65 or older?,population_65_plus,World Bank,population_65_plus < 4,50,144,1,0.258
+population_65_plus_gt_8,Are more than 8% of its people aged 65 or older?,population_65_plus,World Bank,population_65_plus > 8,95,99,1,0.49
+population_65_plus_gt_16,Are more than 16% of its people aged 65 or older?,population_65_plus,World Bank,population_65_plus > 16,51,143,1,0.263
+population_65_plus_gt_21,Are more than 21% of its people aged 65 or older?,population_65_plus,World Bank,population_65_plus > 21,22,172,1,0.113
+population_65_plus_gt_23,Are more than 23% of its people aged 65 or older?,population_65_plus,World Bank,population_65_plus > 23,10,184,1,0.052
+urban_population_lt_25,Do fewer than 25% of its people live in cities and towns?,urban_population,World Bank,urban_population < 25,12,182,1,0.062
+urban_population_lt_30,Do fewer than 30% of its people live in cities and towns?,urban_population,World Bank,urban_population < 30,21,173,1,0.108
+urban_population_lt_40,Do fewer than 40% of its people live in cities and towns?,urban_population,World Bank,urban_population < 40,43,151,1,0.222
+urban_population_gt_65,Do more than 65% of its people live in cities and towns?,urban_population,World Bank,urban_population > 65,90,104,1,0.464
+urban_population_gt_80,Do more than 80% of its people live in cities and towns?,urban_population,World Bank,urban_population > 80,43,151,1,0.222
+urban_population_gt_90,Do more than 90% of its people live in cities and towns?,urban_population,World Bank,urban_population > 90,18,176,1,0.093
+urban_population_gt_95,Do more than 95% of its people live in cities and towns?,urban_population,World Bank,urban_population > 95,10,184,1,0.052
+internet_users_lt_15,Do fewer than 15% of its people use the internet?,internet_users,World Bank,internet_users < 15,7,187,1,0.036
+internet_users_lt_25,Do fewer than 25% of its people use the internet?,internet_users,World Bank,internet_users < 25,21,173,1,0.108
+internet_users_lt_50,Do fewer than 50% of its people use the internet?,internet_users,World Bank,internet_users < 50,50,144,1,0.258
+internet_users_gt_80,Do more than 80% of its people use the internet?,internet_users,World Bank,internet_users > 80,99,95,1,0.51
+internet_users_gt_90,Do more than 90% of its people use the internet?,internet_users,World Bank,internet_users > 90,54,140,1,0.278
+internet_users_gt_95,Do more than 95% of its people use the internet?,internet_users,World Bank,internet_users > 95,26,168,1,0.134
+forest_area_lt_5,Is less than 5% of its land covered by forest?,forest_area,World Bank,forest_area < 5,30,164,1,0.155
+forest_area_lt_10,Is less than 10% of its land covered by forest?,forest_area,World Bank,forest_area < 10,39,155,1,0.201
+forest_area_gt_30,Is more than 30% of its land covered by forest?,forest_area,World Bank,forest_area > 30,103,91,1,0.531
+forest_area_gt_50,Is more than 50% of its land covered by forest?,forest_area,World Bank,forest_area > 50,52,142,1,0.268
+forest_area_gt_65,Is more than 65% of its land covered by forest?,forest_area,World Bank,forest_area > 65,20,174,1,0.103
+forest_area_gt_75,Is more than 75% of its land covered by forest?,forest_area,World Bank,forest_area > 75,9,185,1,0.046
+coastline_gt_500,Does it have more than 500 km of coastline?,coastline,CIA Factbook,coastline > 500,93,101,1,0.479
+coastline_gt_2000,"Does it have more than 2,000 km of coastline?",coastline,CIA Factbook,coastline > 2000,54,140,1,0.278
+coastline_gt_5000,"Does it have more than 5,000 km of coastline?",coastline,CIA Factbook,coastline > 5000,23,171,1,0.119
+coastline_gt_10000,"Does it have more than 10,000 km of coastline?",coastline,CIA Factbook,coastline > 10000,12,182,1,0.062
+highest_point_lt_100,Is its highest point less than 100 m above sea level?,highest_point,CIA Factbook,highest_point < 100,8,183,4,0.042
+highest_point_lt_300,Is its highest point less than 300 m above sea level?,highest_point,CIA Factbook,highest_point < 300,17,174,4,0.089
+highest_point_lt_1000,"Is its highest point less than 1,000 m above sea level?",highest_point,CIA Factbook,highest_point < 1000,42,149,4,0.22
+highest_point_gt_2000,"Is its highest point more than 2,000 m above sea level?",highest_point,CIA Factbook,highest_point > 2000,115,76,4,0.602
+highest_point_gt_3000,"Is its highest point more than 3,000 m above sea level?",highest_point,CIA Factbook,highest_point > 3000,62,129,4,0.325
+highest_point_gt_5000,"Is its highest point more than 5,000 m above sea level?",highest_point,CIA Factbook,highest_point > 5000,26,165,4,0.136
+world_heritage_sites_gt_3,Does it have more than 3 UNESCO World Heritage Sites?,world_heritage_sites,CIA Factbook,world_heritage_sites > 3,92,77,26,0.544
+world_heritage_sites_gt_10,Does it have more than 10 UNESCO World Heritage Sites?,world_heritage_sites,CIA Factbook,world_heritage_sites > 10,32,137,26,0.189
+world_heritage_sites_gt_20,Does it have more than 20 UNESCO World Heritage Sites?,world_heritage_sites,CIA Factbook,world_heritage_sites > 20,16,153,26,0.095
+world_heritage_sites_gt_30,Does it have more than 30 UNESCO World Heritage Sites?,world_heritage_sites,CIA Factbook,world_heritage_sites > 30,9,160,26,0.053
+latitude_lt_25,Is its center south of 25°S?,latitude,Wikidata (coordinate location),latitude < -25,7,188,0,0.036
+latitude_lt_15,Is its center south of 15°S?,latitude,Wikidata (coordinate location),latitude < -15,19,176,0,0.097
+latitude_lt_0,Is its center south of the equator?,latitude,Wikidata (coordinate location),latitude < 0,40,155,0,0.205
+latitude_lt_5,Is its center south of 5°N?,latitude,Wikidata (coordinate location),latitude < 5,51,144,0,0.262
+latitude_gt_20,Is its center north of 20°N?,latitude,Wikidata (coordinate location),latitude > 20,90,105,0,0.462
+latitude_gt_40,Is its center north of 40°N?,latitude,Wikidata (coordinate location),latitude > 40,49,146,0,0.251
+latitude_gt_50,Is its center north of 50°N?,latitude,Wikidata (coordinate location),latitude > 50,17,178,0,0.087
+latitude_gt_55,Is its center north of 55°N?,latitude,Wikidata (coordinate location),latitude > 55,10,185,0,0.051
+longitude_lt_80,Is its center west of 80°W?,longitude,Wikidata (coordinate location),longitude < -80,12,183,0,0.062
+longitude_lt_70,Is its center west of 70°W?,longitude,Wikidata (coordinate location),longitude < -70,21,174,0,0.108
+longitude_lt_10,Is its center west of 10°W?,longitude,Wikidata (coordinate location),longitude < -10,45,150,0,0.231
+longitude_lt_0,Is its center west of the prime meridian?,longitude,Wikidata (coordinate location),longitude < 0,55,140,0,0.282
+longitude_gt_20,Is its center east of 20°E?,longitude,Wikidata (coordinate location),longitude > 20,99,96,0,0.508
+longitude_gt_50,Is its center east of 50°E?,longitude,Wikidata (coordinate location),longitude > 50,49,146,0,0.251
+longitude_gt_110,Is its center east of 110°E?,longitude,Wikidata (coordinate location),longitude > 110,19,176,0,0.097
+longitude_gt_140,Is its center east of 140°E?,longitude,Wikidata (coordinate location),longitude > 140,10,185,0,0.051
+capital_utc_offset_lt_5,Is its capital's standard time behind UTC-5?,capital_utc_offset,CIA Factbook,capital_utc_offset < -5,7,187,1,0.036
+capital_utc_offset_lt_4,Is its capital's standard time behind UTC-4?,capital_utc_offset,CIA Factbook,capital_utc_offset < -4,17,177,1,0.088
+capital_utc_offset_lt_0,Is its capital's standard time behind UTC?,capital_utc_offset,CIA Factbook,capital_utc_offset < 0,36,158,1,0.186
+capital_utc_offset_gt_1,Is its capital's standard time ahead of UTC+1?,capital_utc_offset,CIA Factbook,capital_utc_offset > 1,98,96,1,0.505
+capital_utc_offset_gt_3,Is its capital's standard time ahead of UTC+3?,capital_utc_offset,CIA Factbook,capital_utc_offset > 3,50,144,1,0.258
+capital_utc_offset_gt_8,Is its capital's standard time ahead of UTC+8?,capital_utc_offset,CIA Factbook,capital_utc_offset > 8,18,176,1,0.093
+capital_utc_offset_gt_11,Is its capital's standard time ahead of UTC+11?,capital_utc_offset,CIA Factbook,capital_utc_offset > 11,8,186,1,0.041
+mains_voltage_low,Does it use 100–127 volt mains electricity (like the US)?,mains_voltage,Wikidata,mains voltage < 150 V,25,167,3,0.13
+un_region_africa,Is it in Africa?,un_region,UN M49,m49_region == 'Africa',54,141,0,0.277
+un_region_americas,Is it in the Americas?,un_region,UN M49,m49_region == 'Americas',35,160,0,0.179
+un_region_asia,Is it in Asia?,un_region,UN M49,m49_region == 'Asia',48,147,0,0.246
+un_region_europe,Is it in Europe?,un_region,UN M49,m49_region == 'Europe',44,151,0,0.226
+un_region_oceania,Is it in Oceania?,un_region,UN M49,m49_region == 'Oceania',14,181,0,0.072
+un_subregion_australia_and_new_zealand,Is it in Australia and New Zealand?,un_subregion,UN M49,m49_subregion == 'Australia and New Zealand',2,193,0,0.01
+un_subregion_central_asia,Is it in Central Asia?,un_subregion,UN M49,m49_subregion == 'Central Asia',5,190,0,0.026
+un_subregion_eastern_asia,Is it in Eastern Asia?,un_subregion,UN M49,m49_subregion == 'Eastern Asia',5,190,0,0.026
+un_subregion_eastern_europe,Is it in Eastern Europe?,un_subregion,UN M49,m49_subregion == 'Eastern Europe',10,185,0,0.051
+un_subregion_latin_america_and_the_caribbean,Is it in Latin America and the Caribbean?,un_subregion,UN M49,m49_subregion == 'Latin America and the Caribbean',33,162,0,0.169
+un_subregion_melanesia,Is it in Melanesia?,un_subregion,UN M49,m49_subregion == 'Melanesia',4,191,0,0.021
+un_subregion_micronesia,Is it in Micronesia?,un_subregion,UN M49,m49_subregion == 'Micronesia',5,190,0,0.026
+un_subregion_northern_africa,Is it in Northern Africa?,un_subregion,UN M49,m49_subregion == 'Northern Africa',6,189,0,0.031
+un_subregion_northern_america,Is it in Northern America?,un_subregion,UN M49,m49_subregion == 'Northern America',2,193,0,0.01
+un_subregion_northern_europe,Is it in Northern Europe?,un_subregion,UN M49,m49_subregion == 'Northern Europe',10,185,0,0.051
+un_subregion_polynesia,Is it in Polynesia?,un_subregion,UN M49,m49_subregion == 'Polynesia',3,192,0,0.015
+un_subregion_south_eastern_asia,Is it in South-eastern Asia?,un_subregion,UN M49,m49_subregion == 'South-eastern Asia',11,184,0,0.056
+un_subregion_southern_asia,Is it in Southern Asia?,un_subregion,UN M49,m49_subregion == 'Southern Asia',9,186,0,0.046
+un_subregion_southern_europe,Is it in Southern Europe?,un_subregion,UN M49,m49_subregion == 'Southern Europe',15,180,0,0.077
+un_subregion_sub_saharan_africa,Is it in Sub-Saharan Africa?,un_subregion,UN M49,m49_subregion == 'Sub-Saharan Africa',48,147,0,0.246
+un_subregion_western_asia,Is it in Western Asia?,un_subregion,UN M49,m49_subregion == 'Western Asia',18,177,0,0.092
+un_subregion_western_europe,Is it in Western Europe?,un_subregion,UN M49,m49_subregion == 'Western Europe',9,186,0,0.046
+un_intermediate_region_caribbean,Is it in the Caribbean?,un_intermediate_region,UN M49,m49_intermediate_region == 'Caribbean',13,182,0,0.067
+un_intermediate_region_central_america,Is it in Central America?,un_intermediate_region,UN M49,m49_intermediate_region == 'Central America',8,187,0,0.041
+un_intermediate_region_eastern_africa,Is it in Eastern Africa?,un_intermediate_region,UN M49,m49_intermediate_region == 'Eastern Africa',18,177,0,0.092
+un_intermediate_region_middle_africa,Is it in Middle Africa?,un_intermediate_region,UN M49,m49_intermediate_region == 'Middle Africa',9,186,0,0.046
+un_intermediate_region_south_america,Is it in South America?,un_intermediate_region,UN M49,m49_intermediate_region == 'South America',12,183,0,0.062
+un_intermediate_region_southern_africa,Is it in Southern Africa?,un_intermediate_region,UN M49,m49_intermediate_region == 'Southern Africa',5,190,0,0.026
+un_intermediate_region_western_africa,Is it in Western Africa?,un_intermediate_region,UN M49,m49_intermediate_region == 'Western Africa',16,179,0,0.082
+continent_africa,Is any part of it in Africa?,continent,Wikidata,"'Africa' in wd_continent (Central America -> North America, Insular Oceania -> Oceania)",58,137,0,0.297
+continent_asia,Is any part of it in Asia?,continent,Wikidata,"'Asia' in wd_continent (Central America -> North America, Insular Oceania -> Oceania)",51,144,0,0.262
+continent_europe,Is any part of it in Europe?,continent,Wikidata,"'Europe' in wd_continent (Central America -> North America, Insular Oceania -> Oceania)",49,146,0,0.251
+continent_north_america,Is any part of it in North America?,continent,Wikidata,"'North America' in wd_continent (Central America -> North America, Insular Oceania -> Oceania)",24,171,0,0.123
+continent_oceania,Is any part of it in Oceania?,continent,Wikidata,"'Oceania' in wd_continent (Central America -> North America, Insular Oceania -> Oceania)",18,177,0,0.092
+continent_south_america,Is any part of it in South America?,continent,Wikidata,"'South America' in wd_continent (Central America -> North America, Insular Oceania -> Oceania)",13,182,0,0.067
+world_bank_region_east_asia_pacific,Does the World Bank group it under East Asia & Pacific?,world_bank_region,World Bank,wb_region == 'East Asia & Pacific',30,164,1,0.155
+world_bank_region_europe_central_asia,Does the World Bank group it under Europe & Central Asia?,world_bank_region,World Bank,wb_region == 'Europe & Central Asia',52,142,1,0.268
+world_bank_region_latin_america_caribbean,Does the World Bank group it under Latin America & Caribbean?,world_bank_region,World Bank,wb_region == 'Latin America & Caribbean',33,161,1,0.17
+world_bank_region_middle_east_north_africa_afghanistan_pakistan,"Does the World Bank group it under Middle East, North Africa, Afghanistan & Pakistan?",world_bank_region,World Bank,"wb_region == 'Middle East, North Africa, Afghanistan & Pakistan'",23,171,1,0.119
+world_bank_region_north_america,Does the World Bank group it under North America?,world_bank_region,World Bank,wb_region == 'North America',2,192,1,0.01
+world_bank_region_south_asia,Does the World Bank group it under South Asia?,world_bank_region,World Bank,wb_region == 'South Asia',6,188,1,0.031
+world_bank_region_sub_saharan_africa,Does the World Bank group it under Sub-Saharan Africa?,world_bank_region,World Bank,wb_region == 'Sub-Saharan Africa',48,146,1,0.247
+income_high,Does the World Bank classify it as high income?,income,World Bank,wb_income_level == 'High income',64,130,1,0.33
+income_upper_middle_or_high,Does the World Bank classify it as upper-middle income or higher?,income,World Bank,"wb_income_level in (Upper middle, High)",122,72,1,0.629
+income_low,Does the World Bank classify it as low income?,income,World Bank,wb_income_level == 'Low income',25,169,1,0.129
+un_least_developed,Is it on the UN's list of least developed countries?,un_status,UN M49,m49_least_developed == 'x',44,151,0,0.226
+un_small_island_developing,Is it a UN-listed small island developing state?,un_status,UN M49,m49_small_island_developing == 'x',37,158,0,0.19
+un_developed,Does the UN classify it as a developed country?,un_status,UN M49,m49_developed_developing == 'Developed',51,144,0,0.262
+un_observer,Is it a UN observer state rather than a full member?,un_status,pinned list,un_status == 'observer',2,193,0,0.01
+landlocked,Is it landlocked?,coast,CIA Factbook,coastline == 0 km,44,150,1,0.227
+no_land_borders,Does it have no land borders at all?,coast,CIA Factbook,land boundaries == 0 km,37,157,1,0.191
+island_country,Is it an island country?,coast,Wikidata,'island country' in wd_instance_of,44,151,0,0.226
+drives_left,Do people there drive on the left?,driving,Wikidata,wd_driving_side == 'left',54,141,0,0.277
+borders_afg,Does it share a land border with Afghanistan?,land_border,Wikidata + CIA Factbook,AFG in wd_shares_border_with and named in fb_land_boundaries__border_countries,6,189,0,0.031
+borders_alb,Does it share a land border with Albania?,land_border,Wikidata + CIA Factbook,ALB in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_dza,Does it share a land border with Algeria?,land_border,Wikidata + CIA Factbook,DZA in wd_shares_border_with and named in fb_land_boundaries__border_countries,6,189,0,0.031
+borders_and,Does it share a land border with Andorra?,land_border,Wikidata + CIA Factbook,AND in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_ago,Does it share a land border with Angola?,land_border,Wikidata + CIA Factbook,AGO in wd_shares_border_with and named in fb_land_boundaries__border_countries,4,191,0,0.021
+borders_arg,Does it share a land border with Argentina?,land_border,Wikidata + CIA Factbook,ARG in wd_shares_border_with and named in fb_land_boundaries__border_countries,5,190,0,0.026
+borders_arm,Does it share a land border with Armenia?,land_border,Wikidata + CIA Factbook,ARM in wd_shares_border_with and named in fb_land_boundaries__border_countries,4,191,0,0.021
+borders_aut,Does it share a land border with Austria?,land_border,Wikidata + CIA Factbook,AUT in wd_shares_border_with and named in fb_land_boundaries__border_countries,8,187,0,0.041
+borders_aze,Does it share a land border with Azerbaijan?,land_border,Wikidata + CIA Factbook,AZE in wd_shares_border_with and named in fb_land_boundaries__border_countries,5,190,0,0.026
+borders_bgd,Does it share a land border with Bangladesh?,land_border,Wikidata + CIA Factbook,BGD in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_blr,Does it share a land border with Belarus?,land_border,Wikidata + CIA Factbook,BLR in wd_shares_border_with and named in fb_land_boundaries__border_countries,5,190,0,0.026
+borders_bel,Does it share a land border with Belgium?,land_border,Wikidata + CIA Factbook,BEL in wd_shares_border_with and named in fb_land_boundaries__border_countries,4,191,0,0.021
+borders_blz,Does it share a land border with Belize?,land_border,Wikidata + CIA Factbook,BLZ in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_ben,Does it share a land border with Benin?,land_border,Wikidata + CIA Factbook,BEN in wd_shares_border_with and named in fb_land_boundaries__border_countries,4,191,0,0.021
+borders_btn,Does it share a land border with Bhutan?,land_border,Wikidata + CIA Factbook,BTN in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_bol,Does it share a land border with Bolivia?,land_border,Wikidata + CIA Factbook,BOL in wd_shares_border_with and named in fb_land_boundaries__border_countries,5,190,0,0.026
+borders_bih,Does it share a land border with Bosnia and Herzegovina?,land_border,Wikidata + CIA Factbook,BIH in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_bwa,Does it share a land border with Botswana?,land_border,Wikidata + CIA Factbook,BWA in wd_shares_border_with and named in fb_land_boundaries__border_countries,4,191,0,0.021
+borders_bra,Does it share a land border with Brazil?,land_border,Wikidata + CIA Factbook,BRA in wd_shares_border_with and named in fb_land_boundaries__border_countries,9,186,0,0.046
+borders_bgr,Does it share a land border with Bulgaria?,land_border,Wikidata + CIA Factbook,BGR in wd_shares_border_with and named in fb_land_boundaries__border_countries,5,190,0,0.026
+borders_bfa,Does it share a land border with Burkina Faso?,land_border,Wikidata + CIA Factbook,BFA in wd_shares_border_with and named in fb_land_boundaries__border_countries,6,189,0,0.031
+borders_bdi,Does it share a land border with Burundi?,land_border,Wikidata + CIA Factbook,BDI in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_khm,Does it share a land border with Cambodia?,land_border,Wikidata + CIA Factbook,KHM in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_cmr,Does it share a land border with Cameroon?,land_border,Wikidata + CIA Factbook,CMR in wd_shares_border_with and named in fb_land_boundaries__border_countries,6,189,0,0.031
+borders_caf,Does it share a land border with the Central African Republic?,land_border,Wikidata + CIA Factbook,CAF in wd_shares_border_with and named in fb_land_boundaries__border_countries,6,189,0,0.031
+borders_tcd,Does it share a land border with Chad?,land_border,Wikidata + CIA Factbook,TCD in wd_shares_border_with and named in fb_land_boundaries__border_countries,6,189,0,0.031
+borders_chl,Does it share a land border with Chile?,land_border,Wikidata + CIA Factbook,CHL in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_col,Does it share a land border with Colombia?,land_border,Wikidata + CIA Factbook,COL in wd_shares_border_with and named in fb_land_boundaries__border_countries,5,190,0,0.026
+borders_cri,Does it share a land border with Costa Rica?,land_border,Wikidata + CIA Factbook,CRI in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_hrv,Does it share a land border with Croatia?,land_border,Wikidata + CIA Factbook,HRV in wd_shares_border_with and named in fb_land_boundaries__border_countries,5,190,0,0.026
+borders_cze,Does it share a land border with the Czech Republic?,land_border,Wikidata + CIA Factbook,CZE in wd_shares_border_with and named in fb_land_boundaries__border_countries,4,191,0,0.021
+borders_cod,Does it share a land border with the Democratic Republic of the Congo?,land_border,Wikidata + CIA Factbook,COD in wd_shares_border_with and named in fb_land_boundaries__border_countries,10,185,0,0.051
+borders_dji,Does it share a land border with Djibouti?,land_border,Wikidata + CIA Factbook,DJI in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_ecu,Does it share a land border with Ecuador?,land_border,Wikidata + CIA Factbook,ECU in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_egy,Does it share a land border with Egypt?,land_border,Wikidata + CIA Factbook,EGY in wd_shares_border_with and named in fb_land_boundaries__border_countries,4,191,0,0.021
+borders_slv,Does it share a land border with El Salvador?,land_border,Wikidata + CIA Factbook,SLV in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_gnq,Does it share a land border with Equatorial Guinea?,land_border,Wikidata + CIA Factbook,GNQ in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_eri,Does it share a land border with Eritrea?,land_border,Wikidata + CIA Factbook,ERI in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_est,Does it share a land border with Estonia?,land_border,Wikidata + CIA Factbook,EST in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_swz,Does it share a land border with Eswatini?,land_border,Wikidata + CIA Factbook,SWZ in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_eth,Does it share a land border with Ethiopia?,land_border,Wikidata + CIA Factbook,ETH in wd_shares_border_with and named in fb_land_boundaries__border_countries,6,189,0,0.031
+borders_fin,Does it share a land border with Finland?,land_border,Wikidata + CIA Factbook,FIN in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_fra,Does it share a land border with France?,land_border,Wikidata + CIA Factbook,FRA in wd_shares_border_with and named in fb_land_boundaries__border_countries,8,187,0,0.041
+borders_gab,Does it share a land border with Gabon?,land_border,Wikidata + CIA Factbook,GAB in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_geo,Does it share a land border with Georgia?,land_border,Wikidata + CIA Factbook,GEO in wd_shares_border_with and named in fb_land_boundaries__border_countries,4,191,0,0.021
+borders_deu,Does it share a land border with Germany?,land_border,Wikidata + CIA Factbook,DEU in wd_shares_border_with and named in fb_land_boundaries__border_countries,9,186,0,0.046
+borders_gha,Does it share a land border with Ghana?,land_border,Wikidata + CIA Factbook,GHA in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_grc,Does it share a land border with Greece?,land_border,Wikidata + CIA Factbook,GRC in wd_shares_border_with and named in fb_land_boundaries__border_countries,4,191,0,0.021
+borders_gtm,Does it share a land border with Guatemala?,land_border,Wikidata + CIA Factbook,GTM in wd_shares_border_with and named in fb_land_boundaries__border_countries,4,191,0,0.021
+borders_gin,Does it share a land border with Guinea?,land_border,Wikidata + CIA Factbook,GIN in wd_shares_border_with and named in fb_land_boundaries__border_countries,6,189,0,0.031
+borders_gnb,Does it share a land border with Guinea-Bissau?,land_border,Wikidata + CIA Factbook,GNB in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_guy,Does it share a land border with Guyana?,land_border,Wikidata + CIA Factbook,GUY in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_hnd,Does it share a land border with Honduras?,land_border,Wikidata + CIA Factbook,HND in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_hun,Does it share a land border with Hungary?,land_border,Wikidata + CIA Factbook,HUN in wd_shares_border_with and named in fb_land_boundaries__border_countries,7,188,0,0.036
+borders_ind,Does it share a land border with India?,land_border,Wikidata + CIA Factbook,IND in wd_shares_border_with and named in fb_land_boundaries__border_countries,6,189,0,0.031
+borders_idn,Does it share a land border with Indonesia?,land_border,Wikidata + CIA Factbook,IDN in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_irn,Does it share a land border with Iran?,land_border,Wikidata + CIA Factbook,IRN in wd_shares_border_with and named in fb_land_boundaries__border_countries,7,188,0,0.036
+borders_irq,Does it share a land border with Iraq?,land_border,Wikidata + CIA Factbook,IRQ in wd_shares_border_with and named in fb_land_boundaries__border_countries,6,189,0,0.031
+borders_isr,Does it share a land border with Israel?,land_border,Wikidata + CIA Factbook,ISR in wd_shares_border_with and named in fb_land_boundaries__border_countries,5,190,0,0.026
+borders_ita,Does it share a land border with Italy?,land_border,Wikidata + CIA Factbook,ITA in wd_shares_border_with and named in fb_land_boundaries__border_countries,6,189,0,0.031
+borders_civ,Does it share a land border with Ivory Coast?,land_border,Wikidata + CIA Factbook,CIV in wd_shares_border_with and named in fb_land_boundaries__border_countries,5,190,0,0.026
+borders_jor,Does it share a land border with Jordan?,land_border,Wikidata + CIA Factbook,JOR in wd_shares_border_with and named in fb_land_boundaries__border_countries,5,190,0,0.026
+borders_kaz,Does it share a land border with Kazakhstan?,land_border,Wikidata + CIA Factbook,KAZ in wd_shares_border_with and named in fb_land_boundaries__border_countries,5,190,0,0.026
+borders_ken,Does it share a land border with Kenya?,land_border,Wikidata + CIA Factbook,KEN in wd_shares_border_with and named in fb_land_boundaries__border_countries,6,189,0,0.031
+borders_kwt,Does it share a land border with Kuwait?,land_border,Wikidata + CIA Factbook,KWT in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_kgz,Does it share a land border with Kyrgyzstan?,land_border,Wikidata + CIA Factbook,KGZ in wd_shares_border_with and named in fb_land_boundaries__border_countries,4,191,0,0.021
+borders_lao,Does it share a land border with Laos?,land_border,Wikidata + CIA Factbook,LAO in wd_shares_border_with and named in fb_land_boundaries__border_countries,5,190,0,0.026
+borders_lva,Does it share a land border with Latvia?,land_border,Wikidata + CIA Factbook,LVA in wd_shares_border_with and named in fb_land_boundaries__border_countries,4,191,0,0.021
+borders_lbn,Does it share a land border with Lebanon?,land_border,Wikidata + CIA Factbook,LBN in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_lbr,Does it share a land border with Liberia?,land_border,Wikidata + CIA Factbook,LBR in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_lby,Does it share a land border with Libya?,land_border,Wikidata + CIA Factbook,LBY in wd_shares_border_with and named in fb_land_boundaries__border_countries,6,189,0,0.031
+borders_lie,Does it share a land border with Liechtenstein?,land_border,Wikidata + CIA Factbook,LIE in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_ltu,Does it share a land border with Lithuania?,land_border,Wikidata + CIA Factbook,LTU in wd_shares_border_with and named in fb_land_boundaries__border_countries,4,191,0,0.021
+borders_lux,Does it share a land border with Luxembourg?,land_border,Wikidata + CIA Factbook,LUX in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_mwi,Does it share a land border with Malawi?,land_border,Wikidata + CIA Factbook,MWI in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_mys,Does it share a land border with Malaysia?,land_border,Wikidata + CIA Factbook,MYS in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_mli,Does it share a land border with Mali?,land_border,Wikidata + CIA Factbook,MLI in wd_shares_border_with and named in fb_land_boundaries__border_countries,7,188,0,0.036
+borders_mrt,Does it share a land border with Mauritania?,land_border,Wikidata + CIA Factbook,MRT in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_mex,Does it share a land border with Mexico?,land_border,Wikidata + CIA Factbook,MEX in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_mda,Does it share a land border with Moldova?,land_border,Wikidata + CIA Factbook,MDA in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_mng,Does it share a land border with Mongolia?,land_border,Wikidata + CIA Factbook,MNG in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_mne,Does it share a land border with Montenegro?,land_border,Wikidata + CIA Factbook,MNE in wd_shares_border_with and named in fb_land_boundaries__border_countries,4,191,0,0.021
+borders_mar,Does it share a land border with Morocco?,land_border,Wikidata + CIA Factbook,MAR in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_moz,Does it share a land border with Mozambique?,land_border,Wikidata + CIA Factbook,MOZ in wd_shares_border_with and named in fb_land_boundaries__border_countries,6,189,0,0.031
+borders_mmr,Does it share a land border with Myanmar?,land_border,Wikidata + CIA Factbook,MMR in wd_shares_border_with and named in fb_land_boundaries__border_countries,5,190,0,0.026
+borders_nam,Does it share a land border with Namibia?,land_border,Wikidata + CIA Factbook,NAM in wd_shares_border_with and named in fb_land_boundaries__border_countries,4,191,0,0.021
+borders_nld,Does it share a land border with the Netherlands?,land_border,Wikidata + CIA Factbook,NLD in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_nic,Does it share a land border with Nicaragua?,land_border,Wikidata + CIA Factbook,NIC in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_ner,Does it share a land border with Niger?,land_border,Wikidata + CIA Factbook,NER in wd_shares_border_with and named in fb_land_boundaries__border_countries,7,188,0,0.036
+borders_nga,Does it share a land border with Nigeria?,land_border,Wikidata + CIA Factbook,NGA in wd_shares_border_with and named in fb_land_boundaries__border_countries,4,191,0,0.021
+borders_prk,Does it share a land border with North Korea?,land_border,Wikidata + CIA Factbook,PRK in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_mkd,Does it share a land border with North Macedonia?,land_border,Wikidata + CIA Factbook,MKD in wd_shares_border_with and named in fb_land_boundaries__border_countries,4,191,0,0.021
+borders_nor,Does it share a land border with Norway?,land_border,Wikidata + CIA Factbook,NOR in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_omn,Does it share a land border with Oman?,land_border,Wikidata + CIA Factbook,OMN in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_pak,Does it share a land border with Pakistan?,land_border,Wikidata + CIA Factbook,PAK in wd_shares_border_with and named in fb_land_boundaries__border_countries,4,191,0,0.021
+borders_pse,Does it share a land border with Palestine?,land_border,Wikidata + CIA Factbook,PSE in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_pan,Does it share a land border with Panama?,land_border,Wikidata + CIA Factbook,PAN in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_pry,Does it share a land border with Paraguay?,land_border,Wikidata + CIA Factbook,PRY in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_chn,Does it share a land border with China?,land_border,Wikidata + CIA Factbook,CHN in wd_shares_border_with and named in fb_land_boundaries__border_countries,14,181,0,0.072
+borders_per,Does it share a land border with Peru?,land_border,Wikidata + CIA Factbook,PER in wd_shares_border_with and named in fb_land_boundaries__border_countries,5,190,0,0.026
+borders_pol,Does it share a land border with Poland?,land_border,Wikidata + CIA Factbook,POL in wd_shares_border_with and named in fb_land_boundaries__border_countries,7,188,0,0.036
+borders_cog,Does it share a land border with the Republic of the Congo?,land_border,Wikidata + CIA Factbook,COG in wd_shares_border_with and named in fb_land_boundaries__border_countries,5,190,0,0.026
+borders_rou,Does it share a land border with Romania?,land_border,Wikidata + CIA Factbook,ROU in wd_shares_border_with and named in fb_land_boundaries__border_countries,5,190,0,0.026
+borders_rus,Does it share a land border with Russia?,land_border,Wikidata + CIA Factbook,RUS in wd_shares_border_with and named in fb_land_boundaries__border_countries,14,181,0,0.072
+borders_rwa,Does it share a land border with Rwanda?,land_border,Wikidata + CIA Factbook,RWA in wd_shares_border_with and named in fb_land_boundaries__border_countries,4,191,0,0.021
+borders_sau,Does it share a land border with Saudi Arabia?,land_border,Wikidata + CIA Factbook,SAU in wd_shares_border_with and named in fb_land_boundaries__border_countries,7,188,0,0.036
+borders_sen,Does it share a land border with Senegal?,land_border,Wikidata + CIA Factbook,SEN in wd_shares_border_with and named in fb_land_boundaries__border_countries,5,190,0,0.026
+borders_srb,Does it share a land border with Serbia?,land_border,Wikidata + CIA Factbook,SRB in wd_shares_border_with and named in fb_land_boundaries__border_countries,7,188,0,0.036
+borders_sle,Does it share a land border with Sierra Leone?,land_border,Wikidata + CIA Factbook,SLE in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_svk,Does it share a land border with Slovakia?,land_border,Wikidata + CIA Factbook,SVK in wd_shares_border_with and named in fb_land_boundaries__border_countries,5,190,0,0.026
+borders_svn,Does it share a land border with Slovenia?,land_border,Wikidata + CIA Factbook,SVN in wd_shares_border_with and named in fb_land_boundaries__border_countries,4,191,0,0.021
+borders_som,Does it share a land border with Somalia?,land_border,Wikidata + CIA Factbook,SOM in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_zaf,Does it share a land border with South Africa?,land_border,Wikidata + CIA Factbook,ZAF in wd_shares_border_with and named in fb_land_boundaries__border_countries,6,189,0,0.031
+borders_ssd,Does it share a land border with South Sudan?,land_border,Wikidata + CIA Factbook,SSD in wd_shares_border_with and named in fb_land_boundaries__border_countries,6,189,0,0.031
+borders_esp,Does it share a land border with Spain?,land_border,Wikidata + CIA Factbook,ESP in wd_shares_border_with and named in fb_land_boundaries__border_countries,4,191,0,0.021
+borders_sdn,Does it share a land border with Sudan?,land_border,Wikidata + CIA Factbook,SDN in wd_shares_border_with and named in fb_land_boundaries__border_countries,10,185,0,0.051
+borders_sur,Does it share a land border with Suriname?,land_border,Wikidata + CIA Factbook,SUR in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_swe,Does it share a land border with Sweden?,land_border,Wikidata + CIA Factbook,SWE in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_che,Does it share a land border with Switzerland?,land_border,Wikidata + CIA Factbook,CHE in wd_shares_border_with and named in fb_land_boundaries__border_countries,5,190,0,0.026
+borders_syr,Does it share a land border with Syria?,land_border,Wikidata + CIA Factbook,SYR in wd_shares_border_with and named in fb_land_boundaries__border_countries,5,190,0,0.026
+borders_tjk,Does it share a land border with Tajikistan?,land_border,Wikidata + CIA Factbook,TJK in wd_shares_border_with and named in fb_land_boundaries__border_countries,4,191,0,0.021
+borders_tza,Does it share a land border with Tanzania?,land_border,Wikidata + CIA Factbook,TZA in wd_shares_border_with and named in fb_land_boundaries__border_countries,8,187,0,0.041
+borders_tha,Does it share a land border with Thailand?,land_border,Wikidata + CIA Factbook,THA in wd_shares_border_with and named in fb_land_boundaries__border_countries,4,191,0,0.021
+borders_tgo,Does it share a land border with Togo?,land_border,Wikidata + CIA Factbook,TGO in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_tun,Does it share a land border with Tunisia?,land_border,Wikidata + CIA Factbook,TUN in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_tur,Does it share a land border with Turkey?,land_border,Wikidata + CIA Factbook,TUR in wd_shares_border_with and named in fb_land_boundaries__border_countries,8,187,0,0.041
+borders_tkm,Does it share a land border with Turkmenistan?,land_border,Wikidata + CIA Factbook,TKM in wd_shares_border_with and named in fb_land_boundaries__border_countries,4,191,0,0.021
+borders_uga,Does it share a land border with Uganda?,land_border,Wikidata + CIA Factbook,UGA in wd_shares_border_with and named in fb_land_boundaries__border_countries,6,189,0,0.031
+borders_ukr,Does it share a land border with Ukraine?,land_border,Wikidata + CIA Factbook,UKR in wd_shares_border_with and named in fb_land_boundaries__border_countries,7,188,0,0.036
+borders_are,Does it share a land border with the United Arab Emirates?,land_border,Wikidata + CIA Factbook,ARE in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_usa,Does it share a land border with the United States?,land_border,Wikidata + CIA Factbook,USA in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_ury,Does it share a land border with Uruguay?,land_border,Wikidata + CIA Factbook,URY in wd_shares_border_with and named in fb_land_boundaries__border_countries,2,193,0,0.01
+borders_uzb,Does it share a land border with Uzbekistan?,land_border,Wikidata + CIA Factbook,UZB in wd_shares_border_with and named in fb_land_boundaries__border_countries,5,190,0,0.026
+borders_ven,Does it share a land border with Venezuela?,land_border,Wikidata + CIA Factbook,VEN in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_vnm,Does it share a land border with Vietnam?,land_border,Wikidata + CIA Factbook,VNM in wd_shares_border_with and named in fb_land_boundaries__border_countries,3,192,0,0.015
+borders_zmb,Does it share a land border with Zambia?,land_border,Wikidata + CIA Factbook,ZMB in wd_shares_border_with and named in fb_land_boundaries__border_countries,8,187,0,0.041
+borders_zwe,Does it share a land border with Zimbabwe?,land_border,Wikidata + CIA Factbook,ZWE in wd_shares_border_with and named in fb_land_boundaries__border_countries,4,191,0,0.021
+official_language_albanian,Is Albanian an official language?,official_language,Wikidata,'Albanian' in wd_official_language,3,192,0,0.015
+official_language_arabic,Is Arabic an official language?,official_language,Wikidata,'Arabic' in wd_official_language,24,171,0,0.123
+official_language_aymara,Is Aymara an official language?,official_language,Wikidata,'Aymara' in wd_official_language,2,193,0,0.01
+official_language_bosnian,Is Bosnian an official language?,official_language,Wikidata,'Bosnian' in wd_official_language,2,193,0,0.01
+official_language_chewa,Is Chewa an official language?,official_language,Wikidata,'Chewa' in wd_official_language,2,193,0,0.01
+official_language_croatian,Is Croatian an official language?,official_language,Wikidata,'Croatian' in wd_official_language,3,192,0,0.015
+official_language_dutch,Is Dutch an official language?,official_language,Wikidata,'Dutch' in wd_official_language,3,192,0,0.015
+official_language_english,Is English an official language?,official_language,Wikidata,'English' in wd_official_language,60,135,0,0.308
+official_language_french,Is French an official language?,official_language,Wikidata,'French' in wd_official_language,29,166,0,0.149
+official_language_german,Is German an official language?,official_language,Wikidata,'German' in wd_official_language,6,189,0,0.031
+official_language_guarani,Is Guarani an official language?,official_language,Wikidata,'Guarani' in wd_official_language,2,193,0,0.01
+official_language_italian,Is Italian an official language?,official_language,Wikidata,'Italian' in wd_official_language,4,191,0,0.021
+official_language_korean,Is Korean an official language?,official_language,Wikidata,'Korean' in wd_official_language,2,193,0,0.01
+official_language_malay,Is Malay an official language?,official_language,Wikidata,'Malay' in wd_official_language,3,192,0,0.015
+official_language_portuguese,Is Portuguese an official language?,official_language,Wikidata,'Portuguese' in wd_official_language,9,186,0,0.046
+official_language_romanian,Is Romanian an official language?,official_language,Wikidata,'Romanian' in wd_official_language,2,193,0,0.01
+official_language_russian,Is Russian an official language?,official_language,Wikidata,'Russian' in wd_official_language,4,191,0,0.021
+official_language_serbian,Is Serbian an official language?,official_language,Wikidata,'Serbian' in wd_official_language,3,192,0,0.015
+official_language_sesotho,Is Sesotho an official language?,official_language,Wikidata,'Sesotho' in wd_official_language,3,192,0,0.015
+official_language_spanish,Is Spanish an official language?,official_language,Wikidata,'Spanish' in wd_official_language,21,174,0,0.108
+official_language_standard_chinese,Is Standard Chinese an official language?,official_language,Wikidata,'Standard Chinese' in wd_official_language,2,193,0,0.01
+official_language_swahili,Is Swahili an official language?,official_language,Wikidata,'Swahili' in wd_official_language,4,191,0,0.021
+official_language_swazi,Is Swazi an official language?,official_language,Wikidata,'Swazi' in wd_official_language,2,193,0,0.01
+official_language_swedish,Is Swedish an official language?,official_language,Wikidata,'Swedish' in wd_official_language,2,193,0,0.01
+official_language_tamil,Is Tamil an official language?,official_language,Wikidata,'Tamil' in wd_official_language,2,193,0,0.01
+official_language_tsonga,Is Tsonga an official language?,official_language,Wikidata,'Tsonga' in wd_official_language,2,193,0,0.01
+official_language_turkish,Is Turkish an official language?,official_language,Wikidata,'Turkish' in wd_official_language,2,193,0,0.01
+official_language_turkmen,Is Turkmen an official language?,official_language,Wikidata,'Turkmen' in wd_official_language,2,193,0,0.01
+currency_australian_dollar,Does it use the Australian dollar?,currency,Wikidata,'Australian dollar' in wd_currency,4,191,0,0.021
+currency_central_african_cfa_franc,Does it use the Central African CFA franc?,currency,Wikidata,'Central African CFA franc' in wd_currency,6,189,0,0.031
+currency_eastern_caribbean_dollar,Does it use the Eastern Caribbean dollar?,currency,Wikidata,'Eastern Caribbean dollar' in wd_currency,6,189,0,0.031
+currency_egyptian_pound,Does it use the Egyptian pound?,currency,Wikidata,'Egyptian pound' in wd_currency,2,193,0,0.01
+currency_jordanian_dinar,Does it use the Jordanian dinar?,currency,Wikidata,'Jordanian dinar' in wd_currency,2,193,0,0.01
+currency_swiss_franc,Does it use the Swiss franc?,currency,Wikidata,'Swiss franc' in wd_currency,2,193,0,0.01
+currency_united_states_dollar,Does it use the US dollar?,currency,Wikidata,'United States dollar' in wd_currency,10,185,0,0.051
+currency_west_african_cfa_franc,Does it use the West African CFA franc?,currency,Wikidata,'West African CFA franc' in wd_currency,8,187,0,0.041
+currency_euro,Does it use the euro?,currency,Wikidata,'euro' in wd_currency,27,168,0,0.138
+currency_new_shekel,Does it use the Israeli new shekel?,currency,Wikidata,'new shekel' in wd_currency,2,193,0,0.01
+currency_rand,Does it use the South African rand?,currency,Wikidata,'rand' in wd_currency,3,192,0,0.015
+monarchy,Is it a monarchy?,government,CIA Factbook,fb_government_type matches /monarch/,42,152,1,0.216
+federal,Does it have a federal system of government?,government,CIA Factbook,fb_government_type matches /federa(l|tion)/,23,171,1,0.119
+legal_common_law,Is its legal system based (at least partly) on English common law?,legal,CIA Factbook,fb_legal_system matches /common law/,65,128,2,0.337
+legal_islamic_law,Does its legal system draw on Islamic (sharia) law?,legal,CIA Factbook,fb_legal_system matches /islamic|sharia/,34,159,2,0.176
+flag_red,Does its flag contain red?,flag_color,Wikidata,"wd_flag_colors contains any of ['Old Glory Red', 'carmine', 'crimson', 'dark red', 'maroon', 'red', 'vermilion']",151,44,0,0.774
+flag_white,Does its flag contain white?,flag_color,Wikidata,wd_flag_colors contains any of ['white'],139,56,0,0.713
+flag_blue,Does its flag contain blue?,flag_color,Wikidata,"wd_flag_colors contains any of ['Israel blue', 'Old Glory Blue', 'blue', 'cerulean', 'cobalt blue', 'dark blue', 'light blue', 'royal blue', 'sky blue', 'turquoise blue', 'ultramarine']",96,99,0,0.492
+flag_green,Does its flag contain green?,flag_color,Wikidata,"wd_flag_colors contains any of ['Saudi green', 'green', 'light green']",84,111,0,0.431
+flag_yellow_or_gold,Does its flag contain yellow or gold?,flag_color,Wikidata,"wd_flag_colors contains any of ['gold', 'yellow']",89,106,0,0.456
+flag_black,Does its flag contain black?,flag_color,Wikidata,wd_flag_colors contains any of ['black'],46,149,0,0.236
+flag_orange,Does its flag contain orange?,flag_color,Wikidata,wd_flag_colors contains any of ['orange'],9,186,0,0.046
+flag_two_colors,Does its flag have only two colors?,flag_color,Wikidata,number of wd_flag_colors color groups == 2,48,147,0,0.246
+flag_four_plus_colors,Does its flag have four or more colors?,flag_color,Wikidata,number of wd_flag_colors color groups >= 4,62,133,0,0.318
+flag_star,Does its flag have a star?,flag_design,CIA Factbook,fb_flag description matches /\bstars?\b/,66,128,1,0.34
+flag_crescent,Does its flag have a crescent moon?,flag_design,CIA Factbook,fb_flag description matches /\bcrescent/,15,179,1,0.077
+flag_sun,Does its flag have a sun?,flag_design,CIA Factbook,fb_flag description matches /\bsun\b|\bsunburst|\brising sun/,15,179,1,0.077
+flag_cross,Does its flag have a cross (including the Union Jack)?,flag_design,CIA Factbook,fb_flag description matches /\bcross(es)?\b(?<!Southern Cross)|\bsaltire|\bUK flag|flag of the UK|Union Jack/,22,172,1,0.113
+flag_triangle,Does its flag have a triangle?,flag_design,CIA Factbook,fb_flag description matches /\btriang/,35,159,1,0.18
+flag_emblem,"Does its flag have a coat of arms, seal or emblem?",flag_design,CIA Factbook,fb_flag description matches /coat of arms|\bemblem|\bseal\b/,33,161,1,0.17
+flag_bird,Does its flag have a bird?,flag_design,CIA Factbook,fb_flag description matches /\b(bird|eagle|condor|parrot|falcon|dove|quetzal|hawk|phoenix)s?\b/,13,181,1,0.067
+flag_horizontal_triband,Does its flag have three horizontal stripes?,flag_design,CIA Factbook,fb_flag description matches /three (equal )?horizontal bands/,58,136,1,0.299
+flag_vertical_triband,Does its flag have three vertical stripes?,flag_design,CIA Factbook,fb_flag description matches /three (equal )?vertical bands/,22,172,1,0.113
+member_eu,Is it a member of the European Union?,membership,Wikidata + CIA Factbook (agreeing),'European Union' in wd_member_of and 'EU' in fb participation (full member),27,168,0,0.138
+member_nato,Is it a member of NATO?,membership,Wikidata + CIA Factbook (agreeing),'NATO' in wd_member_of and 'NATO' in fb participation (full member),32,163,0,0.164
+member_commonwealth,Is it a member of the Commonwealth of Nations?,membership,Wikidata + CIA Factbook (agreeing),'Commonwealth of Nations' in wd_member_of and 'C' in fb participation (full member),56,139,0,0.287
+member_arab_league,Is it a member of the Arab League?,membership,Wikidata + CIA Factbook (agreeing),'Arab League' in wd_member_of and 'LAS' in fb participation (full member),22,173,0,0.113
+member_opec,Is it a member of OPEC?,membership,Wikidata + CIA Factbook (agreeing),'Organization of the Petroleum Exporting Countries' in wd_member_of and 'OPEC' in fb participation (full member),12,183,0,0.062
+member_g20,Is it a member of the G20?,membership,Wikidata + CIA Factbook (agreeing),'G20' in wd_member_of and 'G-20' in fb participation (full member),19,176,0,0.097
+member_g7,Is it a member of the G7?,membership,Wikidata + CIA Factbook (agreeing),'G7' in wd_member_of and 'G-7' in fb participation (full member),7,188,0,0.036
+member_brics,Is it a member of BRICS?,membership,Wikidata + CIA Factbook (agreeing),'BRICS' in wd_member_of and 'BRICS' in fb participation (full member),10,185,0,0.051
+member_oecd,Is it a member of the OECD?,membership,Wikidata + CIA Factbook (agreeing),'Organization for Economic Cooperation and Development' in wd_member_of and 'OECD' in fb participation (full member),38,157,0,0.195
+member_schengen,Is it a member of the Schengen Area?,membership,Wikidata + CIA Factbook (agreeing),'Schengen Area' in wd_member_of and 'Schengen Convention' in fb participation (full member),29,166,0,0.149
+member_oic,Is it a member of the Organisation of Islamic Cooperation?,membership,Wikidata + CIA Factbook (agreeing),'Organisation of Islamic Cooperation' in wd_member_of and 'OIC' in fb participation (full member),57,138,0,0.292
+member_cis,Is it a member of the Commonwealth of Independent States (CIS)?,membership,Wikidata + CIA Factbook (agreeing),'Commonwealth of Independent States' in wd_member_of and 'CIS' in fb participation (full member),9,186,0,0.046
+member_francophonie,Is it a member of La Francophonie?,membership,Wikidata + CIA Factbook (agreeing),'Organisation internationale de la Francophonie' in wd_member_of and 'OIF' in fb participation (full member),52,143,0,0.267
+member_caricom,Is it a member of CARICOM (the Caribbean Community)?,membership,Wikidata + CIA Factbook (agreeing),'Caribbean Community' in wd_member_of and 'Caricom' in fb participation (full member),14,181,0,0.072
+member_ecowas,Is it a member of ECOWAS (the Economic Community of West African States)?,membership,Wikidata + CIA Factbook (agreeing),'Economic Community of West African States' in wd_member_of and 'ECOWAS' in fb participation (full member),12,183,0,0.062
+member_sadc,Is it a member of the Southern African Development Community?,membership,Wikidata + CIA Factbook (agreeing),'Southern African Development Community' in wd_member_of and 'SADC' in fb participation (full member),15,180,0,0.077
+member_sco,Is it a member of the Shanghai Cooperation Organisation?,membership,Wikidata + CIA Factbook (agreeing),'Shanghai Cooperation Organisation' in wd_member_of and 'SCO' in fb participation (full member),8,187,0,0.041
+member_council_of_europe,Is it a member of the Council of Europe?,membership,Wikidata + CIA Factbook (agreeing),'Council of Europe' in wd_member_of and 'CE' in fb participation (full member),46,149,0,0.236
+member_apec,Is it a member of APEC (Asia-Pacific Economic Cooperation)?,membership,Wikidata + CIA Factbook (agreeing),'Asia-Pacific Economic Cooperation' in wd_member_of and 'APEC' in fb participation (full member),19,176,0,0.097
+member_arctic_council,Is it a member of the Arctic Council?,membership,Wikidata + CIA Factbook (agreeing),'Arctic Council' in wd_member_of and 'Arctic Council' in fb participation (full member),8,187,0,0.041
+member_efta,Is it a member of the European Free Trade Association?,membership,Wikidata + CIA Factbook (agreeing),'European Free Trade Association' in wd_member_of and 'EFTA' in fb participation (full member),4,191,0,0.021
+member_osce,Is it a member of the OSCE?,membership,Wikidata + CIA Factbook (agreeing),'Organization for Security and Co-operation in Europe' in wd_member_of and 'OSCE' in fb participation (full member),57,138,0,0.292
+member_wto,Is it a member of the World Trade Organization?,membership,Wikidata + CIA Factbook (agreeing),'World Trade Organization' in wd_member_of and 'WTO' in fb participation (full member),161,34,0,0.826
+member_pacific_islands_forum,Is it a member of the Pacific Islands Forum?,membership,CIA Factbook,'PIF' in fb participation (full member),14,180,1,0.072
+member_gcc,Is it a member of the Gulf Cooperation Council?,membership,CIA Factbook,'GCC' in fb participation (full member),6,188,1,0.031
+member_mercosur,Is it a member of Mercosur?,membership,CIA Factbook,'Mercosur' in fb participation (full member),4,190,1,0.021
+member_eaeu,Is it a member of the Eurasian Economic Union?,membership,CIA Factbook,'EAEU' in fb participation (full member),5,189,1,0.026
+member_saarc,Is it a member of SAARC (the South Asian Association for Regional Cooperation)?,membership,CIA Factbook,'SAARC' in fb participation (full member),8,186,1,0.041
+member_eac,Is it a member of the East African Community?,membership,CIA Factbook,'EAC' in fb participation (full member),8,186,1,0.041
+member_non_aligned,Is it a member of the Non-Aligned Movement?,membership,CIA Factbook,'NAM' in fb participation (full member),117,77,1,0.603
+unsc_permanent,Is it a permanent member of the UN Security Council?,membership,CIA Factbook,fb participation lists 'UN Security Council (permanent)',5,189,1,0.026
+climate_tropical,Is its climate mostly tropical?,climate,"CIA Factbook text, scored by LLM agent","Yes if the Factbook climate text describes most of the country as tropical (including tropical monsoon / tropical savanna). No if it is mainly another type, or tropical only in a small part.",78,115,2,0.404
+climate_arid,Is most of it desert or arid?,climate,"CIA Factbook text, scored by LLM agent","Yes if the climate or terrain text says the country is mostly desert, arid or semiarid. No otherwise.",33,162,0,0.169
+climate_temperate,Is its climate mostly temperate?,climate,"CIA Factbook text, scored by LLM agent","Yes if the climate text describes most of the country as temperate (including mild/Mediterranean/maritime/continental temperate). No if mainly tropical, arid, polar or mixed with no temperate majority.",61,131,3,0.318
+climate_cold_winters,Does it have cold or snowy winters?,climate,"CIA Factbook text, scored by LLM agent","Yes if the climate text mentions cold, harsh, severe or snowy winters for most of the country (or subarctic/arctic/continental with cold winters). No otherwise.",30,164,1,0.155
+terrain_mountainous,Is it mostly mountainous?,terrain,"CIA Factbook text, scored by LLM agent","Yes if the terrain text says mostly/predominantly mountainous, or mountains are listed as the dominant feature. No if mountains are only one part (e.g. ""plains with mountains in the west"").",55,140,0,0.282
+terrain_flat,Is it mostly flat or low-lying?,terrain,"CIA Factbook text, scored by LLM agent","Yes if the terrain text says mostly flat, low-lying, plains or lowland (including flat coral atolls). No otherwise.",66,129,0,0.338
+religion_muslim_majority,Is most of its population Muslim?,religion,"CIA Factbook text, scored by LLM agent","Yes if Muslim / Islam (all branches combined) is more than 50% in the Factbook religions text, or the text says predominantly Muslim with no figure. No if 50% or less.",48,144,3,0.25
+religion_christian_majority,Is most of its population Christian?,religion,"CIA Factbook text, scored by LLM agent","Yes if all Christian groups combined (Catholic, Protestant, Orthodox, other Christian, etc.) are more than 50%. No if 50% or less.",112,79,4,0.586
+religion_buddhist_majority,Is most of its population Buddhist?,religion,"CIA Factbook text, scored by LLM agent",Yes if Buddhist is more than 50%. No otherwise.,7,186,2,0.036
+religion_hindu_majority,Is most of its population Hindu?,religion,"CIA Factbook text, scored by LLM agent",Yes if Hindu is more than 50%. No otherwise.,2,192,1,0.01
+religion_largely_unaffiliated,Does more than a third of its population have no religion?,religion,"CIA Factbook text, scored by LLM agent",Yes if none / unaffiliated / atheist / agnostic / no religion combined is more than 33%. No otherwise.,14,177,4,0.073
+hazard_earthquakes,Does it get earthquakes?,natural_hazards,"CIA Factbook text, scored by LLM agent","Yes if the natural hazards text mentions earthquakes or seismic activity. No otherwise. A hazard the text calls rare, or says the country lies outside of, counts as no.",67,126,2,0.347
+hazard_volcanoes,Does it have active volcanoes?,natural_hazards,"CIA Factbook text, scored by LLM agent","Yes if the natural hazards text mentions volcanoes or volcanism. No otherwise. A hazard the text calls rare, or says the country lies outside of, counts as no.",56,137,2,0.29
+hazard_tropical_storms,"Does it get hurricanes, typhoons or tropical cyclones?",natural_hazards,"CIA Factbook text, scored by LLM agent","Yes if the natural hazards text mentions hurricanes, typhoons, cyclones or tropical storms. No otherwise. A hazard the text calls rare, or says the country lies outside of, counts as no.",48,145,2,0.249
+hazard_drought,Does it get droughts?,natural_hazards,"CIA Factbook text, scored by LLM agent","Yes if the natural hazards text mentions drought. No otherwise. A hazard the text calls rare, or says the country lies outside of, counts as no.",77,116,2,0.399
+hazard_flooding,Does it get floods?,natural_hazards,"CIA Factbook text, scored by LLM agent","Yes if the natural hazards text mentions flooding or floods. No otherwise. A hazard the text calls rare, or says the country lies outside of, counts as no.",83,110,2,0.43
+coast_atlantic,Does it have a coast on the Atlantic Ocean?,coast,"CIA Factbook text, scored by LLM agent","Yes if the location text or water list names the Atlantic Ocean (North/South) or a bay, gulf or channel opening directly onto it (Bay of Biscay, Gulf of Guinea, English Channel). No for enclosed seas only (Mediterranean, Baltic, North Sea, Black Sea, Caribbean Sea, Gulf of Mexico) and landlocked countries.",50,145,0,0.256
+coast_pacific,Does it have a coast on the Pacific Ocean?,coast,"CIA Factbook text, scored by LLM agent","Yes if the location text or water list names the Pacific Ocean (North/South) or a part opening directly onto it (Gulf of Panama, Philippine Sea, Coral Sea, Tasman Sea, Sea of Japan counts). No otherwise.",37,158,0,0.19
+coast_indian,Does it have a coast on the Indian Ocean?,coast,"CIA Factbook text, scored by LLM agent","Yes if the location text or water list names the Indian Ocean or a part of it (Arabian Sea, Bay of Bengal, Mozambique Channel, Andaman Sea, Gulf of Aden). The Red Sea and Persian Gulf alone do not count. No otherwise.",25,170,0,0.128
+coast_mediterranean,Does it have a coast on the Mediterranean Sea?,coast,"CIA Factbook text, scored by LLM agent","Yes if the location text or water list names the Mediterranean Sea or one of its parts (Adriatic, Aegean, Ionian, Tyrrhenian, Ligurian). No otherwise.",22,173,0,0.113
+coast_caribbean,Does it have a coast on the Caribbean Sea?,coast,"CIA Factbook text, scored by LLM agent",Yes if the location text or water list names the Caribbean Sea. No otherwise.,22,173,0,0.113
+independence_from_uk,Did it gain independence from the United Kingdom?,independence,"CIA Factbook text, scored by LLM agent","Yes if the independence text says independence from the UK / Great Britain / Britain, or from a UK-administered trusteeship or protectorate. No otherwise (including countries with no independence date).",60,134,1,0.309
+independence_from_france,Did it gain independence from France?,independence,"CIA Factbook text, scored by LLM agent",Yes if the independence text says from France or a French-administered trusteeship. No otherwise.,27,167,1,0.139
+independence_from_spain,Did it gain independence from Spain?,independence,"CIA Factbook text, scored by LLM agent",Yes if the independence text says from Spain. No otherwise.,18,176,1,0.093
+independence_from_portugal,Did it gain independence from Portugal?,independence,"CIA Factbook text, scored by LLM agent",Yes if the independence text says from Portugal. No otherwise.,8,186,1,0.041
+independence_from_soviet_union,Did it become independent when the Soviet Union broke up?,independence,"CIA Factbook text, scored by LLM agent",Yes if the independence text says from the Soviet Union / USSR. No otherwise.,15,179,1,0.077
+independence_after_1945,Did it become independent after 1945?,independence,"CIA Factbook text, scored by LLM agent","Yes if the main independence date given is after 1945. No if before, or if the country was never colonised / has no independence date (the text says so). A new constitution or regime in a state that was never colonised (China 1949, Iran 1979, Japan 1947) is not independence.",118,76,1,0.608
+symbol_bird,Is a bird one of its national symbols?,national_symbol,"CIA Factbook text, scored by LLM agent","Yes if the national symbols text includes a bird (any species, including eagles and mythical birds like the phoenix). No otherwise.",69,124,2,0.358
+symbol_big_cat,"Is a lion, tiger, leopard or other big cat one of its national symbols?",national_symbol,"CIA Factbook text, scored by LLM agent","Yes if the national symbols text includes a lion, tiger, leopard, jaguar, cheetah, snow leopard or similar big cat. No otherwise.",40,153,2,0.207
+symbol_plant,Is a plant or flower one of its national symbols?,national_symbol,"CIA Factbook text, scored by LLM agent","Yes if the national symbols text includes a tree, plant or flower. No otherwise.",49,144,2,0.254

@@ -1,0 +1,50 @@
+question_id,iso3,name,wikidata,factbook,answer,reason
+member_eu,GBR,United Kingdom,0,1,0,The UK left the EU on 31 January 2020 (Brexit).
+member_nato,DNK,Denmark,0,1,1,Denmark is a founding NATO member (since 24 August 1949).
+member_commonwealth,GAB,Gabon,1,0,1,Gabon joined in June 2022; its 2023 partial suspension was lifted in July 2025.
+member_commonwealth,GRD,Grenada,1,0,1,Grenada has been a Commonwealth member since 1974.
+member_commonwealth,MUS,Mauritius,1,0,1,Mauritius has been a Commonwealth member since 1968.
+member_commonwealth,RWA,Rwanda,1,0,1,Rwanda joined the Commonwealth in November 2009.
+member_commonwealth,GMB,The Gambia,1,0,1,The Gambia rejoined the Commonwealth on 8 February 2018.
+member_commonwealth,TGO,Togo,1,0,1,Togo joined the Commonwealth in June 2022.
+member_commonwealth,GBR,United Kingdom,0,1,1,The UK is a founding Commonwealth member.
+member_african_union,GIN,Guinea,1,0,1,Guinea is an AU member; its 2021 coup suspension was lifted on 22 January 2026 (and suspension would still count as membership).
+member_opec,AGO,Angola,1,0,0,Angola left OPEC effective 1 January 2024.
+member_opec,ECU,Ecuador,0,1,0,Ecuador left OPEC effective 1 January 2020.
+member_opec,GNQ,Equatorial Guinea,1,0,1,Equatorial Guinea has been an OPEC member since 2017.
+member_opec,GAB,Gabon,1,0,1,Gabon rejoined OPEC in July 2016 and is a current member.
+member_opec,QAT,Qatar,0,1,0,Qatar left OPEC effective 1 January 2019.
+member_opec,COG,Republic of the Congo,1,0,1,The Republic of the Congo is a current OPEC member (joined 2018).
+member_asean,AUS,Australia,1,0,0,"Australia is an ASEAN dialogue partner, not a member."
+member_brics,IDN,Indonesia,1,0,1,Indonesia became a full BRICS member on 6 January 2025.
+member_brics,SAU,Saudi Arabia,0,1,0,"Saudi Arabia was invited in 2023 but has not formally confirmed joining; its officials have said it has not officially joined (some BRICS sources list it, so this is ambiguous)."
+member_oecd,CHL,Chile,1,0,1,Chile joined the OECD in 2010.
+member_oecd,COL,Colombia,1,0,1,Colombia joined the OECD on 28 April 2020.
+member_oecd,CRI,Costa Rica,1,0,1,Costa Rica joined the OECD on 25 May 2021.
+member_oecd,DNK,Denmark,0,1,1,Denmark is a founding OECD member (1961).
+member_oecd,IND,India,0,1,0,India is not among the 38 OECD members.
+member_oecd,LVA,Latvia,1,0,1,Latvia joined the OECD on 1 July 2016.
+member_schengen,BGR,Bulgaria,1,0,1,Bulgaria has been a full Schengen member since 1 January 2025.
+member_schengen,ROU,Romania,1,0,1,Romania has been a full Schengen member since 1 January 2025.
+member_oic,GUY,Guyana,0,1,1,Guyana has been a full OIC member since 1998.
+member_oas,CUB,Cuba,1,0,1,"The OAS lists Cuba among its 35 member states (its 1962 suspension was lifted in 2009), even though Cuba does not take part."
+member_oas,VEN,Venezuela,0,1,1,The OAS still lists Venezuela as a member state; the Maduro government's 2017 withdrawal notice is disputed.
+member_cis,TKM,Turkmenistan,1,0,0,Turkmenistan has been only an associate member of the CIS since 2005 and never ratified the CIS Charter.
+member_francophonie,CYP,Cyprus,0,1,1,Cyprus moved from associate member to full member of the OIF in 2024.
+member_francophonie,GHA,Ghana,0,1,1,Ghana moved from associate member to full member of the OIF in 2024.
+member_francophonie,MLI,Mali,1,0,0,"Mali announced its withdrawal from the OIF on 18 March 2025, which took effect six months later under Article 10 of the OIF Charter."
+member_francophonie,QAT,Qatar,0,1,0,"Qatar is only an associate member of the OIF (since 2012), not a full member."
+member_ecowas,GIN,Guinea,1,0,1,"Guinea stayed in ECOWAS (suspended after the 2021 coup), and all sanctions were lifted on 28 January 2026."
+member_sco,IND,India,1,0,1,India has been a full SCO member since 9 June 2017.
+member_council_of_europe,RUS,Russia,0,1,0,Russia was expelled from the Council of Europe on 16 March 2022.
+member_council_of_europe,SVK,Slovakia,0,1,1,Slovakia has been a Council of Europe member since 30 June 1993.
+member_osce,VAT,Vatican City,0,1,1,The Holy See is one of the 57 OSCE participating States.
+member_wto,AFG,Afghanistan,0,1,1,Afghanistan has been a WTO member since 29 July 2016.
+member_wto,DZA,Algeria,1,0,0,Algeria is only a WTO observer (accession inactive since 2014).
+member_wto,KAZ,Kazakhstan,0,1,1,Kazakhstan has been a WTO member since 30 November 2015.
+member_wto,LAO,Laos,0,1,1,Laos has been a WTO member since 2 February 2013.
+member_wto,SYC,Seychelles,0,1,1,Seychelles has been a WTO member since 26 April 2015.
+member_wto,TJK,Tajikistan,0,1,1,Tajikistan has been a WTO member since 2 March 2013.
+member_wto,TLS,Timor-Leste,1,0,1,Timor-Leste has been a WTO member since 30 August 2024.
+member_wto,VNM,Vietnam,1,0,1,Vietnam has been a WTO member since 11 January 2007.
+member_wto,YEM,Yemen,0,1,1,Yemen has been a WTO member since 26 June 2014.

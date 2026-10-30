@@ -1,0 +1,300 @@
+column,source,description,non_null
+iso3,base,ISO 3166-1 alpha-3 code,195
+qid,base,Wikidata item id,195
+fips,base,FIPS 10-4 / GEC code (CIA Factbook file name),195
+name,base,Common English name,195
+un_status,base,UN member or observer state,195
+wd_human_development_index,wd,Wikidata: human development index (P1081),190
+wd_population,wd,Wikidata: population (P1082),195
+wd_lowest_point,wd,Wikidata: lowest point (P1589),194
+wd_driving_side,wd,Wikidata: driving side (P1622),195
+wd_area,wd,Wikidata: area (P2046),195
+wd_located_next_to_water,wd,Wikidata: located next to water (P206),98
+wd_nominal_gdp,wd,Wikidata: nominal gdp (P2131),184
+wd_life_expectancy,wd,Wikidata: life expectancy (P2250),192
+wd_electrical_plug_type,wd,Wikidata: electrical plug type (P2853),192
+wd_mains_voltage,wd,Wikidata: mains voltage (P2884),192
+wd_language_used,wd,Wikidata: language used (P2936),189
+wd_iso2,wd,Wikidata: iso2 (P297),194
+wd_continent,wd,Wikidata: continent (P30),195
+wd_instance_of,wd,Wikidata: instance of (P31),195
+wd_part_of,wd,Wikidata: part of (P361),121
+wd_capital,wd,Wikidata: capital (P36),195
+wd_official_language,wd,Wikidata: official language (P37),195
+wd_regional_or_minority_language,wd,Wikidata: official language (P37) limited to part of the country or a minority role,13
+wd_currency,wd,Wikidata: currency (P38),195
+wd_time_zone,wd,Wikidata: time zone (P421),194
+wd_member_of,wd,Wikidata: member of (P463),195
+wd_calling_code,wd,Wikidata: calling code (P474),195
+wd_shares_border_with,wd,Wikidata: shares border with (P47),190
+wd_inception,wd,Wikidata: inception (P571),195
+wd_highest_point,wd,Wikidata: highest point (P610),194
+wd_latitude,wd,Wikidata: coordinate location (P625),195
+wd_longitude,wd,Wikidata: coordinate location (P625),195
+wd_located_on_terrain_feature,wd,Wikidata: located on terrain feature (P706),182
+wd_top_level_domain,wd,Wikidata: top level domain (P78),195
+wd_flag_colors,wd,Wikidata: colours of the flag (P163 -> P462),195
+wd_form_of_government,wd,Wikidata: form of government (P122),158
+wd_official_religion,wd,Wikidata: official religion (P3075),29
+wb_region,wb,World Bank country metadata: region,194
+wb_income_level,wb,World Bank country metadata: income level,194
+wb_lending_type,wb,World Bank country metadata: lending type,194
+wb_capital,wb,World Bank country metadata: capital,194
+wb_latitude,wb,World Bank country metadata: latitude,193
+wb_longitude,wb,World Bank country metadata: longitude,193
+wb_agricultural_land_pct,wb,"World Bank: Agricultural land (% of land area) (AG.LND.AGRI.ZS), most recent year",193
+wb_fertility_rate,wb,"World Bank: Fertility rate, total (births per woman) (SP.DYN.TFRT.IN), most recent year",194
+wb_forest_area_pct,wb,"World Bank: Forest area (% of land area) (AG.LND.FRST.ZS), most recent year",194
+wb_gdp_per_capita_ppp,wb,"World Bank: GDP per capita, PPP (current international $) (NY.GDP.PCAP.PP.CD), most recent year",190
+wb_gdp_per_capita_usd,wb,"World Bank: GDP per capita (current US$) (NY.GDP.PCAP.CD), most recent year",193
+wb_gdp_usd,wb,"World Bank: GDP (current US$) (NY.GDP.MKTP.CD), most recent year",193
+wb_internet_users_pct,wb,"World Bank: Individuals using the Internet (% of population) (IT.NET.USER.ZS), most recent year",194
+wb_land_area_km2,wb,"World Bank: Land area (sq. km) (AG.LND.TOTL.K2), most recent year",194
+wb_life_expectancy,wb,"World Bank: Life expectancy at birth, total (years) (SP.DYN.LE00.IN), most recent year",194
+wb_population,wb,"World Bank: Population, total (SP.POP.TOTL), most recent year",194
+wb_population_65_plus_pct,wb,"World Bank: Population ages 65 and above (% of total population) (SP.POP.65UP.TO.ZS), most recent year",194
+wb_population_density,wb,"World Bank: Population density (people per sq. km of land area) (EN.POP.DNST), most recent year",194
+wb_surface_area_km2,wb,"World Bank: Surface area (sq. km) (AG.SRF.TOTL.K2), most recent year",194
+wb_tourist_arrivals,wb,"World Bank: International tourism, number of arrivals (ST.INT.ARVL), most recent year",187
+wb_urban_population_pct,wb,"World Bank: Urban population (% of total population) (SP.URB.TOTL.IN.ZS), most recent year",194
+fb_administrative_divisions,fb,Factbook: Government > Administrative divisions,193
+fb_age_structure__0_14_years,fb,Factbook: People and Society > Age structure > 0-14 years,194
+fb_age_structure__15_64_years,fb,Factbook: People and Society > Age structure > 15-64 years,194
+fb_age_structure__65_years_and_over,fb,Factbook: People and Society > Age structure > 65 years and over,194
+fb_agricultural_products,fb,Factbook: Economy > Agricultural products,194
+fb_airports,fb,Factbook: Transportation > Airports,191
+fb_alcohol_consumption_per_capita__beer,fb,Factbook: People and Society > Alcohol consumption per capita > beer,187
+fb_alcohol_consumption_per_capita__other_alcohols,fb,Factbook: People and Society > Alcohol consumption per capita > other alcohols,187
+fb_alcohol_consumption_per_capita__spirits,fb,Factbook: People and Society > Alcohol consumption per capita > spirits,187
+fb_alcohol_consumption_per_capita__total,fb,Factbook: People and Society > Alcohol consumption per capita > total,187
+fb_alcohol_consumption_per_capita__wine,fb,Factbook: People and Society > Alcohol consumption per capita > wine,187
+fb_area__land,fb,Factbook: Geography > Area > land,195
+fb_area__total,fb,Factbook: Geography > Area > total,195
+fb_area__water,fb,Factbook: Geography > Area > water,195
+fb_area_comparative,fb,Factbook: Geography > Area - comparative,195
+fb_average_household_expenditures__on_alcohol_and_tobacco,fb,Factbook: Economy > Average household expenditures > on alcohol and tobacco,102
+fb_average_household_expenditures__on_food,fb,Factbook: Economy > Average household expenditures > on food,102
+fb_birth_rate,fb,Factbook: People and Society > Birth rate,194
+fb_broadband_fixed_subscriptions__subscriptions_per_100_inhabitants,fb,Factbook: Communications > Broadband - fixed subscriptions > subscriptions per 100 inhabitants,193
+fb_broadband_fixed_subscriptions__total,fb,Factbook: Communications > Broadband - fixed subscriptions > total,193
+fb_budget__expenditures,fb,Factbook: Economy > Budget > expenditures,190
+fb_budget__revenues,fb,Factbook: Economy > Budget > revenues,190
+fb_capital__etymology,fb,Factbook: Government > Capital > etymology,189
+fb_capital__geographic_coordinates,fb,Factbook: Government > Capital > geographic coordinates,193
+fb_capital__name,fb,Factbook: Government > Capital > name,194
+fb_capital__time_difference,fb,Factbook: Government > Capital > time difference,194
+fb_carbon_dioxide_emissions__from_coal_and_metallurgical_coke,fb,Factbook: Environment > Carbon dioxide emissions > from coal and metallurgical coke,157
+fb_carbon_dioxide_emissions__from_consumed_natural_gas,fb,Factbook: Environment > Carbon dioxide emissions > from consumed natural gas,120
+fb_carbon_dioxide_emissions__from_petroleum_and_other_liquids,fb,Factbook: Environment > Carbon dioxide emissions > from petroleum and other liquids,187
+fb_carbon_dioxide_emissions__total_emissions,fb,Factbook: Environment > Carbon dioxide emissions > total emissions,187
+fb_child_marriage__women_married_by_age_15,fb,Factbook: People and Society > Child marriage > women married by age 15,110
+fb_child_marriage__women_married_by_age_18,fb,Factbook: People and Society > Child marriage > women married by age 18,113
+fb_children_under_the_age_of_5_years_underweight,fb,Factbook: People and Society > Children under the age of 5 years underweight,125
+fb_citizenship__citizenship_by_birth,fb,Factbook: Government > Citizenship > citizenship by birth,193
+fb_citizenship__citizenship_by_descent_only,fb,Factbook: Government > Citizenship > citizenship by descent only,193
+fb_citizenship__dual_citizenship_recognized,fb,Factbook: Government > Citizenship > dual citizenship recognized,193
+fb_citizenship__residency_requirement_for_naturalization,fb,Factbook: Government > Citizenship > residency requirement for naturalization,193
+fb_civil_aircraft_registration_country_code_prefix,fb,Factbook: Transportation > Civil aircraft registration country code prefix,193
+fb_climate,fb,Factbook: Geography > Climate,195
+fb_coal__consumption,fb,Factbook: Energy > Coal > consumption,133
+fb_coal__exports,fb,Factbook: Energy > Coal > exports,112
+fb_coal__imports,fb,Factbook: Energy > Coal > imports,168
+fb_coastline,fb,Factbook: Geography > Coastline,195
+fb_country_name__conventional_long_form,fb,Factbook: Government > Country name > conventional long form,195
+fb_country_name__conventional_short_form,fb,Factbook: Government > Country name > conventional short form,195
+fb_country_name__etymology,fb,Factbook: Government > Country name > etymology,195
+fb_country_name__former,fb,Factbook: Government > Country name > former,108
+fb_country_name__local_long_form,fb,Factbook: Government > Country name > local long form,168
+fb_country_name__local_short_form,fb,Factbook: Government > Country name > local short form,169
+fb_current_account_balance,fb,Factbook: Economy > Current account balance (latest year),181
+fb_currently_married_women_ages_15_49,fb,Factbook: People and Society > Currently married women (ages 15-49),168
+fb_death_rate,fb,Factbook: People and Society > Death rate,194
+fb_debt_external,fb,Factbook: Economy > Debt - external (latest year),121
+fb_dependency_ratios__elderly_dependency_ratio,fb,Factbook: People and Society > Dependency ratios > elderly dependency ratio,194
+fb_dependency_ratios__potential_support_ratio,fb,Factbook: People and Society > Dependency ratios > potential support ratio,194
+fb_dependency_ratios__total_dependency_ratio,fb,Factbook: People and Society > Dependency ratios > total dependency ratio,194
+fb_dependency_ratios__youth_dependency_ratio,fb,Factbook: People and Society > Dependency ratios > youth dependency ratio,194
+fb_drinking_water_source__improved_rural,fb,Factbook: People and Society > Drinking water source > improved: rural,162
+fb_drinking_water_source__improved_total,fb,Factbook: People and Society > Drinking water source > improved: total,182
+fb_drinking_water_source__improved_urban,fb,Factbook: People and Society > Drinking water source > improved: urban,167
+fb_drinking_water_source__unimproved_rural,fb,Factbook: People and Society > Drinking water source > unimproved: rural,162
+fb_drinking_water_source__unimproved_total,fb,Factbook: People and Society > Drinking water source > unimproved: total,181
+fb_drinking_water_source__unimproved_urban,fb,Factbook: People and Society > Drinking water source > unimproved: urban,169
+fb_education_expenditure__education_expenditure_gdp,fb,Factbook: People and Society > Education expenditure > Education expenditure (% GDP),179
+fb_education_expenditure__education_expenditure_national_budget,fb,Factbook: People and Society > Education expenditure > Education expenditure (% national budget),179
+fb_electricity__consumption,fb,Factbook: Energy > Electricity > consumption,186
+fb_electricity__exports,fb,Factbook: Energy > Electricity > exports,101
+fb_electricity__imports,fb,Factbook: Energy > Electricity > imports,117
+fb_electricity__installed_generating_capacity,fb,Factbook: Energy > Electricity > installed generating capacity,186
+fb_electricity__transmission_distribution_losses,fb,Factbook: Energy > Electricity > transmission/distribution losses,186
+fb_electricity_access__electrification_total_population,fb,Factbook: Energy > Electricity access > electrification - total population,195
+fb_electricity_generation_sources__biomass_and_waste,fb,Factbook: Energy > Electricity generation sources > biomass and waste,121
+fb_electricity_generation_sources__fossil_fuels,fb,Factbook: Energy > Electricity generation sources > fossil fuels,179
+fb_electricity_generation_sources__hydroelectricity,fb,Factbook: Energy > Electricity generation sources > hydroelectricity,145
+fb_electricity_generation_sources__solar,fb,Factbook: Energy > Electricity generation sources > solar,171
+fb_electricity_generation_sources__wind,fb,Factbook: Energy > Electricity generation sources > wind,105
+fb_elevation__highest_point,fb,Factbook: Geography > Elevation > highest point,195
+fb_elevation__lowest_point,fb,Factbook: Geography > Elevation > lowest point,195
+fb_elevation__mean_elevation,fb,Factbook: Geography > Elevation > mean elevation,162
+fb_energy_consumption_per_capita,fb,Factbook: Energy > Energy consumption per capita (latest year),183
+fb_environmental_issues,fb,Factbook: Environment > Environmental issues,194
+fb_ethnic_groups,fb,Factbook: People and Society > Ethnic groups,195
+fb_exchange_rates,fb,Factbook: Economy > Exchange rates (latest year),195
+fb_exchange_rates__currency,fb,Factbook: Economy > Exchange rates > Currency,188
+fb_exports,fb,Factbook: Economy > Exports (latest year),192
+fb_exports_commodities,fb,Factbook: Economy > Exports - commodities,194
+fb_exports_partners,fb,Factbook: Economy > Exports - partners,193
+fb_flag,fb,Factbook: Government > Flag,194
+fb_gdp_composition_by_end_use__exports_of_goods_and_services,fb,"Factbook: Economy > GDP - composition, by end use > exports of goods and services",172
+fb_gdp_composition_by_end_use__government_consumption,fb,"Factbook: Economy > GDP - composition, by end use > government consumption",172
+fb_gdp_composition_by_end_use__household_consumption,fb,"Factbook: Economy > GDP - composition, by end use > household consumption",172
+fb_gdp_composition_by_end_use__imports_of_goods_and_services,fb,"Factbook: Economy > GDP - composition, by end use > imports of goods and services",172
+fb_gdp_composition_by_end_use__investment_in_fixed_capital,fb,"Factbook: Economy > GDP - composition, by end use > investment in fixed capital",172
+fb_gdp_composition_by_end_use__investment_in_inventories,fb,"Factbook: Economy > GDP - composition, by end use > investment in inventories",171
+fb_gdp_composition_by_sector_of_origin__agriculture,fb,"Factbook: Economy > GDP - composition, by sector of origin > agriculture",188
+fb_gdp_composition_by_sector_of_origin__industry,fb,"Factbook: Economy > GDP - composition, by sector of origin > industry",189
+fb_gdp_composition_by_sector_of_origin__services,fb,"Factbook: Economy > GDP - composition, by sector of origin > services",189
+fb_gdp_official_exchange_rate,fb,Factbook: Economy > GDP (official exchange rate),194
+fb_geographic_coordinates,fb,Factbook: Geography > Geographic coordinates,195
+fb_geography_note,fb,Factbook: Geography > Geography - note,194
+fb_gini_index_coefficient_distribution_of_family_income,fb,Factbook: Economy > Gini Index coefficient - distribution of family income (latest year),146
+fb_government_type,fb,Factbook: Government > Government type,194
+fb_gross_reproduction_rate,fb,Factbook: People and Society > Gross reproduction rate,194
+fb_health_expenditure__health_expenditure_as_of_gdp,fb,Factbook: People and Society > Health expenditure > Health expenditure (as % of GDP),188
+fb_health_expenditure__health_expenditure_as_of_national_budget,fb,Factbook: People and Society > Health expenditure > Health expenditure (as % of national budget),188
+fb_heliports,fb,Factbook: Transportation > Heliports,145
+fb_hospital_bed_density,fb,Factbook: People and Society > Hospital bed density,155
+fb_household_income_or_consumption_by_percentage_share__highest_10,fb,Factbook: Economy > Household income or consumption by percentage share > highest 10%,145
+fb_household_income_or_consumption_by_percentage_share__lowest_10,fb,Factbook: Economy > Household income or consumption by percentage share > lowest 10%,145
+fb_imports,fb,Factbook: Economy > Imports (latest year),191
+fb_imports_commodities,fb,Factbook: Economy > Imports - commodities,194
+fb_imports_partners,fb,Factbook: Economy > Imports - partners,193
+fb_independence,fb,Factbook: Government > Independence,194
+fb_industrial_production_growth_rate,fb,Factbook: Economy > Industrial production growth rate,185
+fb_industries,fb,Factbook: Economy > Industries,194
+fb_infant_mortality_rate__female,fb,Factbook: People and Society > Infant mortality rate > female,194
+fb_infant_mortality_rate__male,fb,Factbook: People and Society > Infant mortality rate > male,194
+fb_infant_mortality_rate__total,fb,Factbook: People and Society > Infant mortality rate > total,194
+fb_inflation_rate_consumer_prices,fb,Factbook: Economy > Inflation rate (consumer prices) (latest year),193
+fb_international_law_organization_participation,fb,Factbook: Government > International law organization participation,193
+fb_international_organization_participation,fb,Factbook: Government > International organization participation,194
+fb_internet_country_code,fb,Factbook: Communications > Internet country code,195
+fb_internet_users__percent_of_population,fb,Factbook: Communications > Internet users > percent of population,194
+fb_irrigated_land,fb,Factbook: Geography > Irrigated land,194
+fb_labor_force,fb,Factbook: Economy > Labor force,179
+fb_land_boundaries__border_countries,fb,Factbook: Geography > Land boundaries > border countries,157
+fb_land_boundaries__total,fb,Factbook: Geography > Land boundaries > total,195
+fb_land_use__agricultural_land,fb,Factbook: Geography > Land use > agricultural land,195
+fb_land_use__agricultural_land_arable_land,fb,Factbook: Geography > Land use > agricultural land: arable land,194
+fb_land_use__agricultural_land_permanent_crops,fb,Factbook: Geography > Land use > agricultural land: permanent crops,194
+fb_land_use__agricultural_land_permanent_pasture,fb,Factbook: Geography > Land use > agricultural land: permanent pasture,194
+fb_land_use__forest,fb,Factbook: Geography > Land use > forest,195
+fb_land_use__other,fb,Factbook: Geography > Land use > other,195
+fb_languages,fb,Factbook: People and Society > Languages,195
+fb_languages__major_language_sample_s,fb,Factbook: People and Society > Languages > major-language sample(s),125
+fb_legal_system,fb,Factbook: Government > Legal system,193
+fb_life_expectancy_at_birth__female,fb,Factbook: People and Society > Life expectancy at birth > female,194
+fb_life_expectancy_at_birth__male,fb,Factbook: People and Society > Life expectancy at birth > male,194
+fb_life_expectancy_at_birth__total_population,fb,Factbook: People and Society > Life expectancy at birth > total population,194
+fb_literacy__female,fb,Factbook: People and Society > Literacy > female,126
+fb_literacy__male,fb,Factbook: People and Society > Literacy > male,118
+fb_literacy__total_population,fb,Factbook: People and Society > Literacy > total population,118
+fb_location,fb,Factbook: Geography > Location,195
+fb_major_urban_areas_population,fb,Factbook: People and Society > Major urban areas - population,194
+fb_maritime_claims__exclusive_economic_zone,fb,Factbook: Geography > Maritime claims > exclusive economic zone,117
+fb_maritime_claims__territorial_sea,fb,Factbook: Geography > Maritime claims > territorial sea,149
+fb_maternal_mortality_ratio,fb,Factbook: People and Society > Maternal mortality ratio,193
+fb_median_age__female,fb,Factbook: People and Society > Median age > female,194
+fb_median_age__male,fb,Factbook: People and Society > Median age > male,194
+fb_median_age__total,fb,Factbook: People and Society > Median age > total,194
+fb_merchant_marine__by_type,fb,Factbook: Transportation > Merchant marine > by type,163
+fb_merchant_marine__total,fb,Factbook: Transportation > Merchant marine > total,164
+fb_mother_s_mean_age_at_first_birth,fb,Factbook: People and Society > Mother's mean age at first birth,130
+fb_national_anthem_s__history,fb,Factbook: Government > National anthem(s) > history,194
+fb_national_anthem_s__lyrics_music,fb,Factbook: Government > National anthem(s) > lyrics/music,194
+fb_national_anthem_s__title,fb,Factbook: Government > National anthem(s) > title,194
+fb_national_color_s,fb,Factbook: Government > National color(s),194
+fb_national_heritage__selected_world_heritage_site_locales,fb,Factbook: Government > National heritage > selected World Heritage Site locales,169
+fb_national_heritage__total_world_heritage_sites,fb,Factbook: Government > National heritage > total World Heritage Sites,169
+fb_national_holiday,fb,Factbook: Government > National holiday,193
+fb_national_symbol_s,fb,Factbook: Government > National symbol(s),193
+fb_nationality__adjective,fb,Factbook: People and Society > Nationality > adjective,194
+fb_nationality__noun,fb,Factbook: People and Society > Nationality > noun,194
+fb_natural_gas__consumption,fb,Factbook: Energy > Natural gas > consumption,122
+fb_natural_gas__production,fb,Factbook: Energy > Natural gas > production,100
+fb_natural_hazards,fb,Factbook: Geography > Natural hazards,193
+fb_natural_resources,fb,Factbook: Geography > Natural resources,195
+fb_net_migration_rate,fb,Factbook: People and Society > Net migration rate,194
+fb_obesity_adult_prevalence_rate,fb,Factbook: People and Society > Obesity - adult prevalence rate,190
+fb_particulate_matter_emissions,fb,Factbook: Environment > Particulate matter emissions,193
+fb_petroleum__refined_petroleum_consumption,fb,Factbook: Energy > Petroleum > refined petroleum consumption,187
+fb_petroleum__total_petroleum_production,fb,Factbook: Energy > Petroleum > total petroleum production,116
+fb_physician_density,fb,Factbook: People and Society > Physician density,194
+fb_population__female,fb,Factbook: People and Society > Population > female,194
+fb_population__male,fb,Factbook: People and Society > Population > male,194
+fb_population__total,fb,Factbook: People and Society > Population > total,195
+fb_population_below_poverty_line,fb,Factbook: Economy > Population below poverty line,136
+fb_population_distribution,fb,Factbook: Geography > Population distribution,191
+fb_population_growth_rate,fb,Factbook: People and Society > Population growth rate,195
+fb_ports__key_ports,fb,Factbook: Transportation > Ports > key ports,151
+fb_ports__large,fb,Factbook: Transportation > Ports > large,151
+fb_ports__medium,fb,Factbook: Transportation > Ports > medium,151
+fb_ports__ports_with_oil_terminals,fb,Factbook: Transportation > Ports > ports with oil terminals,151
+fb_ports__small,fb,Factbook: Transportation > Ports > small,151
+fb_ports__total_ports,fb,Factbook: Transportation > Ports > total ports,151
+fb_ports__very_small,fb,Factbook: Transportation > Ports > very small,151
+fb_public_debt,fb,Factbook: Economy > Public debt (latest year),191
+fb_railways__total,fb,Factbook: Transportation > Railways > total,133
+fb_real_gdp_growth_rate,fb,Factbook: Economy > Real GDP growth rate (latest year),192
+fb_real_gdp_per_capita,fb,Factbook: Economy > Real GDP per capita (latest year),194
+fb_real_gdp_purchasing_power_parity,fb,Factbook: Economy > Real GDP (purchasing power parity) (latest year),194
+fb_refugees_and_internally_displaced_persons__idps,fb,Factbook: Transnational Issues > Refugees and internally displaced persons > IDPs,115
+fb_refugees_and_internally_displaced_persons__refugees,fb,Factbook: Transnational Issues > Refugees and internally displaced persons > refugees,167
+fb_religions,fb,Factbook: People and Society > Religions,194
+fb_remittances,fb,Factbook: Economy > Remittances (latest year),187
+fb_reserves_of_foreign_exchange_and_gold,fb,Factbook: Economy > Reserves of foreign exchange and gold (latest year),172
+fb_sanitation_facility_access__improved_rural,fb,Factbook: People and Society > Sanitation facility access > improved: rural,157
+fb_sanitation_facility_access__improved_total,fb,Factbook: People and Society > Sanitation facility access > improved: total,176
+fb_sanitation_facility_access__improved_urban,fb,Factbook: People and Society > Sanitation facility access > improved: urban,163
+fb_sanitation_facility_access__unimproved_rural,fb,Factbook: People and Society > Sanitation facility access > unimproved: rural,158
+fb_sanitation_facility_access__unimproved_total,fb,Factbook: People and Society > Sanitation facility access > unimproved: total,175
+fb_sanitation_facility_access__unimproved_urban,fb,Factbook: People and Society > Sanitation facility access > unimproved: urban,164
+fb_school_life_expectancy_primary_to_tertiary_education__female,fb,Factbook: People and Society > School life expectancy (primary to tertiary education) > female,148
+fb_school_life_expectancy_primary_to_tertiary_education__male,fb,Factbook: People and Society > School life expectancy (primary to tertiary education) > male,148
+fb_school_life_expectancy_primary_to_tertiary_education__total,fb,Factbook: People and Society > School life expectancy (primary to tertiary education) > total,148
+fb_sex_ratio__0_14_years,fb,Factbook: People and Society > Sex ratio > 0-14 years,194
+fb_sex_ratio__15_64_years,fb,Factbook: People and Society > Sex ratio > 15-64 years,194
+fb_sex_ratio__65_years_and_over,fb,Factbook: People and Society > Sex ratio > 65 years and over,194
+fb_sex_ratio__at_birth,fb,Factbook: People and Society > Sex ratio > at birth,194
+fb_sex_ratio__total_population,fb,Factbook: People and Society > Sex ratio > total population,194
+fb_suffrage,fb,Factbook: Government > Suffrage,194
+fb_taxes_and_other_revenues,fb,Factbook: Economy > Taxes and other revenues,151
+fb_telephones_fixed_lines__subscriptions_per_100_inhabitants,fb,Factbook: Communications > Telephones - fixed lines > subscriptions per 100 inhabitants,194
+fb_telephones_fixed_lines__total_subscriptions,fb,Factbook: Communications > Telephones - fixed lines > total subscriptions,194
+fb_telephones_mobile_cellular__subscriptions_per_100_inhabitants,fb,Factbook: Communications > Telephones - mobile cellular > subscriptions per 100 inhabitants,194
+fb_telephones_mobile_cellular__total_subscriptions,fb,Factbook: Communications > Telephones - mobile cellular > total subscriptions,194
+fb_terrain,fb,Factbook: Geography > Terrain,195
+fb_tobacco_use__female,fb,Factbook: People and Society > Tobacco use > female,167
+fb_tobacco_use__male,fb,Factbook: People and Society > Tobacco use > male,167
+fb_tobacco_use__total,fb,Factbook: People and Society > Tobacco use > total,167
+fb_total_fertility_rate,fb,Factbook: People and Society > Total fertility rate,194
+fb_total_renewable_water_resources,fb,Factbook: Environment > Total renewable water resources,182
+fb_total_water_withdrawal__agricultural,fb,Factbook: Environment > Total water withdrawal > agricultural,179
+fb_total_water_withdrawal__industrial,fb,Factbook: Environment > Total water withdrawal > industrial,179
+fb_total_water_withdrawal__municipal,fb,Factbook: Environment > Total water withdrawal > municipal,182
+fb_unemployment_rate,fb,Factbook: Economy > Unemployment rate (latest year),179
+fb_urbanization__rate_of_urbanization,fb,Factbook: People and Society > Urbanization > rate of urbanization,195
+fb_urbanization__urban_population,fb,Factbook: People and Society > Urbanization > urban population,195
+fb_waste_and_recycling__municipal_solid_waste_generated_annually,fb,Factbook: Environment > Waste and recycling > municipal solid waste generated annually,193
+fb_waste_and_recycling__percent_of_municipal_solid_waste_recycled,fb,Factbook: Environment > Waste and recycling > percent of municipal solid waste recycled,184
+fb_youth_unemployment_rate_ages_15_24__female,fb,Factbook: Economy > Youth unemployment rate (ages 15-24) > female,179
+fb_youth_unemployment_rate_ages_15_24__male,fb,Factbook: Economy > Youth unemployment rate (ages 15-24) > male,179
+fb_youth_unemployment_rate_ages_15_24__total,fb,Factbook: Economy > Youth unemployment rate (ages 15-24) > total,179
+m49_region,m49,UN M49: Region Name,195
+m49_subregion,m49,UN M49: Sub-region Name,195
+m49_intermediate_region,m49,UN M49: Intermediate Region Name,81
+m49_code,m49,UN M49: M49 Code,195
+m49_least_developed,m49,UN M49: Least Developed Countries (LDC),44
+m49_landlocked_developing,m49,UN M49: Land Locked Developing Countries (LLDC),32
+m49_small_island_developing,m49,UN M49: Small Island Developing States (SIDS),37
+m49_developed_developing,m49,UN M49: Developed / Developing Countries,195

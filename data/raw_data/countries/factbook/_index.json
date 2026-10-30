@@ -1,0 +1,987 @@
+{
+ "fetched_at": "2026-10-30T14:37:10+00:00",
+ "repo": "factbook/factbook.json",
+ "commit": "144d6977b2b01ac1cbd220de754c0a005616760b",
+ "entries": [
+  {
+   "iso3": "AFG",
+   "fips": "af",
+   "path": "south-asia/af.json"
+  },
+  {
+   "iso3": "AGO",
+   "fips": "ao",
+   "path": "africa/ao.json"
+  },
+  {
+   "iso3": "ALB",
+   "fips": "al",
+   "path": "europe/al.json"
+  },
+  {
+   "iso3": "AND",
+   "fips": "an",
+   "path": "europe/an.json"
+  },
+  {
+   "iso3": "ARE",
+   "fips": "ae",
+   "path": "middle-east/ae.json"
+  },
+  {
+   "iso3": "ARG",
+   "fips": "ar",
+   "path": "south-america/ar.json"
+  },
+  {
+   "iso3": "ARM",
+   "fips": "am",
+   "path": "central-asia/am.json"
+  },
+  {
+   "iso3": "ATG",
+   "fips": "ac",
+   "path": "central-america-n-caribbean/ac.json"
+  },
+  {
+   "iso3": "AUS",
+   "fips": "as",
+   "path": "australia-oceania/as.json"
+  },
+  {
+   "iso3": "AUT",
+   "fips": "au",
+   "path": "europe/au.json"
+  },
+  {
+   "iso3": "AZE",
+   "fips": "aj",
+   "path": "central-asia/aj.json"
+  },
+  {
+   "iso3": "BDI",
+   "fips": "by",
+   "path": "africa/by.json"
+  },
+  {
+   "iso3": "BEL",
+   "fips": "be",
+   "path": "europe/be.json"
+  },
+  {
+   "iso3": "BEN",
+   "fips": "bn",
+   "path": "africa/bn.json"
+  },
+  {
+   "iso3": "BFA",
+   "fips": "uv",
+   "path": "africa/uv.json"
+  },
+  {
+   "iso3": "BGD",
+   "fips": "bg",
+   "path": "south-asia/bg.json"
+  },
+  {
+   "iso3": "BGR",
+   "fips": "bu",
+   "path": "europe/bu.json"
+  },
+  {
+   "iso3": "BHR",
+   "fips": "ba",
+   "path": "middle-east/ba.json"
+  },
+  {
+   "iso3": "BHS",
+   "fips": "bf",
+   "path": "central-america-n-caribbean/bf.json"
+  },
+  {
+   "iso3": "BIH",
+   "fips": "bk",
+   "path": "europe/bk.json"
+  },
+  {
+   "iso3": "BLR",
+   "fips": "bo",
+   "path": "europe/bo.json"
+  },
+  {
+   "iso3": "BLZ",
+   "fips": "bh",
+   "path": "central-america-n-caribbean/bh.json"
+  },
+  {
+   "iso3": "BOL",
+   "fips": "bl",
+   "path": "south-america/bl.json"
+  },
+  {
+   "iso3": "BRA",
+   "fips": "br",
+   "path": "south-america/br.json"
+  },
+  {
+   "iso3": "BRB",
+   "fips": "bb",
+   "path": "central-america-n-caribbean/bb.json"
+  },
+  {
+   "iso3": "BRN",
+   "fips": "bx",
+   "path": "east-n-southeast-asia/bx.json"
+  },
+  {
+   "iso3": "BTN",
+   "fips": "bt",
+   "path": "south-asia/bt.json"
+  },
+  {
+   "iso3": "BWA",
+   "fips": "bc",
+   "path": "africa/bc.json"
+  },
+  {
+   "iso3": "CAF",
+   "fips": "ct",
+   "path": "africa/ct.json"
+  },
+  {
+   "iso3": "CAN",
+   "fips": "ca",
+   "path": "north-america/ca.json"
+  },
+  {
+   "iso3": "CHE",
+   "fips": "sz",
+   "path": "europe/sz.json"
+  },
+  {
+   "iso3": "CHL",
+   "fips": "ci",
+   "path": "south-america/ci.json"
+  },
+  {
+   "iso3": "CHN",
+   "fips": "ch",
+   "path": "east-n-southeast-asia/ch.json"
+  },
+  {
+   "iso3": "CIV",
+   "fips": "iv",
+   "path": "africa/iv.json"
+  },
+  {
+   "iso3": "CMR",
+   "fips": "cm",
+   "path": "africa/cm.json"
+  },
+  {
+   "iso3": "COD",
+   "fips": "cg",
+   "path": "africa/cg.json"
+  },
+  {
+   "iso3": "COG",
+   "fips": "cf",
+   "path": "africa/cf.json"
+  },
+  {
+   "iso3": "COL",
+   "fips": "co",
+   "path": "south-america/co.json"
+  },
+  {
+   "iso3": "COM",
+   "fips": "cn",
+   "path": "africa/cn.json"
+  },
+  {
+   "iso3": "CPV",
+   "fips": "cv",
+   "path": "africa/cv.json"
+  },
+  {
+   "iso3": "CRI",
+   "fips": "cs",
+   "path": "central-america-n-caribbean/cs.json"
+  },
+  {
+   "iso3": "CUB",
+   "fips": "cu",
+   "path": "central-america-n-caribbean/cu.json"
+  },
+  {
+   "iso3": "CYP",
+   "fips": "cy",
+   "path": "europe/cy.json"
+  },
+  {
+   "iso3": "CZE",
+   "fips": "ez",
+   "path": "europe/ez.json"
+  },
+  {
+   "iso3": "DEU",
+   "fips": "gm",
+   "path": "europe/gm.json"
+  },
+  {
+   "iso3": "DJI",
+   "fips": "dj",
+   "path": "africa/dj.json"
+  },
+  {
+   "iso3": "DMA",
+   "fips": "do",
+   "path": "central-america-n-caribbean/do.json"
+  },
+  {
+   "iso3": "DNK",
+   "fips": "da",
+   "path": "europe/da.json"
+  },
+  {
+   "iso3": "DOM",
+   "fips": "dr",
+   "path": "central-america-n-caribbean/dr.json"
+  },
+  {
+   "iso3": "DZA",
+   "fips": "ag",
+   "path": "africa/ag.json"
+  },
+  {
+   "iso3": "ECU",
+   "fips": "ec",
+   "path": "south-america/ec.json"
+  },
+  {
+   "iso3": "EGY",
+   "fips": "eg",
+   "path": "africa/eg.json"
+  },
+  {
+   "iso3": "ERI",
+   "fips": "er",
+   "path": "africa/er.json"
+  },
+  {
+   "iso3": "ESP",
+   "fips": "sp",
+   "path": "europe/sp.json"
+  },
+  {
+   "iso3": "EST",
+   "fips": "en",
+   "path": "europe/en.json"
+  },
+  {
+   "iso3": "ETH",
+   "fips": "et",
+   "path": "africa/et.json"
+  },
+  {
+   "iso3": "FIN",
+   "fips": "fi",
+   "path": "europe/fi.json"
+  },
+  {
+   "iso3": "FJI",
+   "fips": "fj",
+   "path": "australia-oceania/fj.json"
+  },
+  {
+   "iso3": "FRA",
+   "fips": "fr",
+   "path": "europe/fr.json"
+  },
+  {
+   "iso3": "FSM",
+   "fips": "fm",
+   "path": "australia-oceania/fm.json"
+  },
+  {
+   "iso3": "GAB",
+   "fips": "gb",
+   "path": "africa/gb.json"
+  },
+  {
+   "iso3": "GBR",
+   "fips": "uk",
+   "path": "europe/uk.json"
+  },
+  {
+   "iso3": "GEO",
+   "fips": "gg",
+   "path": "central-asia/gg.json"
+  },
+  {
+   "iso3": "GHA",
+   "fips": "gh",
+   "path": "africa/gh.json"
+  },
+  {
+   "iso3": "GIN",
+   "fips": "gv",
+   "path": "africa/gv.json"
+  },
+  {
+   "iso3": "GMB",
+   "fips": "ga",
+   "path": "africa/ga.json"
+  },
+  {
+   "iso3": "GNB",
+   "fips": "pu",
+   "path": "africa/pu.json"
+  },
+  {
+   "iso3": "GNQ",
+   "fips": "ek",
+   "path": "africa/ek.json"
+  },
+  {
+   "iso3": "GRC",
+   "fips": "gr",
+   "path": "europe/gr.json"
+  },
+  {
+   "iso3": "GRD",
+   "fips": "gj",
+   "path": "central-america-n-caribbean/gj.json"
+  },
+  {
+   "iso3": "GTM",
+   "fips": "gt",
+   "path": "central-america-n-caribbean/gt.json"
+  },
+  {
+   "iso3": "GUY",
+   "fips": "gy",
+   "path": "south-america/gy.json"
+  },
+  {
+   "iso3": "HND",
+   "fips": "ho",
+   "path": "central-america-n-caribbean/ho.json"
+  },
+  {
+   "iso3": "HRV",
+   "fips": "hr",
+   "path": "europe/hr.json"
+  },
+  {
+   "iso3": "HTI",
+   "fips": "ha",
+   "path": "central-america-n-caribbean/ha.json"
+  },
+  {
+   "iso3": "HUN",
+   "fips": "hu",
+   "path": "europe/hu.json"
+  },
+  {
+   "iso3": "IDN",
+   "fips": "id",
+   "path": "east-n-southeast-asia/id.json"
+  },
+  {
+   "iso3": "IND",
+   "fips": "in",
+   "path": "south-asia/in.json"
+  },
+  {
+   "iso3": "IRL",
+   "fips": "ei",
+   "path": "europe/ei.json"
+  },
+  {
+   "iso3": "IRN",
+   "fips": "ir",
+   "path": "middle-east/ir.json"
+  },
+  {
+   "iso3": "IRQ",
+   "fips": "iz",
+   "path": "middle-east/iz.json"
+  },
+  {
+   "iso3": "ISL",
+   "fips": "ic",
+   "path": "europe/ic.json"
+  },
+  {
+   "iso3": "ISR",
+   "fips": "is",
+   "path": "middle-east/is.json"
+  },
+  {
+   "iso3": "ITA",
+   "fips": "it",
+   "path": "europe/it.json"
+  },
+  {
+   "iso3": "JAM",
+   "fips": "jm",
+   "path": "central-america-n-caribbean/jm.json"
+  },
+  {
+   "iso3": "JOR",
+   "fips": "jo",
+   "path": "middle-east/jo.json"
+  },
+  {
+   "iso3": "JPN",
+   "fips": "ja",
+   "path": "east-n-southeast-asia/ja.json"
+  },
+  {
+   "iso3": "KAZ",
+   "fips": "kz",
+   "path": "central-asia/kz.json"
+  },
+  {
+   "iso3": "KEN",
+   "fips": "ke",
+   "path": "africa/ke.json"
+  },
+  {
+   "iso3": "KGZ",
+   "fips": "kg",
+   "path": "central-asia/kg.json"
+  },
+  {
+   "iso3": "KHM",
+   "fips": "cb",
+   "path": "east-n-southeast-asia/cb.json"
+  },
+  {
+   "iso3": "KIR",
+   "fips": "kr",
+   "path": "australia-oceania/kr.json"
+  },
+  {
+   "iso3": "KNA",
+   "fips": "sc",
+   "path": "central-america-n-caribbean/sc.json"
+  },
+  {
+   "iso3": "KOR",
+   "fips": "ks",
+   "path": "east-n-southeast-asia/ks.json"
+  },
+  {
+   "iso3": "KWT",
+   "fips": "ku",
+   "path": "middle-east/ku.json"
+  },
+  {
+   "iso3": "LAO",
+   "fips": "la",
+   "path": "east-n-southeast-asia/la.json"
+  },
+  {
+   "iso3": "LBN",
+   "fips": "le",
+   "path": "middle-east/le.json"
+  },
+  {
+   "iso3": "LBR",
+   "fips": "li",
+   "path": "africa/li.json"
+  },
+  {
+   "iso3": "LBY",
+   "fips": "ly",
+   "path": "africa/ly.json"
+  },
+  {
+   "iso3": "LCA",
+   "fips": "st",
+   "path": "central-america-n-caribbean/st.json"
+  },
+  {
+   "iso3": "LIE",
+   "fips": "ls",
+   "path": "europe/ls.json"
+  },
+  {
+   "iso3": "LKA",
+   "fips": "ce",
+   "path": "south-asia/ce.json"
+  },
+  {
+   "iso3": "LSO",
+   "fips": "lt",
+   "path": "africa/lt.json"
+  },
+  {
+   "iso3": "LTU",
+   "fips": "lh",
+   "path": "europe/lh.json"
+  },
+  {
+   "iso3": "LUX",
+   "fips": "lu",
+   "path": "europe/lu.json"
+  },
+  {
+   "iso3": "LVA",
+   "fips": "lg",
+   "path": "europe/lg.json"
+  },
+  {
+   "iso3": "MAR",
+   "fips": "mo",
+   "path": "africa/mo.json"
+  },
+  {
+   "iso3": "MCO",
+   "fips": "mn",
+   "path": "europe/mn.json"
+  },
+  {
+   "iso3": "MDA",
+   "fips": "md",
+   "path": "europe/md.json"
+  },
+  {
+   "iso3": "MDG",
+   "fips": "ma",
+   "path": "africa/ma.json"
+  },
+  {
+   "iso3": "MDV",
+   "fips": "mv",
+   "path": "south-asia/mv.json"
+  },
+  {
+   "iso3": "MEX",
+   "fips": "mx",
+   "path": "north-america/mx.json"
+  },
+  {
+   "iso3": "MHL",
+   "fips": "rm",
+   "path": "australia-oceania/rm.json"
+  },
+  {
+   "iso3": "MKD",
+   "fips": "mk",
+   "path": "europe/mk.json"
+  },
+  {
+   "iso3": "MLI",
+   "fips": "ml",
+   "path": "africa/ml.json"
+  },
+  {
+   "iso3": "MLT",
+   "fips": "mt",
+   "path": "europe/mt.json"
+  },
+  {
+   "iso3": "MMR",
+   "fips": "bm",
+   "path": "east-n-southeast-asia/bm.json"
+  },
+  {
+   "iso3": "MNE",
+   "fips": "mj",
+   "path": "europe/mj.json"
+  },
+  {
+   "iso3": "MNG",
+   "fips": "mg",
+   "path": "east-n-southeast-asia/mg.json"
+  },
+  {
+   "iso3": "MOZ",
+   "fips": "mz",
+   "path": "africa/mz.json"
+  },
+  {
+   "iso3": "MRT",
+   "fips": "mr",
+   "path": "africa/mr.json"
+  },
+  {
+   "iso3": "MUS",
+   "fips": "mp",
+   "path": "africa/mp.json"
+  },
+  {
+   "iso3": "MWI",
+   "fips": "mi",
+   "path": "africa/mi.json"
+  },
+  {
+   "iso3": "MYS",
+   "fips": "my",
+   "path": "east-n-southeast-asia/my.json"
+  },
+  {
+   "iso3": "NAM",
+   "fips": "wa",
+   "path": "africa/wa.json"
+  },
+  {
+   "iso3": "NER",
+   "fips": "ng",
+   "path": "africa/ng.json"
+  },
+  {
+   "iso3": "NGA",
+   "fips": "ni",
+   "path": "africa/ni.json"
+  },
+  {
+   "iso3": "NIC",
+   "fips": "nu",
+   "path": "central-america-n-caribbean/nu.json"
+  },
+  {
+   "iso3": "NLD",
+   "fips": "nl",
+   "path": "europe/nl.json"
+  },
+  {
+   "iso3": "NOR",
+   "fips": "no",
+   "path": "europe/no.json"
+  },
+  {
+   "iso3": "NPL",
+   "fips": "np",
+   "path": "south-asia/np.json"
+  },
+  {
+   "iso3": "NRU",
+   "fips": "nr",
+   "path": "australia-oceania/nr.json"
+  },
+  {
+   "iso3": "NZL",
+   "fips": "nz",
+   "path": "australia-oceania/nz.json"
+  },
+  {
+   "iso3": "OMN",
+   "fips": "mu",
+   "path": "middle-east/mu.json"
+  },
+  {
+   "iso3": "PAK",
+   "fips": "pk",
+   "path": "south-asia/pk.json"
+  },
+  {
+   "iso3": "PAN",
+   "fips": "pm",
+   "path": "central-america-n-caribbean/pm.json"
+  },
+  {
+   "iso3": "PER",
+   "fips": "pe",
+   "path": "south-america/pe.json"
+  },
+  {
+   "iso3": "PHL",
+   "fips": "rp",
+   "path": "east-n-southeast-asia/rp.json"
+  },
+  {
+   "iso3": "PLW",
+   "fips": "ps",
+   "path": "australia-oceania/ps.json"
+  },
+  {
+   "iso3": "PNG",
+   "fips": "pp",
+   "path": "east-n-southeast-asia/pp.json"
+  },
+  {
+   "iso3": "POL",
+   "fips": "pl",
+   "path": "europe/pl.json"
+  },
+  {
+   "iso3": "PRK",
+   "fips": "kn",
+   "path": "east-n-southeast-asia/kn.json"
+  },
+  {
+   "iso3": "PRT",
+   "fips": "po",
+   "path": "europe/po.json"
+  },
+  {
+   "iso3": "PRY",
+   "fips": "pa",
+   "path": "south-america/pa.json"
+  },
+  {
+   "iso3": "PSE",
+   "fips": "we",
+   "path": "middle-east/we.json"
+  },
+  {
+   "iso3": "PSE",
+   "fips": "gz",
+   "path": "middle-east/gz.json"
+  },
+  {
+   "iso3": "QAT",
+   "fips": "qa",
+   "path": "middle-east/qa.json"
+  },
+  {
+   "iso3": "ROU",
+   "fips": "ro",
+   "path": "europe/ro.json"
+  },
+  {
+   "iso3": "RUS",
+   "fips": "rs",
+   "path": "central-asia/rs.json"
+  },
+  {
+   "iso3": "RWA",
+   "fips": "rw",
+   "path": "africa/rw.json"
+  },
+  {
+   "iso3": "SAU",
+   "fips": "sa",
+   "path": "middle-east/sa.json"
+  },
+  {
+   "iso3": "SDN",
+   "fips": "su",
+   "path": "africa/su.json"
+  },
+  {
+   "iso3": "SEN",
+   "fips": "sg",
+   "path": "africa/sg.json"
+  },
+  {
+   "iso3": "SGP",
+   "fips": "sn",
+   "path": "east-n-southeast-asia/sn.json"
+  },
+  {
+   "iso3": "SLB",
+   "fips": "bp",
+   "path": "australia-oceania/bp.json"
+  },
+  {
+   "iso3": "SLE",
+   "fips": "sl",
+   "path": "africa/sl.json"
+  },
+  {
+   "iso3": "SLV",
+   "fips": "es",
+   "path": "central-america-n-caribbean/es.json"
+  },
+  {
+   "iso3": "SMR",
+   "fips": "sm",
+   "path": "europe/sm.json"
+  },
+  {
+   "iso3": "SOM",
+   "fips": "so",
+   "path": "africa/so.json"
+  },
+  {
+   "iso3": "SRB",
+   "fips": "ri",
+   "path": "europe/ri.json"
+  },
+  {
+   "iso3": "SSD",
+   "fips": "od",
+   "path": "africa/od.json"
+  },
+  {
+   "iso3": "STP",
+   "fips": "tp",
+   "path": "africa/tp.json"
+  },
+  {
+   "iso3": "SUR",
+   "fips": "ns",
+   "path": "south-america/ns.json"
+  },
+  {
+   "iso3": "SVK",
+   "fips": "lo",
+   "path": "europe/lo.json"
+  },
+  {
+   "iso3": "SVN",
+   "fips": "si",
+   "path": "europe/si.json"
+  },
+  {
+   "iso3": "SWE",
+   "fips": "sw",
+   "path": "europe/sw.json"
+  },
+  {
+   "iso3": "SWZ",
+   "fips": "wz",
+   "path": "africa/wz.json"
+  },
+  {
+   "iso3": "SYC",
+   "fips": "se",
+   "path": "africa/se.json"
+  },
+  {
+   "iso3": "SYR",
+   "fips": "sy",
+   "path": "middle-east/sy.json"
+  },
+  {
+   "iso3": "TCD",
+   "fips": "cd",
+   "path": "africa/cd.json"
+  },
+  {
+   "iso3": "TGO",
+   "fips": "to",
+   "path": "africa/to.json"
+  },
+  {
+   "iso3": "THA",
+   "fips": "th",
+   "path": "east-n-southeast-asia/th.json"
+  },
+  {
+   "iso3": "TJK",
+   "fips": "ti",
+   "path": "central-asia/ti.json"
+  },
+  {
+   "iso3": "TKM",
+   "fips": "tx",
+   "path": "central-asia/tx.json"
+  },
+  {
+   "iso3": "TLS",
+   "fips": "tt",
+   "path": "east-n-southeast-asia/tt.json"
+  },
+  {
+   "iso3": "TON",
+   "fips": "tn",
+   "path": "australia-oceania/tn.json"
+  },
+  {
+   "iso3": "TTO",
+   "fips": "td",
+   "path": "central-america-n-caribbean/td.json"
+  },
+  {
+   "iso3": "TUN",
+   "fips": "ts",
+   "path": "africa/ts.json"
+  },
+  {
+   "iso3": "TUR",
+   "fips": "tu",
+   "path": "middle-east/tu.json"
+  },
+  {
+   "iso3": "TUV",
+   "fips": "tv",
+   "path": "australia-oceania/tv.json"
+  },
+  {
+   "iso3": "TZA",
+   "fips": "tz",
+   "path": "africa/tz.json"
+  },
+  {
+   "iso3": "UGA",
+   "fips": "ug",
+   "path": "africa/ug.json"
+  },
+  {
+   "iso3": "UKR",
+   "fips": "up",
+   "path": "europe/up.json"
+  },
+  {
+   "iso3": "URY",
+   "fips": "uy",
+   "path": "south-america/uy.json"
+  },
+  {
+   "iso3": "USA",
+   "fips": "us",
+   "path": "north-america/us.json"
+  },
+  {
+   "iso3": "UZB",
+   "fips": "uz",
+   "path": "central-asia/uz.json"
+  },
+  {
+   "iso3": "VAT",
+   "fips": "vt",
+   "path": "europe/vt.json"
+  },
+  {
+   "iso3": "VCT",
+   "fips": "vc",
+   "path": "central-america-n-caribbean/vc.json"
+  },
+  {
+   "iso3": "VEN",
+   "fips": "ve",
+   "path": "south-america/ve.json"
+  },
+  {
+   "iso3": "VNM",
+   "fips": "vm",
+   "path": "east-n-southeast-asia/vm.json"
+  },
+  {
+   "iso3": "VUT",
+   "fips": "nh",
+   "path": "australia-oceania/nh.json"
+  },
+  {
+   "iso3": "WSM",
+   "fips": "ws",
+   "path": "australia-oceania/ws.json"
+  },
+  {
+   "iso3": "YEM",
+   "fips": "ym",
+   "path": "middle-east/ym.json"
+  },
+  {
+   "iso3": "ZAF",
+   "fips": "sf",
+   "path": "africa/sf.json"
+  },
+  {
+   "iso3": "ZMB",
+   "fips": "za",
+   "path": "africa/za.json"
+  },
+  {
+   "iso3": "ZWE",
+   "fips": "zi",
+   "path": "africa/zi.json"
+  }
+ ]
+}

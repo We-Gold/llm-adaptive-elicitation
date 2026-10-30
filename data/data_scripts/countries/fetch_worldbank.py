@@ -2,10 +2,10 @@
 
 Saves the most recent non-empty value of each indicator (with its year) for
 every economy the API returns, plus the country metadata (region, income
-level, ...), under raw_data/countries/worldbank/. Filtering to the pinned
+level, ...), under data/raw_data/countries/worldbank/. Filtering to the pinned
 country list happens in processing, so aggregates like "World" are kept here.
 
-Usage: uv run data_scripts/countries/fetch_worldbank.py
+Usage: uv run data/data_scripts/countries/fetch_worldbank.py
 """
 
 import time

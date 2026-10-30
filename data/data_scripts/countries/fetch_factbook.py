@@ -1,11 +1,11 @@
 """Fetch CIA World Factbook entries from the factbook/factbook.json mirror.
 
 Downloads one JSON file per country (named by FIPS/GEC code, see the fips
-column of curated_data/countries/country_list.csv) at a pinned commit of the repo, and saves them
-unchanged under raw_data/countries/factbook/. Palestine maps to two entries,
+column of data/curated_data/countries/country_list.csv) at a pinned commit of the repo, and saves them
+unchanged under data/raw_data/countries/factbook/. Palestine maps to two entries,
 West Bank (we) and Gaza Strip (gz).
 
-Usage: uv run data_scripts/countries/fetch_factbook.py
+Usage: uv run data/data_scripts/countries/fetch_factbook.py
 """
 
 import json

@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 
 
 @dataclass(frozen=True)
@@ -19,12 +19,12 @@ class DatasetPaths:
 
     @property
     def raw(self) -> Path:
-        return ROOT / "raw_data" / self.name
+        return ROOT / "data" / "raw_data" / self.name
 
     @property
     def curated(self) -> Path:
-        return ROOT / "curated_data" / self.name
+        return ROOT / "data" / "curated_data" / self.name
 
     @property
     def processed(self) -> Path:
-        return ROOT / "processed_data" / self.name
+        return ROOT / "data" / "processed_data" / self.name

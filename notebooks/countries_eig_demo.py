@@ -66,8 +66,8 @@ def _(mo):
 
 @app.cell
 def _(mo, pd):
-    # Question bank and answer matrix built by data_scripts/countries/build_questions.py.
-    data_dir = mo.notebook_dir().parent / "processed_data" / "countries"
+    # Question bank and answer matrix built by data/data_scripts/countries/build_questions.py.
+    data_dir = mo.notebook_dir().parent / "data" / "processed_data" / "countries"
     questions = pd.read_csv(data_dir / "questions.csv").set_index("id")
     answers = pd.read_csv(data_dir / "answers.csv").set_index("iso3")
     names = answers.pop("name")

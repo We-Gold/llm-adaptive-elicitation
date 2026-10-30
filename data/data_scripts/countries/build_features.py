@@ -1,7 +1,7 @@
 """Merge the raw country sources into one wide feature table.
 
-Reads everything under raw_data/countries/ and writes, to
-processed_data/countries/:
+Reads everything under data/raw_data/countries/ and writes, to
+data/processed_data/countries/:
   countries.csv  one row per pinned country, one column per raw feature
   columns.csv    a data dictionary: source, description and coverage per column
 
@@ -12,9 +12,9 @@ not turned into yes/no questions. Columns are prefixed by source:
   fb_   CIA World Factbook (cleaned text; year-series fields keep the latest year)
   m49_  UN M49 regions
 The sources live in the features/ package; known source errors are fixed
-from curated_data/countries/overrides.csv.
+from data/curated_data/countries/overrides.csv.
 
-Usage: uv run data_scripts/countries/build_features.py
+Usage: uv run data/data_scripts/countries/build_features.py
 """
 
 import pandas as pd

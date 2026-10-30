@@ -1,4 +1,4 @@
-"""Wikidata features (wd_ columns), from raw_data/countries/wikidata/.
+"""Wikidata features (wd_ columns), from data/raw_data/countries/wikidata/.
 
 Each raw file holds every statement of one property, with its rank and
 qualifiers. Only current statements are used: deprecated ones and ones with a

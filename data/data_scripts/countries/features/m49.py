@@ -1,4 +1,4 @@
-"""UN M49 features (m49_ columns), from raw_data/countries/un_m49/m49.csv."""
+"""UN M49 features (m49_ columns), from data/raw_data/countries/un_m49/m49.csv."""
 
 import csv
 

@@ -2,10 +2,10 @@
 
 The UN Statistics Division publishes M49 as an HTML table (the page's CSV
 button builds the file client-side from it). This saves the English table
-as CSV under raw_data/countries/un_m49/: region, sub-region, intermediate
+as CSV under data/raw_data/countries/un_m49/: region, sub-region, intermediate
 region, ISO codes, and the LDC / LLDC / SIDS / developed flags.
 
-Usage: uv run data_scripts/countries/fetch_un_m49.py
+Usage: uv run data/data_scripts/countries/fetch_un_m49.py
 """
 
 import csv

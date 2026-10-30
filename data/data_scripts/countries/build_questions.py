@@ -1,6 +1,6 @@
 """Turn the country feature table into a bank of yes/no questions.
 
-Reads processed_data/countries/countries.csv and writes, to the same folder:
+Reads data/processed_data/countries/countries.csv and writes, to the same folder:
   questions.csv           one row per question: wording, rule, source, coverage
   answers.csv             one row per country, one column per question id:
                           1 = yes, 0 = no, blank = unknown (missing or unresolved conflicting data)
@@ -13,7 +13,7 @@ in Europe?") to narrow ones (a shared land border with one country), since a
 narrow question can be the most informative once few candidates are left.
 Near-constant questions and copies of earlier ones are dropped.
 
-Usage: uv run data_scripts/countries/build_questions.py
+Usage: uv run data/data_scripts/countries/build_questions.py
 """
 
 import pandas as pd

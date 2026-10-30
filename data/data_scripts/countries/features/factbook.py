@@ -1,4 +1,4 @@
-"""CIA World Factbook features (fb_ columns), from raw_data/countries/factbook/.
+"""CIA World Factbook features (fb_ columns), from data/raw_data/countries/factbook/.
 
 Each Factbook file is nested as section > field > (sub-field) > text. Fields
 become fb_<field> columns and sub-fields fb_<field>__<sub-field>, with HTML

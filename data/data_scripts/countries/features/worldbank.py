@@ -1,4 +1,4 @@
-"""World Bank features (wb_ columns), from raw_data/countries/worldbank/."""
+"""World Bank features (wb_ columns), from data/raw_data/countries/worldbank/."""
 
 import json
 

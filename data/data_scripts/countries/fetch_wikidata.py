@@ -1,12 +1,12 @@
 """Fetch raw country attributes from Wikidata for the 20 questions dataset.
 
 Runs one SPARQL query per property against the 195 countries pinned in
-curated_data/countries/country_list.csv (UN members + the two observer states) and saves each raw
-response under raw_data/countries/wikidata/. Every statement is kept along
+data/curated_data/countries/country_list.csv (UN members + the two observer states) and saves each raw
+response under data/raw_data/countries/wikidata/. Every statement is kept along
 with its rank and start/end/point-in-time qualifiers, so choosing current
 values (latest population, active memberships, ...) is left to processing.
 
-Usage: uv run data_scripts/countries/fetch_wikidata.py [--only P30 P206 ...]
+Usage: uv run data/data_scripts/countries/fetch_wikidata.py [--only P30 P206 ...]
 """
 
 import argparse

@@ -25,7 +25,7 @@ wd_currency,wd,Wikidata: currency (P38),195
 wd_time_zone,wd,Wikidata: time zone (P421),194
 wd_member_of,wd,Wikidata: member of (P463),195
 wd_calling_code,wd,Wikidata: calling code (P474),195
-wd_shares_border_with,wd,Wikidata: shares border with (P47),191
+wd_shares_border_with,wd,Wikidata: shares border with (P47),190
 wd_inception,wd,Wikidata: inception (P571),195
 wd_highest_point,wd,Wikidata: highest point (P610),194
 wd_latitude,wd,Wikidata: coordinate location (P625),195

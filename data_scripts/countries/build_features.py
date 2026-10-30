@@ -20,6 +20,7 @@ import html
 import json
 import re
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pandas as pd
 
@@ -69,6 +70,7 @@ def wd_date(value: str) -> str:
 def wikidata_features() -> tuple[pd.DataFrame, dict]:
     features: dict[str, dict] = {}
     descriptions = {}
+    country_qids = {c["qid"] for c in load_countries()}
     for path in sorted((RAW_DIR / "wikidata").glob("*.json")):
         name = path.stem
         rows = json.loads(path.read_text())["rows"]
@@ -109,6 +111,10 @@ def wikidata_features() -> tuple[pd.DataFrame, dict]:
             else:
                 if pid in WD_SINGLE:
                     rs = wd_truthy(rs)
+                if pid == "P47":
+                    # Borders also list organisations (EU, Arab League), seas,
+                    # sub-regions and historical states; keep only our countries.
+                    rs = [r for r in rs if r["value"] in country_qids]
                 out[f"wd_{prop}"] = join_unique(r.get("valueLabel", r["value"]) for r in rs)
 
     df = pd.DataFrame.from_dict(features, orient="index")
@@ -253,6 +259,25 @@ def m49_features() -> tuple[pd.DataFrame, dict]:
     return df, {new: f"UN M49: {old}" for old, new in M49_COLUMNS.items()}
 
 
+# --------------------------------------------------------------- overrides
+
+OVERRIDES_CSV = Path(__file__).with_name("overrides.csv")
+
+
+def apply_overrides(table: pd.DataFrame) -> pd.DataFrame:
+    """Replace known-bad source values with hand corrections from overrides.csv."""
+    with open(OVERRIDES_CSV, newline="") as f:
+        overrides = list(csv.DictReader(f))
+    table = table.set_index("iso3")
+    for o in overrides:
+        if o["iso3"] not in table.index or o["column"] not in table.columns:
+            raise KeyError(f"override for unknown iso3/column: {o['iso3']} {o['column']}")
+        before = table.at[o["iso3"], o["column"]]
+        table.at[o["iso3"], o["column"]] = o["value"]
+        print(f"override {o['iso3']}.{o['column']}: {before!r} -> {o['value']!r}")
+    return table.reset_index()
+
+
 # -------------------------------------------------------------------- main
 
 
@@ -273,6 +298,7 @@ def main() -> None:
         table = table.join(frame, on="iso3")
         wd_desc |= desc
     descriptions |= wd_desc
+    table = apply_overrides(table)
     table = table.sort_values("name").reset_index(drop=True)
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)

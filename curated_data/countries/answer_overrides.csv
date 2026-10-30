@@ -1,0 +1,64 @@
+iso3,question_id,answer,reason,source_url
+GBR,member_eu,0,The UK left the EU on 31 January 2020 (Brexit).,https://en.wikipedia.org/wiki/Brexit
+DNK,member_nato,1,Denmark is a founding NATO member (since 24 August 1949).,https://en.wikipedia.org/wiki/Member_states_of_NATO
+GAB,member_commonwealth,1,Gabon joined in June 2022; its 2023 partial suspension was lifted in July 2025.,https://en.wikipedia.org/wiki/Member_states_of_the_Commonwealth_of_Nations
+GRD,member_commonwealth,1,Grenada has been a Commonwealth member since 1974.,https://en.wikipedia.org/wiki/Member_states_of_the_Commonwealth_of_Nations
+MUS,member_commonwealth,1,Mauritius has been a Commonwealth member since 1968.,https://en.wikipedia.org/wiki/Member_states_of_the_Commonwealth_of_Nations
+RWA,member_commonwealth,1,Rwanda joined the Commonwealth in November 2009.,https://en.wikipedia.org/wiki/Member_states_of_the_Commonwealth_of_Nations
+GMB,member_commonwealth,1,The Gambia rejoined the Commonwealth on 8 February 2018.,https://en.wikipedia.org/wiki/Member_states_of_the_Commonwealth_of_Nations
+TGO,member_commonwealth,1,Togo joined the Commonwealth in June 2022.,https://en.wikipedia.org/wiki/Member_states_of_the_Commonwealth_of_Nations
+GBR,member_commonwealth,1,The UK is a founding Commonwealth member.,https://en.wikipedia.org/wiki/Member_states_of_the_Commonwealth_of_Nations
+GIN,member_african_union,1,Guinea is an AU member; its 2021 coup suspension was lifted on 22 January 2026 (and suspension would still count as membership).,https://www.financialafrik.com/en/2026/01/28/guinea-officially-rejoins-the-african-union/
+AGO,member_opec,0,Angola left OPEC effective 1 January 2024.,https://www.ogj.com/general-interest/economics-markets/article/14303147/angola-to-leave-opec-in-2024
+ECU,member_opec,0,Ecuador left OPEC effective 1 January 2020.,https://en.wikipedia.org/wiki/OPEC
+GNQ,member_opec,1,Equatorial Guinea has been an OPEC member since 2017.,https://en.wikipedia.org/wiki/OPEC
+GAB,member_opec,1,Gabon rejoined OPEC in July 2016 and is a current member.,https://en.wikipedia.org/wiki/OPEC
+QAT,member_opec,0,Qatar left OPEC effective 1 January 2019.,https://en.wikipedia.org/wiki/OPEC
+COG,member_opec,1,The Republic of the Congo is a current OPEC member (joined 2018).,https://en.wikipedia.org/wiki/OPEC
+AUS,member_asean,0,"Australia is an ASEAN dialogue partner, not a member.",https://en.wikipedia.org/wiki/ASEAN
+IDN,member_brics,1,Indonesia became a full BRICS member on 6 January 2025.,https://en.wikipedia.org/wiki/BRICS
+SAU,member_brics,0,"Saudi Arabia was invited in 2023 but has not formally confirmed joining; its officials have said it has not officially joined (some BRICS sources list it, so this is ambiguous).",https://en.wikipedia.org/wiki/BRICS
+CHL,member_oecd,1,Chile joined the OECD in 2010.,https://en.wikipedia.org/wiki/OECD
+COL,member_oecd,1,Colombia joined the OECD on 28 April 2020.,https://en.wikipedia.org/wiki/OECD
+CRI,member_oecd,1,Costa Rica joined the OECD on 25 May 2021.,https://en.wikipedia.org/wiki/OECD
+DNK,member_oecd,1,Denmark is a founding OECD member (1961).,https://en.wikipedia.org/wiki/OECD
+IND,member_oecd,0,India is not among the 38 OECD members.,https://en.wikipedia.org/wiki/OECD
+LVA,member_oecd,1,Latvia joined the OECD on 1 July 2016.,https://en.wikipedia.org/wiki/OECD
+BGR,member_schengen,1,Bulgaria has been a full Schengen member since 1 January 2025.,https://en.wikipedia.org/wiki/Schengen_Area
+ROU,member_schengen,1,Romania has been a full Schengen member since 1 January 2025.,https://en.wikipedia.org/wiki/Schengen_Area
+GUY,member_oic,1,Guyana has been a full OIC member since 1998.,https://en.wikipedia.org/wiki/Member_states_of_the_Organisation_of_Islamic_Cooperation
+CUB,member_oas,1,"The OAS lists Cuba among its 35 member states (its 1962 suspension was lifted in 2009), even though Cuba does not take part.",https://www.oas.org/en/member_states/default.asp
+VEN,member_oas,1,The OAS still lists Venezuela as a member state; the Maduro government's 2017 withdrawal notice is disputed.,https://www.oas.org/en/member_states/default.asp
+TKM,member_cis,0,Turkmenistan has been only an associate member of the CIS since 2005 and never ratified the CIS Charter.,https://en.wikipedia.org/wiki/Commonwealth_of_Independent_States
+CYP,member_francophonie,1,Cyprus moved from associate member to full member of the OIF in 2024.,https://en.wikipedia.org/wiki/Member_states_of_the_Organisation_internationale_de_la_Francophonie
+GHA,member_francophonie,1,Ghana moved from associate member to full member of the OIF in 2024.,https://en.wikipedia.org/wiki/Member_states_of_the_Organisation_internationale_de_la_Francophonie
+MLI,member_francophonie,0,"Mali announced its withdrawal from the OIF on 18 March 2025, which took effect six months later under Article 10 of the OIF Charter.",https://www.africanews.com/amp/2025/03/19/mali-withdraws-from-the-international-organisation-of-la-francophonie/
+QAT,member_francophonie,0,"Qatar is only an associate member of the OIF (since 2012), not a full member.",https://en.wikipedia.org/wiki/Member_states_of_the_Organisation_internationale_de_la_Francophonie
+GIN,member_ecowas,1,"Guinea stayed in ECOWAS (suspended after the 2021 coup), and all sanctions were lifted on 28 January 2026.",https://frontpageafricaonline.com/ecowas-lifts-sanctions-on-guinea-fully-reintegrates-country-after-return-to-constitutional-rule/
+IND,member_sco,1,India has been a full SCO member since 9 June 2017.,https://en.wikipedia.org/wiki/Shanghai_Cooperation_Organisation
+RUS,member_council_of_europe,0,Russia was expelled from the Council of Europe on 16 March 2022.,https://en.wikipedia.org/wiki/Member_states_of_the_Council_of_Europe
+SVK,member_council_of_europe,1,Slovakia has been a Council of Europe member since 30 June 1993.,https://en.wikipedia.org/wiki/Member_states_of_the_Council_of_Europe
+VAT,member_osce,1,The Holy See is one of the 57 OSCE participating States.,https://www.osce.org/participating-states
+AFG,member_wto,1,Afghanistan has been a WTO member since 29 July 2016.,https://en.wikipedia.org/wiki/Member_states_of_the_World_Trade_Organization
+DZA,member_wto,0,Algeria is only a WTO observer (accession inactive since 2014).,https://en.wikipedia.org/wiki/Member_states_of_the_World_Trade_Organization
+KAZ,member_wto,1,Kazakhstan has been a WTO member since 30 November 2015.,https://en.wikipedia.org/wiki/Member_states_of_the_World_Trade_Organization
+LAO,member_wto,1,Laos has been a WTO member since 2 February 2013.,https://en.wikipedia.org/wiki/Member_states_of_the_World_Trade_Organization
+SYC,member_wto,1,Seychelles has been a WTO member since 26 April 2015.,https://en.wikipedia.org/wiki/Member_states_of_the_World_Trade_Organization
+TJK,member_wto,1,Tajikistan has been a WTO member since 2 March 2013.,https://en.wikipedia.org/wiki/Member_states_of_the_World_Trade_Organization
+TLS,member_wto,1,Timor-Leste has been a WTO member since 30 August 2024.,https://en.wikipedia.org/wiki/Member_states_of_the_World_Trade_Organization
+VNM,member_wto,1,Vietnam has been a WTO member since 11 January 2007.,https://en.wikipedia.org/wiki/Member_states_of_the_World_Trade_Organization
+YEM,member_wto,1,Yemen has been a WTO member since 26 June 2014.,https://en.wikipedia.org/wiki/Member_states_of_the_World_Trade_Organization
+ZWE,currency_united_states_dollar,1,"The US dollar is legal tender and dominant in Zimbabwe, used in roughly 70-80% of transactions.",https://en.wikipedia.org/wiki/Zimbabwe_Gold
+ZWE,currency_rand,0,"The rand is legal tender and circulates in border areas, but it is marginal next to the USD and ZiG.",https://en.wikipedia.org/wiki/Zimbabwe_Gold
+ZWE,currency_pound_sterling,0,Sterling is only nominally accepted under the multi-currency regime and is not in everyday use.,https://en.wikipedia.org/wiki/Zimbabwe_Gold
+ZWE,currency_renminbi,0,The renminbi was declared legal tender in 2014 but is not in everyday use.,https://en.wikipedia.org/wiki/Zimbabwe_Gold
+ZWE,currency_yen,0,The yen was declared legal tender in 2014 but is not in everyday use.,https://en.wikipedia.org/wiki/Zimbabwe_Gold
+ZWE,currency_indian_rupee,0,The Indian rupee was declared legal tender in 2014 but is not in everyday use.,https://en.wikipedia.org/wiki/Zimbabwe_Gold
+ZWE,currency_australian_dollar,0,The Australian dollar was declared legal tender in 2014 but is not in everyday use.,https://en.wikipedia.org/wiki/Zimbabwe_Gold
+NLD,currency_united_states_dollar,0,"The USD is used only in the Caribbean Netherlands (Bonaire, Sint Eustatius, Saba); the country as commonly understood (European Netherlands) uses the euro.",https://en.wikipedia.org/wiki/Caribbean_Netherlands
+GBR,official_language_irish,0,"Irish is official only in Northern Ireland (Identity and Language Act 2022), not across the UK.",https://en.wikipedia.org/wiki/Languages_of_the_United_Kingdom
+RUS,official_language_russian,1,Russian is the official state language of Russia.,https://en.wikipedia.org/wiki/Russia
+TJK,official_language_russian,0,Article 2 of the constitution makes Tajik the state language and Russian only the language of communication between nationalities.,https://www.constituteproject.org/constitution/Tajikistan_2016
+ZWE,official_language_chewa,1,Chewa is one of the 16 official languages in Zimbabwe's 2013 constitution.,https://en.wikipedia.org/wiki/Languages_of_Zimbabwe
+ZWE,official_language_tsonga,1,Shangani (Tsonga) is one of the 16 official languages in Zimbabwe's 2013 constitution.,https://en.wikipedia.org/wiki/Languages_of_Zimbabwe
+ZWE,official_language_sesotho,1,Sotho is one of the 16 official languages in Zimbabwe's 2013 constitution.,https://en.wikipedia.org/wiki/Languages_of_Zimbabwe

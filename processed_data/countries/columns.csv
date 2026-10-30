@@ -20,7 +20,8 @@ wd_continent,wd,Wikidata: continent (P30),195
 wd_instance_of,wd,Wikidata: instance of (P31),195
 wd_part_of,wd,Wikidata: part of (P361),121
 wd_capital,wd,Wikidata: capital (P36),195
-wd_official_language,wd,Wikidata: official language (P37),194
+wd_official_language,wd,Wikidata: official language (P37),195
+wd_regional_or_minority_language,wd,Wikidata: official language (P37) limited to part of the country or a minority role,13
 wd_currency,wd,Wikidata: currency (P38),195
 wd_time_zone,wd,Wikidata: time zone (P421),194
 wd_member_of,wd,Wikidata: member of (P463),195

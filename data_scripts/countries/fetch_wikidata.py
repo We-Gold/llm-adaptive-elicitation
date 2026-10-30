@@ -1,7 +1,7 @@
 """Fetch raw country attributes from Wikidata for the 20 questions dataset.
 
 Runs one SPARQL query per property against the 195 countries pinned in
-countries.csv (UN members + the two observer states) and saves each raw
+curated_data/countries/country_list.csv (UN members + the two observer states) and saves each raw
 response under raw_data/countries/wikidata/. Every statement is kept along
 with its rank and start/end/point-in-time qualifiers, so choosing current
 values (latest population, active memberships, ...) is left to processing.
@@ -14,11 +14,14 @@ import time
 
 import requests
 
-from common import RAW_DIR, USER_AGENT, load_countries, write_rows_json
+from common import RAW_DIR, USER_AGENT, load_countries
+from qbank.fetch import RETRIES, RETRY_STATUSES, write_rows_json
 
 OUT_DIR = RAW_DIR / "wikidata"
 ENDPOINT = "https://query.wikidata.org/sparql"
 ENTITY_PREFIX = "http://www.wikidata.org/entity/"
+QUERY_TIMEOUT = 180  # seconds; large property queries are slow
+PAUSE = 1  # seconds between queries, to be polite to the public endpoint
 
 # property id -> (short name, value kind). "item" values get English labels,
 # "quantity" values also get their unit.
@@ -65,14 +68,24 @@ VALUE_FILTERS = {
     "P2936": "FILTER EXISTS { ?value wdt:P218 [] . }",
 }
 
+# Extra qualifiers to fetch (variable name -> qualifier property), with labels.
+EXTRA_QUALIFIERS = {
+    # Official languages include regional ones ("applies to part": Crimea,
+    # Wales, ...) and recognised minority languages ("object has role").
+    "P37": {"appliesToPart": "P518", "role": "P3831"},
+}
+
 
 def property_query(pid: str, kind: str, qids: list[str]) -> str:
     values = " ".join(f"wd:{q}" for q in qids)
     unit = ""
     if kind == "quantity":
         unit = f"OPTIONAL {{ ?st psv:{pid}/wikibase:quantityUnit ?unit . }}"
+    extra = EXTRA_QUALIFIERS.get(pid, {})
+    extra_vars = "".join(f" ?{var} ?{var}Label" for var in extra)
+    extra_patterns = "\n  ".join(f"OPTIONAL {{ ?st pq:{q} ?{var} . }}" for var, q in extra.items())
     return f"""
-SELECT ?country ?value ?valueLabel ?unit ?unitLabel ?rank ?start ?end ?pointInTime WHERE {{
+SELECT ?country ?value ?valueLabel ?unit ?unitLabel ?rank ?start ?end ?pointInTime{extra_vars} WHERE {{
   VALUES ?country {{ {values} }}
   ?country p:{pid} ?st .
   ?st ps:{pid} ?value ; wikibase:rank ?rank .
@@ -81,6 +94,7 @@ SELECT ?country ?value ?valueLabel ?unit ?unitLabel ?rank ?start ?end ?pointInTi
   OPTIONAL {{ ?st pq:P580 ?start . }}
   OPTIONAL {{ ?st pq:P582 ?end . }}
   OPTIONAL {{ ?st pq:P585 ?pointInTime . }}
+  {extra_patterns}
   SERVICE wikibase:label {{ bd:serviceParam wikibase:language "en". }}
 }}"""
 
@@ -97,17 +111,20 @@ SELECT ?country ?flag ?flagLabel ?value ?valueLabel WHERE {{
 }}"""
 
 
-def run_query(session: requests.Session, query: str, retries: int = 5) -> dict:
+def run_query(session: requests.Session, query: str, retries: int = RETRIES) -> dict:
+    """Run a SPARQL query, retrying rate limits, server errors and truncated responses."""
     for attempt in range(retries):
-        resp = session.get(ENDPOINT, params={"query": query, "format": "json"}, timeout=180)
-        if resp.status_code == 200:
+        resp = session.get(ENDPOINT, params={"query": query, "format": "json"}, timeout=QUERY_TIMEOUT)
+        if resp.status_code == requests.codes.ok:
             try:
                 return resp.json()
             except requests.JSONDecodeError:
                 # A server-side timeout mid-stream yields truncated JSON.
                 print("    truncated response")
-        elif resp.status_code not in (429, 500, 502, 503, 504):
+        elif resp.status_code not in RETRY_STATUSES:
             resp.raise_for_status()
+
+        # Wait as the server asks, or back off exponentially.
         if attempt < retries - 1:
             wait = int(resp.headers.get("Retry-After", 2 ** (attempt + 2)))
             print(f"    HTTP {resp.status_code}, retrying in {wait}s")
@@ -137,6 +154,7 @@ def main() -> None:
     countries = load_countries()
     qids = [c["qid"] for c in countries]
 
+    # One query per property (or only those given with --only), plus flag colours.
     jobs = [
         (f"{pid}_{name}", property_query(pid, kind, qids))
         for pid, (name, kind) in PROPERTIES.items()
@@ -145,6 +163,7 @@ def main() -> None:
     if not args.only or "flag_colors" in args.only:
         jobs.append(("flag_colors", flag_colors_query(qids)))
 
+    # Run each query and save its rows unchanged.
     session = requests.Session()
     session.headers["User-Agent"] = USER_AGENT
     for name, query in jobs:
@@ -153,7 +172,7 @@ def main() -> None:
         covered = {r["country"] for r in rows if "value" in r}
         print(f"    {len(rows)} rows, {len(covered)}/{len(qids)} countries have a value")
         write_rows_json(OUT_DIR / f"{name}.json", {"endpoint": ENDPOINT, "query": query}, rows)
-        time.sleep(1)  # be polite to the public endpoint
+        time.sleep(PAUSE)
 
 
 if __name__ == "__main__":

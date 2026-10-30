@@ -12,10 +12,13 @@ import time
 
 import requests
 
-from common import RAW_DIR, make_session, write_rows_json
+from common import RAW_DIR, make_session
+from qbank.fetch import REQUEST_TIMEOUT, write_rows_json
 
 OUT_DIR = RAW_DIR / "worldbank"
 API = "https://api.worldbank.org/v2"
+PER_PAGE = 500  # records per API page
+PAUSE = 0.5  # seconds between indicator downloads
 
 # indicator code -> short name
 INDICATORS = {
@@ -41,7 +44,8 @@ def get_all_pages(session: requests.Session, url: str, params: dict) -> list[dic
     """The API returns [paging_info, records]; walk every page."""
     records, page = [], 1
     while True:
-        resp = session.get(url, params={**params, "format": "json", "per_page": 500, "page": page}, timeout=60)
+        resp = session.get(url, params={**params, "format": "json", "per_page": PER_PAGE, "page": page},
+                           timeout=REQUEST_TIMEOUT)
         resp.raise_for_status()
         body = resp.json()
         if len(body) < 2:  # error responses are [{"message": [...]}]
@@ -56,6 +60,7 @@ def get_all_pages(session: requests.Session, url: str, params: dict) -> list[dic
 def main() -> None:
     session = make_session()
 
+    # Country metadata: region, income level, capital, coordinates.
     print("fetching country metadata ...")
     url = f"{API}/country"
     countries = get_all_pages(session, url, {})
@@ -76,11 +81,11 @@ def main() -> None:
     write_rows_json(OUT_DIR / "countries.json", {"source": url}, rows)
     print(f"    {len(rows)} economies")
 
+    # Indicators: the most recent non-empty value per economy.
     for code, name in INDICATORS.items():
         print(f"fetching {code} ({name}) ...")
         url = f"{API}/country/all/indicator/{code}"
-        # mrnev=1: the most recent non-empty value per economy
-        records = get_all_pages(session, url, {"mrnev": 1})
+        records = get_all_pages(session, url, {"mrnev": 1})  # mrnev = most recent non-empty value
         rows = [
             {"iso3": r["countryiso3code"], "year": r["date"], "value": r["value"]}
             for r in records
@@ -89,7 +94,7 @@ def main() -> None:
         meta = {"source": url, "indicator": code, "indicator_name": records[0]["indicator"]["value"]}
         write_rows_json(OUT_DIR / f"{name}.json", meta, rows)
         print(f"    {len(rows)} economies with a value")
-        time.sleep(0.5)
+        time.sleep(PAUSE)
 
 
 if __name__ == "__main__":

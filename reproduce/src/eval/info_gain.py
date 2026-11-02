@@ -1,6 +1,29 @@
 import torch 
 from .utils import get_target_condition_probs, get_corresponding_logits
 
+class QuestionEmbedder():
+    # ICT baseline selection (Liu et al., 2021); the paper doesn't say how targets are combined, so we use their mean
+    def __init__(self, tokenizer, answer_token, device, name="Alibaba-NLP/gte-large-en-v1.5"):
+        from sentence_transformers import SentenceTransformer
+        self.model = SentenceTransformer(name, trust_remote_code=True, device=device)
+        self.tokenizer = tokenizer
+        self.answer_token = answer_token
+        self.cache = {}
+
+    def embed(self, sequences):
+        texts = []
+        for seq in sequences:
+            cut = (seq == self.answer_token).nonzero()[0].item()
+            texts.append(self.tokenizer.decode(seq[:cut], skip_special_tokens=True).strip())
+        new = [t for t in dict.fromkeys(texts) if t not in self.cache]
+        if new:
+            for text, emb in zip(new, self.model.encode(new, convert_to_tensor=True, normalize_embeddings=True)):
+                self.cache[text] = emb
+        return torch.stack([self.cache[t] for t in texts])
+
+    def similarity(self, designs, targets):
+        return self.embed(designs) @ self.embed(targets).mean(dim=0)
+
 def calc_info_gain(model, context, designs, targets, answer_token, possible_answers_tokens = [3363, 1400, 8975, 18023]):
     #get entropy without adding any designs 
     no_design_probs, _ = get_target_condition_probs(model, context.repeat(targets.shape[0], 1), targets, answer_token, possible_answers_tokens)

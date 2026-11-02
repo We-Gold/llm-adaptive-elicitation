@@ -10,14 +10,17 @@ def main():
     with open(model_config_path, 'r') as f:
         model_config = yaml.safe_load(f)
 
+    epochs = args.epochs
     for key, value in model_config.items():
         setattr(args, key, value)
+    if epochs is not None:
+        args.epochs = epochs
     args.wandb_project = f"{args.dataset}_{args.split}"
     args.wandb_run_name = f"{args.model_name}"
     print("wandb project:", args.wandb_project)
     print("wandb run name:", args.wandb_run_name)
     if args.save_dir is not None:
-        args.save_dir = Path(args.save_dir) / args.dataset / args.split / args.model_name
+        args.save_dir = Path(args.save_dir) / args.dataset / args.split / (args.model_name + ("-ict" if args.ict else ""))
         args.save_dir.mkdir(parents=True, exist_ok=True)
 
     data_dir = Path(args.root_data_dir) / "processed" / args.dataset

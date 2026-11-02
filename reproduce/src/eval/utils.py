@@ -15,7 +15,8 @@ def get_target_condition_probs(model, context, targets=None, answer_token=None, 
         context = torch.cat((context, targets), dim=1)
     context = context.to(model.device)
     logits_at_indices, next_tokens = get_corresponding_logits(model, context, answer_token)
-    probs = softmax(logits_at_indices[:, possible_answers_tokens.to(model.device)])
+    # float16 can round a probability to 0, and p*log(p) is then NaN
+    probs = softmax(logits_at_indices[:, possible_answers_tokens.to(model.device)].float())
     return probs, next_tokens
 
 def eval_metrics(model, context, targets, answer_token):

@@ -20,7 +20,8 @@ def train(args):
     print(args.model_path)
     tokenizer = AutoTokenizer.from_pretrained(args.model_path)
     tokenizer.add_special_tokens({'additional_special_tokens': ["<EOS>", "<EOP>", "[PAD]", "<Answer>"]})
-    model = AutoModelForCausalLM.from_pretrained(args.model_path).to(args.device)
+    dtype = getattr(torch, getattr(args, 'load_dtype', 'float32'))
+    model = AutoModelForCausalLM.from_pretrained(args.model_path, torch_dtype=dtype).to(args.device)
     model.resize_token_embeddings(len(tokenizer))
     if args.peft: 
         lora_config = LoraConfig(r=args.r, lora_alpha=args.lora_alpha, lora_dropout=args.lora_dropout, target_modules=["q_proj", "v_proj"])
@@ -29,7 +30,7 @@ def train(args):
     
     print("loading data")
     text_data_dict = load_dataset(args.data_dir)
-    dataset = TextDataClass(text_data_dict, tokenizer)
+    dataset = TextDataClass(text_data_dict, tokenizer, ict=args.ict)
     #wandb 
     if args.wandb:
         import wandb # 'run' + str(time.time())

@@ -1,4 +1,4 @@
-model_path: "/scratch/jw4209/hfmodels/Llama-3.1-8B"
+model_path: "meta-llama/Llama-3.1-8B"
 model_name: "Llama-3.1-8B"
 epochs: 600000
 batch_size: 4
@@ -10,7 +10,8 @@ weight_decay: 0.1
 seed: 0
 eval_interval: 200
 grad_clip: 1.0
-peft: True 
+peft: True
+load_dtype: float16
 r: 8
 lora_alpha: 24
 lora_dropout: 0.1

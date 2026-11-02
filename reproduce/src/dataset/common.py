@@ -12,8 +12,6 @@ def shuffle_row(row, block_size):
 
 def get_batch(data, batch_size, block_size, answer_token):
     batch_data = []
-    print(len(data))
-    print(len(data[0]))
     while len(batch_data) < batch_size:
         row_idx = torch.randint(0, len(data), (1,))
         row = shuffle_row(data[row_idx], block_size+1)
@@ -23,7 +21,25 @@ def get_batch(data, batch_size, block_size, answer_token):
     X = batch_data[:, :-1].contiguous()
     Y = batch_data[:, 1:].contiguous()
     gradient_mask = 1*(X == answer_token)
-    print(X.shape, Y.shape)
+    return X, Y, gradient_mask
+
+def get_ict_batch(data, batch_size, block_size, answer_token, pad_token, max_support=19):
+    # In-Context Tuning (Chen et al., 2022): k support pairs, loss on the final query answer only.
+    # The paper doesn't give k, so it's drawn per sequence to cover every history length we evaluate.
+    seqs = []
+    while len(seqs) < batch_size:
+        row = list(data[torch.randint(0, len(data), (1,)).item()])
+        random.shuffle(row)
+        k = random.randint(1, max_support)
+        seq = torch.tensor([item for sublist in row[:k+1] for item in sublist])
+        if len(seq) <= block_size + 1:
+            seqs.append(seq)
+    batch_data = pad_sequence(seqs, batch_first=True, padding_value=pad_token)
+    X = batch_data[:, :-1].contiguous()
+    Y = batch_data[:, 1:].contiguous()
+    gradient_mask = torch.zeros_like(X)
+    for i in range(batch_size):
+        gradient_mask[i, (X[i] == answer_token).nonzero()[-1]] = 1
     return X, Y, gradient_mask
 
 def train_split_entities(text_data, split_ratio=0.85, seed=0):
@@ -69,12 +85,16 @@ def make_proportion_dict(proportion_list):
 
 
 class TextDataClass():
-    def __init__(self, text_data_dict, tokenizer):
+    def __init__(self, text_data_dict, tokenizer, ict=False):
         self.tokenizer = tokenizer
+        self.ict = ict
+        self.pad_token = tokenizer('[PAD]')['input_ids'][-1]
         self.answer_token = tokenizer("<Answer>")['input_ids'][-1]
         self.data_dict = self.get_token_dict(text_data_dict)
 
     def get_batch(self, split, batch_size, block_size):
+       if self.ict:
+           return get_ict_batch(self.data_dict[split], batch_size, block_size, self.answer_token, self.pad_token)
        return get_batch(self.data_dict[split], batch_size, block_size, self.answer_token)
     
     def turn_text_into_tokens(self, text):

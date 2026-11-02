@@ -32,6 +32,16 @@ def parse_arguments():
         action=argparse.BooleanOptionalAction,
     )
     parser.add_argument(
+        "--ict",
+        action=argparse.BooleanOptionalAction,
+        help="train the In-Context Tuning baseline instead of meta-training",
+    )
+    parser.add_argument(
+        "--epochs",
+        type=int,
+        help="override the model config, for smoke tests",
+    )
+    parser.add_argument(
         "--save_dir",
         type=str,
     )

@@ -85,6 +85,12 @@ def parse_eval_arguments():
         default=0,
     )
     parser.add_argument(
+        "--load_dtype",
+        type=str,
+        default='float16',
+        choices=["float16", "float32"],
+    )
+    parser.add_argument(
         "--proportion",
         type=float,
         default=None,

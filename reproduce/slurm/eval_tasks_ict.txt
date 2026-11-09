@@ -1,0 +1,20 @@
+ict/t5_all/seed0 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B-ict --peft --sampling_list similarity --trial_length=5 --n_epochs=2000 --seed=0
+ict/t4_all/seed0 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B-ict --peft --sampling_list random info_gain --trial_length=4 --n_epochs=400 --seed=0
+ict/t4_medium/seed0 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B-ict --peft --sampling_list random info_gain --trial_length=4 --proportion=0.5 --n_epochs=400 --seed=0
+ict/t4_hard/seed0 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B-ict --peft --sampling_list random info_gain --trial_length=4 --proportion=0.3 --n_epochs=400 --seed=0
+ict/t5_all/seed1 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B-ict --peft --sampling_list similarity --trial_length=5 --n_epochs=2000 --seed=1
+ict/t4_all/seed1 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B-ict --peft --sampling_list random info_gain --trial_length=4 --n_epochs=400 --seed=1
+ict/t4_medium/seed1 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B-ict --peft --sampling_list random info_gain --trial_length=4 --proportion=0.5 --n_epochs=400 --seed=1
+ict/t4_hard/seed1 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B-ict --peft --sampling_list random info_gain --trial_length=4 --proportion=0.3 --n_epochs=400 --seed=1
+ict/t5_all/seed2 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B-ict --peft --sampling_list similarity --trial_length=5 --n_epochs=2000 --seed=2
+ict/t4_all/seed2 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B-ict --peft --sampling_list random info_gain --trial_length=4 --n_epochs=400 --seed=2
+ict/t4_medium/seed2 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B-ict --peft --sampling_list random info_gain --trial_length=4 --proportion=0.5 --n_epochs=400 --seed=2
+ict/t4_hard/seed2 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B-ict --peft --sampling_list random info_gain --trial_length=4 --proportion=0.3 --n_epochs=400 --seed=2
+ict/t5_all/seed3 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B-ict --peft --sampling_list similarity --trial_length=5 --n_epochs=2000 --seed=3
+ict/t4_all/seed3 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B-ict --peft --sampling_list random info_gain --trial_length=4 --n_epochs=400 --seed=3
+ict/t4_medium/seed3 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B-ict --peft --sampling_list random info_gain --trial_length=4 --proportion=0.5 --n_epochs=400 --seed=3
+ict/t4_hard/seed3 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B-ict --peft --sampling_list random info_gain --trial_length=4 --proportion=0.3 --n_epochs=400 --seed=3
+ict/t5_all/seed4 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B-ict --peft --sampling_list similarity --trial_length=5 --n_epochs=2000 --seed=4
+ict/t4_all/seed4 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B-ict --peft --sampling_list random info_gain --trial_length=4 --n_epochs=400 --seed=4
+ict/t4_medium/seed4 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B-ict --peft --sampling_list random info_gain --trial_length=4 --proportion=0.5 --n_epochs=400 --seed=4
+ict/t4_hard/seed4 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B-ict --peft --sampling_list random info_gain --trial_length=4 --proportion=0.3 --n_epochs=400 --seed=4

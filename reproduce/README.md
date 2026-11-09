@@ -1,5 +1,20 @@
 # Adaptive Elicitation of Latent Information Using Natural Language 
 
+## Our replication (DS541)
+
+We re-ran the paper's Twenty Questions experiments on WPI's Turing cluster (Llama-3.1-8B, A30 GPUs).
+Full write-up: [Replication Report](https://claude.ai/artifact/7iQKAvjftPN5PYa8VE2wMq) (ask the team for access).
+
+- **Main result reproduced:** the meta-trained model reaches 78.7% target accuracy after 4 questions (paper Fig 2: about 79%).
+- **Adaptivity helps most on rare answers, as in the paper, but by about half as much:** EIG beats random by 12.6% on hard targets (paper: about 24%).
+- **MCTS vs EIG is inconclusive:** our 150 MCTS trials per subset vary more across seeds than the gap between them.
+
+Numbers behind the report are in [`replication/`](replication/). To regenerate them from the eval outputs:
+`python scripts/compare_paper.py results --out replication`. What we changed in the authors' code to run it is in the
+git history of this branch.
+
+The rest of this README is the authors'.
+
 <p align="center">
   <img src="fig/algo_fig.png" alt="Main" width="90%">
 </p>

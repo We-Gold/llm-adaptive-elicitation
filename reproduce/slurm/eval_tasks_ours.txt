@@ -1,0 +1,24 @@
+ours/t9_all/seed0 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain --trial_length=9 --n_epochs=1000 --seed=0
+ours/t5_medium/seed0 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain --trial_length=5 --proportion=0.5 --n_epochs=1000 --seed=0
+ours/t5_hard/seed0 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain --trial_length=5 --proportion=0.3 --n_epochs=1000 --seed=0
+ours/t9_all/seed1 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain --trial_length=9 --n_epochs=1000 --seed=1
+ours/t5_medium/seed1 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain --trial_length=5 --proportion=0.5 --n_epochs=1000 --seed=1
+ours/t5_hard/seed1 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain --trial_length=5 --proportion=0.3 --n_epochs=1000 --seed=1
+ours/t9_all/seed2 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain --trial_length=9 --n_epochs=1000 --seed=2
+ours/t5_medium/seed2 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain --trial_length=5 --proportion=0.5 --n_epochs=1000 --seed=2
+ours/t5_hard/seed2 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain --trial_length=5 --proportion=0.3 --n_epochs=1000 --seed=2
+ours/t9_all/seed3 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain --trial_length=9 --n_epochs=1000 --seed=3
+ours/t5_medium/seed3 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain --trial_length=5 --proportion=0.5 --n_epochs=1000 --seed=3
+ours/t5_hard/seed3 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain --trial_length=5 --proportion=0.3 --n_epochs=1000 --seed=3
+ours/t9_all/seed4 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain --trial_length=9 --n_epochs=1000 --seed=4
+ours/t5_medium/seed4 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain --trial_length=5 --proportion=0.5 --n_epochs=1000 --seed=4
+ours/t5_hard/seed4 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain --trial_length=5 --proportion=0.3 --n_epochs=1000 --seed=4
+ours/mcts_all/seed100 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain mcts --trial_length=5 --n_epochs=50 --seed=100
+ours/mcts_medium/seed100 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain mcts --trial_length=5 --proportion=0.5 --n_epochs=50 --seed=100
+ours/mcts_hard/seed100 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain mcts --trial_length=5 --proportion=0.3 --n_epochs=50 --seed=100
+ours/mcts_all/seed101 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain mcts --trial_length=5 --n_epochs=50 --seed=101
+ours/mcts_medium/seed101 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain mcts --trial_length=5 --proportion=0.5 --n_epochs=50 --seed=101
+ours/mcts_hard/seed101 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain mcts --trial_length=5 --proportion=0.3 --n_epochs=50 --seed=101
+ours/mcts_all/seed102 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain mcts --trial_length=5 --n_epochs=50 --seed=102
+ours/mcts_medium/seed102 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain mcts --trial_length=5 --proportion=0.5 --n_epochs=50 --seed=102
+ours/mcts_hard/seed102 --model_path=ckpts/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain mcts --trial_length=5 --proportion=0.3 --n_epochs=50 --seed=102

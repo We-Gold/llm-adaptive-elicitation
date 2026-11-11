@@ -2,3 +2,8 @@
 .venv/
 __pycache__/
 __marimo__/
+
+# experiment outputs
+outputs/
+multirun/
+data/processed_data/countries/elicit/

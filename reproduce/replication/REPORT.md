@@ -84,7 +84,7 @@ ECE₂ is the expected calibration error with squared gaps (10 confidence bins);
 | Questions asked | Paper ECE₂ | Our ECE₂ | Our confidence | Our accuracy |
 | --- | --- | --- | --- | --- |
 | 1 | 0.0048 | 0.016 | 0.781 | 0.773 |
-| 4 | 0.0070 | 0.022 | 0.802 | 0.787 |
+| 4 | 0.0070 | 0.021 | 0.802 | 0.787 |
 | 8 | 0.0071 | 0.026 | 0.814 | 0.794 |
 
 On the same trials with random selection, ECE₂ stays near 0.01 at every step. So the extra miscalibration comes

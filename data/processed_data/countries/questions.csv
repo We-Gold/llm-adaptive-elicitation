@@ -46,6 +46,21 @@ hdi_gt_0_75,Is its Human Development Index (HDI) above 0.75?,hdi,Wikidata,hdi > 
 hdi_gt_0_85,Is its Human Development Index (HDI) above 0.85?,hdi,Wikidata,hdi > 0.85,44,146,5,0.232
 hdi_gt_0_9,Is its Human Development Index (HDI) above 0.9?,hdi,Wikidata,hdi > 0.9,28,162,5,0.147
 hdi_gt_0_95,Is its Human Development Index (HDI) above 0.95?,hdi,Wikidata,hdi > 0.95,4,186,5,0.021
+unemployment_lt_1,Is its unemployment rate below 1%?,unemployment,CIA Factbook,unemployment < 1,4,175,16,0.022
+unemployment_lt_2,Is its unemployment rate below 2%?,unemployment,CIA Factbook,unemployment < 2,14,165,16,0.078
+unemployment_lt_3,Is its unemployment rate below 3%?,unemployment,CIA Factbook,unemployment < 3,35,144,16,0.196
+unemployment_gt_5,Is its unemployment rate above 5%?,unemployment,CIA Factbook,unemployment > 5,94,85,16,0.525
+unemployment_gt_9,Is its unemployment rate above 9%?,unemployment,CIA Factbook,unemployment > 9,44,135,16,0.246
+unemployment_gt_15,Is its unemployment rate above 15%?,unemployment,CIA Factbook,unemployment > 15,17,162,16,0.095
+unemployment_gt_19,Is its unemployment rate above 19%?,unemployment,CIA Factbook,unemployment > 19,8,171,16,0.045
+inflation_lt_0,Were consumer prices rising by less than 0% a year recently?,inflation,CIA Factbook,inflation < 0,6,187,2,0.031
+inflation_lt_0_5,Were consumer prices rising by less than 0.5% a year recently?,inflation,CIA Factbook,inflation < 0.5,10,183,2,0.052
+inflation_lt_1,Were consumer prices rising by less than 1% a year recently?,inflation,CIA Factbook,inflation < 1,17,176,2,0.088
+inflation_lt_2,Were consumer prices rising by less than 2% a year recently?,inflation,CIA Factbook,inflation < 2,43,150,2,0.223
+inflation_gt_3,Were consumer prices rising by more than 3% a year recently?,inflation,CIA Factbook,inflation > 3,109,84,2,0.565
+inflation_gt_10,Were consumer prices rising by more than 10% a year recently?,inflation,CIA Factbook,inflation > 10,34,159,2,0.176
+inflation_gt_20,Were consumer prices rising by more than 20% a year recently?,inflation,CIA Factbook,inflation > 20,23,170,2,0.119
+inflation_gt_50,Were consumer prices rising by more than 50% a year recently?,inflation,CIA Factbook,inflation > 50,9,184,2,0.047
 life_expectancy_lt_61,Is life expectancy there less than 61 years?,life_expectancy,World Bank (Wikidata fallback),life_expectancy < 61,9,185,1,0.046
 life_expectancy_lt_63,Is life expectancy there less than 63 years?,life_expectancy,World Bank (Wikidata fallback),life_expectancy < 63,17,177,1,0.088
 life_expectancy_lt_68,Is life expectancy there less than 68 years?,life_expectancy,World Bank (Wikidata fallback),life_expectancy < 68,50,144,1,0.258
@@ -86,6 +101,31 @@ internet_users_lt_50,Do fewer than 50% of its people use the internet?,internet_
 internet_users_gt_80,Do more than 80% of its people use the internet?,internet_users,World Bank,internet_users > 80,99,95,1,0.51
 internet_users_gt_90,Do more than 90% of its people use the internet?,internet_users,World Bank,internet_users > 90,54,140,1,0.278
 internet_users_gt_95,Do more than 95% of its people use the internet?,internet_users,World Bank,internet_users > 95,26,168,1,0.134
+population_growth_lt_minus_0_5,Is its population growing by less than -0.5% a year?,population_growth,CIA Factbook,population_growth < -0.5,14,180,1,0.072
+population_growth_lt_0,Is its population growing by less than 0% a year?,population_growth,CIA Factbook,population_growth < 0,38,156,1,0.196
+population_growth_gt_1,Is its population growing by more than 1% a year?,population_growth,CIA Factbook,population_growth > 1,80,114,1,0.412
+population_growth_gt_1_5,Is its population growing by more than 1.5% a year?,population_growth,CIA Factbook,population_growth > 1.5,54,140,1,0.278
+population_growth_gt_2_5,Is its population growing by more than 2.5% a year?,population_growth,CIA Factbook,population_growth > 2.5,19,175,1,0.098
+population_growth_gt_3,Is its population growing by more than 3% a year?,population_growth,CIA Factbook,population_growth > 3,8,186,1,0.041
+net_migration_lt_minus_7,"Is its net migration below -7 people per 1,000 a year?",net_migration,CIA Factbook,net_migration < -7,8,185,2,0.041
+net_migration_lt_minus_5,"Is its net migration below -5 people per 1,000 a year?",net_migration,CIA Factbook,net_migration < -5,20,173,2,0.104
+net_migration_lt_minus_2,"Is its net migration below -2 people per 1,000 a year?",net_migration,CIA Factbook,net_migration < -2,51,142,2,0.264
+net_migration_gt_minus_1,"Is its net migration above -1 people per 1,000 a year?",net_migration,CIA Factbook,net_migration > -1,116,77,2,0.601
+net_migration_gt_0,"Is its net migration above 0 people per 1,000 a year?",net_migration,CIA Factbook,net_migration > 0,65,128,2,0.337
+net_migration_gt_1,"Is its net migration above 1 people per 1,000 a year?",net_migration,CIA Factbook,net_migration > 1,50,143,2,0.259
+net_migration_gt_4,"Is its net migration above 4 people per 1,000 a year?",net_migration,CIA Factbook,net_migration > 4,19,174,2,0.098
+net_migration_gt_6,"Is its net migration above 6 people per 1,000 a year?",net_migration,CIA Factbook,net_migration > 6,10,183,2,0.052
+obesity_lt_5,Are fewer than 5% of its adults obese?,obesity,CIA Factbook,obesity < 5,9,181,5,0.047
+obesity_lt_10,Are fewer than 10% of its adults obese?,obesity,CIA Factbook,obesity < 10,52,138,5,0.274
+obesity_gt_20,Are more than 20% of its adults obese?,obesity,CIA Factbook,obesity > 20,103,87,5,0.542
+obesity_gt_25,Are more than 25% of its adults obese?,obesity,CIA Factbook,obesity > 25,50,140,5,0.263
+obesity_gt_30,Are more than 30% of its adults obese?,obesity,CIA Factbook,obesity > 30,22,168,5,0.116
+obesity_gt_40,Are more than 40% of its adults obese?,obesity,CIA Factbook,obesity > 40,8,182,5,0.042
+alcohol_lt_1,Do people there drink less than 1 liters of pure alcohol per person a year?,alcohol,CIA Factbook,alcohol < 1,39,148,8,0.209
+alcohol_gt_4,Do people there drink more than 4 liters of pure alcohol per person a year?,alcohol,CIA Factbook,alcohol > 4,94,93,8,0.503
+alcohol_gt_8,Do people there drink more than 8 liters of pure alcohol per person a year?,alcohol,CIA Factbook,alcohol > 8,41,146,8,0.219
+alcohol_gt_10,Do people there drink more than 10 liters of pure alcohol per person a year?,alcohol,CIA Factbook,alcohol > 10,20,167,8,0.107
+alcohol_gt_11,Do people there drink more than 11 liters of pure alcohol per person a year?,alcohol,CIA Factbook,alcohol > 11,9,178,8,0.048
 forest_area_lt_5,Is less than 5% of its land covered by forest?,forest_area,World Bank,forest_area < 5,30,164,1,0.155
 forest_area_lt_10,Is less than 10% of its land covered by forest?,forest_area,World Bank,forest_area < 10,39,155,1,0.201
 forest_area_gt_30,Is more than 30% of its land covered by forest?,forest_area,World Bank,forest_area > 30,103,91,1,0.531
@@ -106,30 +146,80 @@ world_heritage_sites_gt_3,Does it have more than 3 UNESCO World Heritage Sites?,
 world_heritage_sites_gt_10,Does it have more than 10 UNESCO World Heritage Sites?,world_heritage_sites,CIA Factbook,world_heritage_sites > 10,32,137,26,0.189
 world_heritage_sites_gt_20,Does it have more than 20 UNESCO World Heritage Sites?,world_heritage_sites,CIA Factbook,world_heritage_sites > 20,16,153,26,0.095
 world_heritage_sites_gt_30,Does it have more than 30 UNESCO World Heritage Sites?,world_heritage_sites,CIA Factbook,world_heritage_sites > 30,9,160,26,0.053
-latitude_lt_25,Is its center south of 25°S?,latitude,Wikidata (coordinate location),latitude < -25,7,188,0,0.036
-latitude_lt_15,Is its center south of 15°S?,latitude,Wikidata (coordinate location),latitude < -15,19,176,0,0.097
+agricultural_land_lt_5,Is less than 5% of its land used for farming?,agricultural_land,World Bank,agricultural_land < 5,12,181,2,0.062
+agricultural_land_lt_10,Is less than 10% of its land used for farming?,agricultural_land,World Bank,agricultural_land < 10,25,168,2,0.13
+agricultural_land_lt_20,Is less than 20% of its land used for farming?,agricultural_land,World Bank,agricultural_land < 20,47,146,2,0.244
+agricultural_land_gt_40,Is more than 40% of its land used for farming?,agricultural_land,World Bank,agricultural_land > 40,93,100,2,0.482
+agricultural_land_gt_55,Is more than 55% of its land used for farming?,agricultural_land,World Bank,agricultural_land > 55,49,144,2,0.254
+agricultural_land_gt_70,Is more than 70% of its land used for farming?,agricultural_land,World Bank,agricultural_land > 70,22,171,2,0.114
+agricultural_land_gt_80,Is more than 80% of its land used for farming?,agricultural_land,World Bank,agricultural_land > 80,7,186,2,0.036
+water_area_gt_1,"Is more than 1% of its total area water (lakes, rivers, ...)?",water_area,CIA Factbook,water_area > 1,105,87,3,0.547
+water_area_gt_3,"Is more than 3% of its total area water (lakes, rivers, ...)?",water_area,CIA Factbook,water_area > 3,52,140,3,0.271
+water_area_gt_5,"Is more than 5% of its total area water (lakes, rivers, ...)?",water_area,CIA Factbook,water_area > 5,28,164,3,0.146
+water_area_gt_10,"Is more than 10% of its total area water (lakes, rivers, ...)?",water_area,CIA Factbook,water_area > 10,10,182,3,0.052
+mean_elevation_lt_50,Is its average elevation less than 50 m?,mean_elevation,CIA Factbook,mean_elevation < 50,9,153,33,0.056
+mean_elevation_lt_100,Is its average elevation less than 100 m?,mean_elevation,CIA Factbook,mean_elevation < 100,16,146,33,0.099
+mean_elevation_lt_200,Is its average elevation less than 200 m?,mean_elevation,CIA Factbook,mean_elevation < 200,35,127,33,0.216
+mean_elevation_gt_500,Is its average elevation more than 500 m?,mean_elevation,CIA Factbook,mean_elevation > 500,66,96,33,0.407
+mean_elevation_gt_1000,"Is its average elevation more than 1,000 m?",mean_elevation,CIA Factbook,mean_elevation > 1000,30,132,33,0.185
+mean_elevation_gt_2000,"Is its average elevation more than 2,000 m?",mean_elevation,CIA Factbook,mean_elevation > 2000,5,157,33,0.031
+below_sea_level,Is its lowest point below sea level?,lowest_point,CIA Factbook,lowest point < 0 m,33,161,1,0.17
+latitude_lt_minus_25,Is its center south of 25°S?,latitude,Wikidata (coordinate location),latitude < -25,7,188,0,0.036
+latitude_lt_minus_15,Is its center south of 15°S?,latitude,Wikidata (coordinate location),latitude < -15,19,176,0,0.097
 latitude_lt_0,Is its center south of the equator?,latitude,Wikidata (coordinate location),latitude < 0,40,155,0,0.205
 latitude_lt_5,Is its center south of 5°N?,latitude,Wikidata (coordinate location),latitude < 5,51,144,0,0.262
 latitude_gt_20,Is its center north of 20°N?,latitude,Wikidata (coordinate location),latitude > 20,90,105,0,0.462
 latitude_gt_40,Is its center north of 40°N?,latitude,Wikidata (coordinate location),latitude > 40,49,146,0,0.251
 latitude_gt_50,Is its center north of 50°N?,latitude,Wikidata (coordinate location),latitude > 50,17,178,0,0.087
 latitude_gt_55,Is its center north of 55°N?,latitude,Wikidata (coordinate location),latitude > 55,10,185,0,0.051
-longitude_lt_80,Is its center west of 80°W?,longitude,Wikidata (coordinate location),longitude < -80,12,183,0,0.062
-longitude_lt_70,Is its center west of 70°W?,longitude,Wikidata (coordinate location),longitude < -70,21,174,0,0.108
-longitude_lt_10,Is its center west of 10°W?,longitude,Wikidata (coordinate location),longitude < -10,45,150,0,0.231
+longitude_lt_minus_80,Is its center west of 80°W?,longitude,Wikidata (coordinate location),longitude < -80,12,183,0,0.062
+longitude_lt_minus_70,Is its center west of 70°W?,longitude,Wikidata (coordinate location),longitude < -70,21,174,0,0.108
+longitude_lt_minus_10,Is its center west of 10°W?,longitude,Wikidata (coordinate location),longitude < -10,45,150,0,0.231
 longitude_lt_0,Is its center west of the prime meridian?,longitude,Wikidata (coordinate location),longitude < 0,55,140,0,0.282
 longitude_gt_20,Is its center east of 20°E?,longitude,Wikidata (coordinate location),longitude > 20,99,96,0,0.508
 longitude_gt_50,Is its center east of 50°E?,longitude,Wikidata (coordinate location),longitude > 50,49,146,0,0.251
 longitude_gt_110,Is its center east of 110°E?,longitude,Wikidata (coordinate location),longitude > 110,19,176,0,0.097
 longitude_gt_140,Is its center east of 140°E?,longitude,Wikidata (coordinate location),longitude > 140,10,185,0,0.051
-capital_utc_offset_lt_5,Is its capital's standard time behind UTC-5?,capital_utc_offset,CIA Factbook,capital_utc_offset < -5,7,187,1,0.036
-capital_utc_offset_lt_4,Is its capital's standard time behind UTC-4?,capital_utc_offset,CIA Factbook,capital_utc_offset < -4,17,177,1,0.088
+capital_utc_offset_lt_minus_5,Is its capital's standard time behind UTC-5?,capital_utc_offset,CIA Factbook,capital_utc_offset < -5,7,187,1,0.036
+capital_utc_offset_lt_minus_4,Is its capital's standard time behind UTC-4?,capital_utc_offset,CIA Factbook,capital_utc_offset < -4,17,177,1,0.088
 capital_utc_offset_lt_0,Is its capital's standard time behind UTC?,capital_utc_offset,CIA Factbook,capital_utc_offset < 0,36,158,1,0.186
 capital_utc_offset_gt_1,Is its capital's standard time ahead of UTC+1?,capital_utc_offset,CIA Factbook,capital_utc_offset > 1,98,96,1,0.505
 capital_utc_offset_gt_3,Is its capital's standard time ahead of UTC+3?,capital_utc_offset,CIA Factbook,capital_utc_offset > 3,50,144,1,0.258
 capital_utc_offset_gt_8,Is its capital's standard time ahead of UTC+8?,capital_utc_offset,CIA Factbook,capital_utc_offset > 8,18,176,1,0.093
 capital_utc_offset_gt_11,Is its capital's standard time ahead of UTC+11?,capital_utc_offset,CIA Factbook,capital_utc_offset > 11,8,186,1,0.041
 mains_voltage_low,Does it use 100–127 volt mains electricity (like the US)?,mains_voltage,Wikidata,mains voltage < 150 V,25,167,3,0.13
+has_railways,Does it have a railway network?,railways,CIA Factbook,fb_railways__total is listed,133,62,0,0.682
+railways_gt_2000,"Does it have more than 2,000 km of railways?",railways,CIA Factbook,railways > 2000,73,60,62,0.549
+railways_gt_5000,"Does it have more than 5,000 km of railways?",railways,CIA Factbook,railways > 5000,39,94,62,0.293
+railways_gt_20000,"Does it have more than 20,000 km of railways?",railways,CIA Factbook,railways > 20000,13,120,62,0.098
+railways_gt_30000,"Does it have more than 30,000 km of railways?",railways,CIA Factbook,railways > 30000,8,125,62,0.06
+airports_lt_2,Does it have fewer than 2 airports?,airports,CIA Factbook,airports < 2,7,184,4,0.037
+airports_lt_5,Does it have fewer than 5 airports?,airports,CIA Factbook,airports < 5,22,169,4,0.115
+airports_lt_20,Does it have fewer than 20 airports?,airports,CIA Factbook,airports < 20,58,133,4,0.304
+airports_gt_50,Does it have more than 50 airports?,airports,CIA Factbook,airports > 50,85,106,4,0.445
+airports_gt_100,Does it have more than 100 airports?,airports,CIA Factbook,airports > 100,53,138,4,0.277
+airports_gt_500,Does it have more than 500 airports?,airports,CIA Factbook,airports > 500,17,174,4,0.089
+airports_gt_1000,"Does it have more than 1,000 airports?",airports,CIA Factbook,airports > 1000,7,184,4,0.037
+ports_gt_5,Does it have more than 5 seaports?,ports,CIA Factbook,ports > 5,82,69,44,0.543
+ports_gt_20,Does it have more than 20 seaports?,ports,CIA Factbook,ports > 20,36,115,44,0.238
+ports_gt_50,Does it have more than 50 seaports?,ports,CIA Factbook,ports > 50,18,133,44,0.119
+ports_gt_100,Does it have more than 100 seaports?,ports,CIA Factbook,ports > 100,7,144,44,0.046
+fossil_power_lt_5,Does less than 5% of its power capacity run on fossil fuels?,fossil_power,CIA Factbook,fossil_power < 5,18,168,9,0.097
+fossil_power_lt_25,Does less than 25% of its power capacity run on fossil fuels?,fossil_power,CIA Factbook,fossil_power < 25,45,141,9,0.242
+fossil_power_gt_65,Does more than 65% of its power capacity run on fossil fuels?,fossil_power,CIA Factbook,fossil_power > 65,88,98,9,0.473
+fossil_power_gt_85,Does more than 85% of its power capacity run on fossil fuels?,fossil_power,CIA Factbook,fossil_power > 85,51,135,9,0.274
+fossil_power_gt_95,Does more than 95% of its power capacity run on fossil fuels?,fossil_power,CIA Factbook,fossil_power > 95,25,161,9,0.134
+hydro_power_gt_10,Is more than 10% of its power capacity hydroelectric?,hydro_power,CIA Factbook,hydro_power > 10,95,91,9,0.511
+hydro_power_gt_45,Is more than 45% of its power capacity hydroelectric?,hydro_power,CIA Factbook,hydro_power > 45,47,139,9,0.253
+hydro_power_gt_75,Is more than 75% of its power capacity hydroelectric?,hydro_power,CIA Factbook,hydro_power > 75,21,165,9,0.113
+hydro_power_gt_90,Is more than 90% of its power capacity hydroelectric?,hydro_power,CIA Factbook,hydro_power > 90,9,177,9,0.048
+solar_power_gt_5,Is more than 5% of its power capacity solar?,solar_power,CIA Factbook,solar_power > 5,62,124,9,0.333
+solar_power_gt_15,Is more than 15% of its power capacity solar?,solar_power,CIA Factbook,solar_power > 15,17,169,9,0.091
+solar_power_gt_20,Is more than 20% of its power capacity solar?,solar_power,CIA Factbook,solar_power > 20,5,181,9,0.027
+wind_power_gt_0,Is more than 0% of its power capacity wind?,wind_power,CIA Factbook,wind_power > 0,105,81,9,0.565
+wind_power_gt_5,Is more than 5% of its power capacity wind?,wind_power,CIA Factbook,wind_power > 5,48,138,9,0.258
+wind_power_gt_15,Is more than 15% of its power capacity wind?,wind_power,CIA Factbook,wind_power > 15,17,169,9,0.091
+wind_power_gt_25,Is more than 25% of its power capacity wind?,wind_power,CIA Factbook,wind_power > 25,9,177,9,0.048
 un_region_africa,Is it in Africa?,un_region,UN M49,m49_region == 'Africa',54,141,0,0.277
 un_region_americas,Is it in the Americas?,un_region,UN M49,m49_region == 'Americas',35,160,0,0.179
 un_region_asia,Is it in Asia?,un_region,UN M49,m49_region == 'Asia',48,147,0,0.246
@@ -361,8 +451,126 @@ currency_new_shekel,Does it use the Israeli new shekel?,currency,Wikidata,'new s
 currency_rand,Does it use the South African rand?,currency,Wikidata,'rand' in wd_currency,3,192,0,0.015
 monarchy,Is it a monarchy?,government,CIA Factbook,fb_government_type matches /monarch/,42,152,1,0.216
 federal,Does it have a federal system of government?,government,CIA Factbook,fb_government_type matches /federa(l|tion)/,23,171,1,0.119
+presidential_republic,Is it a presidential republic?,government,CIA Factbook,fb_government_type matches /(?<!semi-)presidential republic/,71,123,1,0.366
+parliamentary,Does it have a parliamentary system?,government,CIA Factbook,fb_government_type matches /parliamentary/,79,115,1,0.407
+semi_presidential,Is it a semi-presidential republic (like France)?,government,CIA Factbook,fb_government_type matches /semi-presidential/,16,178,1,0.082
+absolute_monarchy,Is it an absolute monarchy?,government,CIA Factbook,fb_government_type matches /absolute monarchy/,6,188,1,0.031
+communist,Is it a communist state?,government,CIA Factbook,fb_government_type matches /communist/,5,189,1,0.026
 legal_common_law,Is its legal system based (at least partly) on English common law?,legal,CIA Factbook,fb_legal_system matches /common law/,65,128,2,0.337
 legal_islamic_law,Does its legal system draw on Islamic (sharia) law?,legal,CIA Factbook,fb_legal_system matches /islamic|sharia/,34,159,2,0.176
+plug_type_a,Does it use Type A (US two flat pins) plugs?,plug_type,Wikidata,'A' in wd_electrical_plug_type (labels mapped to IEC letter types),42,150,3,0.219
+plug_type_b,Does it use Type B (US three-pin) plugs?,plug_type,Wikidata,'B' in wd_electrical_plug_type (labels mapped to IEC letter types),35,157,3,0.182
+plug_type_c,Does it use Type C (Europlug) plugs?,plug_type,Wikidata,'C' in wd_electrical_plug_type (labels mapped to IEC letter types),127,65,3,0.661
+plug_type_d,Does it use Type D (old British round-pin) plugs?,plug_type,Wikidata,'D' in wd_electrical_plug_type (labels mapped to IEC letter types),14,178,3,0.073
+plug_type_e,Does it use Type E (French) plugs?,plug_type,Wikidata,'E' in wd_electrical_plug_type (labels mapped to IEC letter types),34,158,3,0.177
+plug_type_f,Does it use Type F (German Schuko) plugs?,plug_type,Wikidata,'F' in wd_electrical_plug_type (labels mapped to IEC letter types),67,125,3,0.349
+plug_type_g,Does it use Type G (British three-pin) plugs?,plug_type,Wikidata,'G' in wd_electrical_plug_type (labels mapped to IEC letter types),62,130,3,0.323
+plug_type_h,Does it use Type H (Israeli) plugs?,plug_type,Wikidata,'H' in wd_electrical_plug_type (labels mapped to IEC letter types),2,190,3,0.01
+plug_type_i,Does it use Type I (Australian) plugs?,plug_type,Wikidata,'I' in wd_electrical_plug_type (labels mapped to IEC letter types),18,174,3,0.094
+plug_type_j,Does it use Type J (Swiss) plugs?,plug_type,Wikidata,'J' in wd_electrical_plug_type (labels mapped to IEC letter types),6,186,3,0.031
+plug_type_k,Does it use Type K (Danish) plugs?,plug_type,Wikidata,'K' in wd_electrical_plug_type (labels mapped to IEC letter types),7,185,3,0.036
+plug_type_l,Does it use Type L (Italian) plugs?,plug_type,Wikidata,'L' in wd_electrical_plug_type (labels mapped to IEC letter types),9,183,3,0.047
+plug_type_n,Does it use Type N (Brazilian) plugs?,plug_type,Wikidata,'N' in wd_electrical_plug_type (labels mapped to IEC letter types),2,190,3,0.01
+compulsory_voting,Is voting compulsory there?,voting,CIA Factbook,fb_suffrage matches /compulsory/,21,173,1,0.108
+voting_age_over_18,Is the voting age above 18?,voting,CIA Factbook,voting age > 18,10,181,4,0.052
+voting_age_under_18,Can people vote before they turn 18?,voting,CIA Factbook,voting age < 18,8,183,4,0.042
+citizenship_by_birth,Does anyone born there automatically become a citizen?,citizenship,CIA Factbook,fb_citizenship__citizenship_by_birth starts with yes,38,153,4,0.199
+dual_citizenship,Does it allow dual citizenship?,citizenship,CIA Factbook,"fb_citizenship__dual_citizenship_recognized starts with yes (no -> no, other -> unknown)",86,103,6,0.455
+export_aircraft,Is aircraft one of its top 5 exports?,export,CIA Factbook,'aircraft' in fb_exports_commodities (top 5 exports by value),4,190,1,0.021
+export_bananas,Is bananas one of its top 5 exports?,export,CIA Factbook,'bananas' in fb_exports_commodities (top 5 exports by value),5,189,1,0.026
+export_cars,Is cars one of its top 5 exports?,export,CIA Factbook,'cars' in fb_exports_commodities (top 5 exports by value),33,161,1,0.17
+export_clothing,Is clothing one of its top 5 exports?,export,CIA Factbook,'clothing' in fb_exports_commodities (top 5 exports by value),46,148,1,0.237
+export_coal,Is coal one of its top 5 exports?,export,CIA Factbook,'coal' in fb_exports_commodities (top 5 exports by value),10,184,1,0.052
+export_cocoa_beans,Is cocoa beans one of its top 5 exports?,export,CIA Factbook,'cocoa beans' in fb_exports_commodities (top 5 exports by value),7,187,1,0.036
+export_coffee,Is coffee one of its top 5 exports?,export,CIA Factbook,'coffee' in fb_exports_commodities (top 5 exports by value),9,185,1,0.046
+export_computer_chips,Is computer chips one of its top 5 exports?,export,CIA Factbook,'computer chips' in fb_exports_commodities (top 5 exports by value),14,180,1,0.072
+export_copper_ore,Is copper ore one of its top 5 exports?,export,CIA Factbook,'copper ore' in fb_exports_commodities (top 5 exports by value),14,180,1,0.072
+export_cotton,Is cotton one of its top 5 exports?,export,CIA Factbook,'cotton' in fb_exports_commodities (top 5 exports by value),6,188,1,0.031
+export_crude_oil,Is crude oil one of its top 5 exports?,export,CIA Factbook,'crude oil' in fb_exports_commodities (top 5 exports by value),45,149,1,0.232
+export_diamonds,Is diamonds one of its top 5 exports?,export,CIA Factbook,'diamonds' in fb_exports_commodities (top 5 exports by value),13,181,1,0.067
+export_electricity,Is electricity one of its top 5 exports?,export,CIA Factbook,'electricity' in fb_exports_commodities (top 5 exports by value),13,181,1,0.067
+export_fish,Is fish one of its top 5 exports?,export,CIA Factbook,'fish' in fb_exports_commodities (top 5 exports by value),29,165,1,0.149
+export_gold,Is gold one of its top 5 exports?,export,CIA Factbook,'gold' in fb_exports_commodities (top 5 exports by value),62,132,1,0.32
+export_iron_ore,Is iron ore one of its top 5 exports?,export,CIA Factbook,'iron ore' in fb_exports_commodities (top 5 exports by value),10,184,1,0.052
+export_medicine,Is medicine one of its top 5 exports?,export,CIA Factbook,'medicine' in fb_exports_commodities (top 5 exports by value),23,171,1,0.119
+export_natural_gas,Is natural gas one of its top 5 exports?,export,CIA Factbook,'natural gas' in fb_exports_commodities (top 5 exports by value),34,160,1,0.175
+export_palm_oil,Is palm oil one of its top 5 exports?,export,CIA Factbook,'palm oil' in fb_exports_commodities (top 5 exports by value),9,185,1,0.046
+export_refined_petroleum_fuel,Is refined petroleum (fuel) one of its top 5 exports?,export,CIA Factbook,'refined petroleum (fuel)' in fb_exports_commodities (top 5 exports by value),73,121,1,0.376
+export_ships,Is ships one of its top 5 exports?,export,CIA Factbook,'ships' in fb_exports_commodities (top 5 exports by value),19,175,1,0.098
+export_sugar,Is sugar one of its top 5 exports?,export,CIA Factbook,'sugar' in fb_exports_commodities (top 5 exports by value),9,185,1,0.046
+export_tea,Is tea one of its top 5 exports?,export,CIA Factbook,'tea' in fb_exports_commodities (top 5 exports by value),5,189,1,0.026
+export_tobacco,Is tobacco one of its top 5 exports?,export,CIA Factbook,'tobacco' in fb_exports_commodities (top 5 exports by value),7,187,1,0.036
+export_wood,Is wood one of its top 5 exports?,export,CIA Factbook,'wood' in fb_exports_commodities (top 5 exports by value),16,178,1,0.082
+natural_resource_bauxite,Does the CIA Factbook list bauxite among its natural resources?,natural_resource,CIA Factbook,'bauxite' in fb_natural_resources,36,159,0,0.185
+natural_resource_coal,Does the CIA Factbook list coal among its natural resources?,natural_resource,CIA Factbook,'coal' in fb_natural_resources,46,149,0,0.236
+natural_resource_cobalt,Does the CIA Factbook list cobalt among its natural resources?,natural_resource,CIA Factbook,'cobalt' in fb_natural_resources,11,184,0,0.056
+natural_resource_copper,Does the CIA Factbook list copper among its natural resources?,natural_resource,CIA Factbook,'copper' in fb_natural_resources,65,130,0,0.333
+natural_resource_diamonds,Does the CIA Factbook list diamonds among its natural resources?,natural_resource,CIA Factbook,'diamonds' in fb_natural_resources,18,177,0,0.092
+natural_resource_gold,Does the CIA Factbook list gold among its natural resources?,natural_resource,CIA Factbook,'gold' in fb_natural_resources,63,132,0,0.323
+natural_resource_hydropower,Does the CIA Factbook list hydropower among its natural resources?,natural_resource,CIA Factbook,'hydropower' in fb_natural_resources,71,124,0,0.364
+natural_resource_iron_ore,Does the CIA Factbook list iron ore among its natural resources?,natural_resource,CIA Factbook,'iron ore' in fb_natural_resources,65,130,0,0.333
+natural_resource_lithium,Does the CIA Factbook list lithium among its natural resources?,natural_resource,CIA Factbook,'lithium' in fb_natural_resources,5,190,0,0.026
+natural_resource_natural_gas,Does the CIA Factbook list natural gas among its natural resources?,natural_resource,CIA Factbook,'natural gas' in fb_natural_resources,59,136,0,0.303
+natural_resource_nickel,Does the CIA Factbook list nickel among its natural resources?,natural_resource,CIA Factbook,'nickel' in fb_natural_resources,28,167,0,0.144
+natural_resource_oil_petroleum,Does the CIA Factbook list oil (petroleum) among its natural resources?,natural_resource,CIA Factbook,'oil (petroleum)' in fb_natural_resources,71,124,0,0.364
+natural_resource_phosphates,Does the CIA Factbook list phosphates among its natural resources?,natural_resource,CIA Factbook,'phosphates' in fb_natural_resources,25,170,0,0.128
+natural_resource_platinum,Does the CIA Factbook list platinum among its natural resources?,natural_resource,CIA Factbook,'platinum' in fb_natural_resources,5,190,0,0.026
+natural_resource_potash,Does the CIA Factbook list potash among its natural resources?,natural_resource,CIA Factbook,'potash' in fb_natural_resources,14,181,0,0.072
+natural_resource_rare_earth_elements,Does the CIA Factbook list rare earth elements among its natural resources?,natural_resource,CIA Factbook,'rare earth elements' in fb_natural_resources,11,184,0,0.056
+natural_resource_silver,Does the CIA Factbook list silver among its natural resources?,natural_resource,CIA Factbook,'silver' in fb_natural_resources,29,166,0,0.149
+natural_resource_timber,Does the CIA Factbook list timber among its natural resources?,natural_resource,CIA Factbook,'timber' in fb_natural_resources,64,131,0,0.328
+natural_resource_uranium,Does the CIA Factbook list uranium among its natural resources?,natural_resource,CIA Factbook,'uranium' in fb_natural_resources,28,167,0,0.144
+farm_product_apples,Is apples one of its top 10 farm products (by weight)?,farm_product,CIA Factbook,'apples' in fb_agricultural_products,23,171,1,0.119
+farm_product_bananas,Is bananas one of its top 10 farm products (by weight)?,farm_product,CIA Factbook,'bananas' in fb_agricultural_products,58,136,1,0.299
+farm_product_cassava,Is cassava one of its top 10 farm products (by weight)?,farm_product,CIA Factbook,'cassava' in fb_agricultural_products,57,137,1,0.294
+farm_product_cocoa_beans,Is cocoa beans one of its top 10 farm products (by weight)?,farm_product,CIA Factbook,'cocoa beans' in fb_agricultural_products,6,188,1,0.031
+farm_product_coconuts,Is coconuts one of its top 10 farm products (by weight)?,farm_product,CIA Factbook,'coconuts' in fb_agricultural_products,36,158,1,0.186
+farm_product_coffee,Is coffee one of its top 10 farm products (by weight)?,farm_product,CIA Factbook,'coffee' in fb_agricultural_products,6,188,1,0.031
+farm_product_cotton,Is cotton one of its top 10 farm products (by weight)?,farm_product,CIA Factbook,'cotton' in fb_agricultural_products,10,184,1,0.052
+farm_product_dates,Is dates one of its top 10 farm products (by weight)?,farm_product,CIA Factbook,'dates' in fb_agricultural_products,11,183,1,0.057
+farm_product_grapes,Is grapes one of its top 10 farm products (by weight)?,farm_product,CIA Factbook,'grapes' in fb_agricultural_products,35,159,1,0.18
+farm_product_maize_corn,Is maize (corn) one of its top 10 farm products (by weight)?,farm_product,CIA Factbook,'maize (corn)' in fb_agricultural_products,109,85,1,0.562
+farm_product_oil_palm_fruit,Is oil palm fruit one of its top 10 farm products (by weight)?,farm_product,CIA Factbook,'oil palm fruit' in fb_agricultural_products,31,163,1,0.16
+farm_product_olives,Is olives one of its top 10 farm products (by weight)?,farm_product,CIA Factbook,'olives' in fb_agricultural_products,12,182,1,0.062
+farm_product_pork,Is pork one of its top 10 farm products (by weight)?,farm_product,CIA Factbook,'pork' in fb_agricultural_products,41,153,1,0.211
+farm_product_potatoes,Is potatoes one of its top 10 farm products (by weight)?,farm_product,CIA Factbook,'potatoes' in fb_agricultural_products,93,101,1,0.479
+farm_product_rice,Is rice one of its top 10 farm products (by weight)?,farm_product,CIA Factbook,'rice' in fb_agricultural_products,57,137,1,0.294
+farm_product_rubber,Is rubber one of its top 10 farm products (by weight)?,farm_product,CIA Factbook,'rubber' in fb_agricultural_products,6,188,1,0.031
+farm_product_soybeans,Is soybeans one of its top 10 farm products (by weight)?,farm_product,CIA Factbook,'soybeans' in fb_agricultural_products,19,175,1,0.098
+farm_product_sugar_beets,Is sugar beets one of its top 10 farm products (by weight)?,farm_product,CIA Factbook,'sugar beets' in fb_agricultural_products,31,163,1,0.16
+farm_product_sugarcane,Is sugarcane one of its top 10 farm products (by weight)?,farm_product,CIA Factbook,'sugarcane' in fb_agricultural_products,75,119,1,0.387
+farm_product_wheat,Is wheat one of its top 10 farm products (by weight)?,farm_product,CIA Factbook,'wheat' in fb_agricultural_products,81,113,1,0.418
+top_export_partner_brazil,Is Brazil its biggest export market?,top_export_partner,CIA Factbook,fb_exports_partners (first listed) == 'Brazil',2,190,3,0.01
+top_export_partner_china,Is China its biggest export market?,top_export_partner,CIA Factbook,fb_exports_partners (first listed) == 'China',40,152,3,0.208
+top_export_partner_france,Is France its biggest export market?,top_export_partner,CIA Factbook,fb_exports_partners (first listed) == 'France',4,188,3,0.021
+top_export_partner_germany,Is Germany its biggest export market?,top_export_partner,CIA Factbook,fb_exports_partners (first listed) == 'Germany',21,171,3,0.109
+top_export_partner_guyana,Is Guyana its biggest export market?,top_export_partner,CIA Factbook,fb_exports_partners (first listed) == 'Guyana',2,190,3,0.01
+top_export_partner_india,Is India its biggest export market?,top_export_partner,CIA Factbook,fb_exports_partners (first listed) == 'India',8,184,3,0.042
+top_export_partner_italy,Is Italy its biggest export market?,top_export_partner,CIA Factbook,fb_exports_partners (first listed) == 'Italy',7,185,3,0.036
+top_export_partner_netherlands,Is the Netherlands its biggest export market?,top_export_partner,CIA Factbook,fb_exports_partners (first listed) == 'Netherlands',2,190,3,0.01
+top_export_partner_pakistan,Is Pakistan its biggest export market?,top_export_partner,CIA Factbook,fb_exports_partners (first listed) == 'Pakistan',2,190,3,0.01
+top_export_partner_south_africa,Is South Africa its biggest export market?,top_export_partner,CIA Factbook,fb_exports_partners (first listed) == 'South Africa',3,189,3,0.016
+top_export_partner_spain,Is Spain its biggest export market?,top_export_partner,CIA Factbook,fb_exports_partners (first listed) == 'Spain',4,188,3,0.021
+top_export_partner_switzerland,Is Switzerland its biggest export market?,top_export_partner,CIA Factbook,fb_exports_partners (first listed) == 'Switzerland',10,182,3,0.052
+top_export_partner_thailand,Is Thailand its biggest export market?,top_export_partner,CIA Factbook,fb_exports_partners (first listed) == 'Thailand',6,186,3,0.031
+top_export_partner_uae,Is the United Arab Emirates its biggest export market?,top_export_partner,CIA Factbook,fb_exports_partners (first listed) == 'UAE',16,176,3,0.083
+top_export_partner_usa,Is the United States its biggest export market?,top_export_partner,CIA Factbook,fb_exports_partners (first listed) == 'USA',39,153,3,0.203
+top_import_partner_australia,Is Australia its biggest source of imports?,top_import_partner,CIA Factbook,fb_imports_partners (first listed) == 'Australia',2,190,3,0.01
+top_import_partner_brazil,Is Brazil its biggest source of imports?,top_import_partner,CIA Factbook,fb_imports_partners (first listed) == 'Brazil',2,190,3,0.01
+top_import_partner_china,Is China its biggest source of imports?,top_import_partner,CIA Factbook,fb_imports_partners (first listed) == 'China',80,112,3,0.417
+top_import_partner_cote_d_ivoire,Is Cote d'Ivoire its biggest source of imports?,top_import_partner,CIA Factbook,"fb_imports_partners (first listed) == ""Cote d'Ivoire""",2,190,3,0.01
+top_import_partner_germany,Is Germany its biggest source of imports?,top_import_partner,CIA Factbook,fb_imports_partners (first listed) == 'Germany',19,173,3,0.099
+top_import_partner_india,Is India its biggest source of imports?,top_import_partner,CIA Factbook,fb_imports_partners (first listed) == 'India',4,188,3,0.021
+top_import_partner_italy,Is Italy its biggest source of imports?,top_import_partner,CIA Factbook,fb_imports_partners (first listed) == 'Italy',6,186,3,0.031
+top_import_partner_portugal,Is Portugal its biggest source of imports?,top_import_partner,CIA Factbook,fb_imports_partners (first listed) == 'Portugal',2,190,3,0.01
+top_import_partner_russia,Is Russia its biggest source of imports?,top_import_partner,CIA Factbook,fb_imports_partners (first listed) == 'Russia',2,190,3,0.01
+top_import_partner_south_africa,Is South Africa its biggest source of imports?,top_import_partner,CIA Factbook,fb_imports_partners (first listed) == 'South Africa',7,185,3,0.036
+top_import_partner_spain,Is Spain its biggest source of imports?,top_import_partner,CIA Factbook,fb_imports_partners (first listed) == 'Spain',4,188,3,0.021
+top_import_partner_switzerland,Is Switzerland its biggest source of imports?,top_import_partner,CIA Factbook,fb_imports_partners (first listed) == 'Switzerland',2,190,3,0.01
+top_import_partner_turkey,Is Turkey its biggest source of imports?,top_import_partner,CIA Factbook,fb_imports_partners (first listed) == 'Turkey',3,189,3,0.016
+top_import_partner_uae,Is the United Arab Emirates its biggest source of imports?,top_import_partner,CIA Factbook,fb_imports_partners (first listed) == 'UAE',5,187,3,0.026
+top_import_partner_uk,Is the United Kingdom its biggest source of imports?,top_import_partner,CIA Factbook,fb_imports_partners (first listed) == 'UK',2,190,3,0.01
+top_import_partner_usa,Is the United States its biggest source of imports?,top_import_partner,CIA Factbook,fb_imports_partners (first listed) == 'USA',27,165,3,0.141
 flag_red,Does its flag contain red?,flag_color,Wikidata,"wd_flag_colors contains any of ['Old Glory Red', 'carmine', 'crimson', 'dark red', 'maroon', 'red', 'vermilion']",151,44,0,0.774
 flag_white,Does its flag contain white?,flag_color,Wikidata,wd_flag_colors contains any of ['white'],139,56,0,0.713
 flag_blue,Does its flag contain blue?,flag_color,Wikidata,"wd_flag_colors contains any of ['Israel blue', 'Old Glory Blue', 'blue', 'cerulean', 'cobalt blue', 'dark blue', 'light blue', 'royal blue', 'sky blue', 'turquoise blue', 'ultramarine']",96,99,0,0.492

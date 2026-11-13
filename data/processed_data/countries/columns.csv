@@ -57,6 +57,8 @@ wb_population_density,wb,"World Bank: Population density (people per sq. km of l
 wb_surface_area_km2,wb,"World Bank: Surface area (sq. km) (AG.SRF.TOTL.K2), most recent year",194
 wb_tourist_arrivals,wb,"World Bank: International tourism, number of arrivals (ST.INT.ARVL), most recent year",187
 wb_urban_population_pct,wb,"World Bank: Urban population (% of total population) (SP.URB.TOTL.IN.ZS), most recent year",194
+wb_voice_accountability,wb,"World Bank: Voice and Accountability - Governance estimate (approx. -2.5 to +2.5) (GOV_WGI_VA.EST), most recent year",194
+wb_voice_accountability_se,wb,"World Bank: Voice and Accountability - Standard error of the governance estimate (GOV_WGI_VA.SE), most recent year",194
 fb_administrative_divisions,fb,Factbook: Government > Administrative divisions,193
 fb_age_structure__0_14_years,fb,Factbook: People and Society > Age structure > 0-14 years,194
 fb_age_structure__15_64_years,fb,Factbook: People and Society > Age structure > 15-64 years,194

@@ -1,4 +1,4 @@
-{"fetched_at": "2026-10-30T14:35:36+00:00", "source": "https://api.worldbank.org/v2/country/all/indicator/NY.GDP.MKTP.CD", "indicator": "NY.GDP.MKTP.CD", "indicator_name": "GDP (current US$)", "rows": [
+{"fetched_at": "2026-11-12T15:25:02+00:00", "source": "https://api.worldbank.org/v2/country/all/indicator/NY.GDP.MKTP.CD", "indicator": "NY.GDP.MKTP.CD", "indicator_name": "GDP (current US$)", "rows": [
 {"iso3": "AFE", "year": "2025", "value": 1358694050872.54},
 {"iso3": "AFW", "year": "2025", "value": 852526995230.254},
 {"iso3": "ARB", "year": "2025", "value": 3797527236194.65},

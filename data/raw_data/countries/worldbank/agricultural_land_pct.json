@@ -1,4 +1,4 @@
-{"fetched_at": "2026-10-30T14:36:12+00:00", "source": "https://api.worldbank.org/v2/country/all/indicator/AG.LND.AGRI.ZS", "indicator": "AG.LND.AGRI.ZS", "indicator_name": "Agricultural land (% of land area)", "rows": [
+{"fetched_at": "2026-11-12T15:50:55+00:00", "source": "https://api.worldbank.org/v2/country/all/indicator/AG.LND.AGRI.ZS", "indicator": "AG.LND.AGRI.ZS", "indicator_name": "Agricultural land (% of land area)", "rows": [
 {"iso3": "AFE", "year": "2023", "value": 46.6038910710749},
 {"iso3": "AFW", "year": "2023", "value": 41.5641212420431},
 {"iso3": "ARB", "year": "2023", "value": 39.9173723280743},

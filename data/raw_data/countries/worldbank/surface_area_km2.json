@@ -1,4 +1,4 @@
-{"fetched_at": "2026-10-30T14:35:38+00:00", "source": "https://api.worldbank.org/v2/country/all/indicator/AG.SRF.TOTL.K2", "indicator": "AG.SRF.TOTL.K2", "indicator_name": "Surface area (sq. km)", "rows": [
+{"fetched_at": "2026-11-12T15:31:38+00:00", "source": "https://api.worldbank.org/v2/country/all/indicator/AG.SRF.TOTL.K2", "indicator": "AG.SRF.TOTL.K2", "indicator_name": "Surface area (sq. km)", "rows": [
 {"iso3": "AFE", "year": "2023", "value": 15173741.5},
 {"iso3": "AFW", "year": "2023", "value": 9166249},
 {"iso3": "ARB", "year": "2023", "value": 13166251.9},

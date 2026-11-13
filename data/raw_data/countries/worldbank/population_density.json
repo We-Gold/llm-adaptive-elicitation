@@ -1,4 +1,4 @@
-{"fetched_at": "2026-10-30T14:35:39+00:00", "source": "https://api.worldbank.org/v2/country/all/indicator/EN.POP.DNST", "indicator": "EN.POP.DNST", "indicator_name": "Population density (people per sq. km of land area)", "rows": [
+{"fetched_at": "2026-11-12T15:39:21+00:00", "source": "https://api.worldbank.org/v2/country/all/indicator/EN.POP.DNST", "indicator": "EN.POP.DNST", "indicator_name": "Population density (people per sq. km of land area)", "rows": [
 {"iso3": "AFE", "year": "2023", "value": 50.5146975127966},
 {"iso3": "AFW", "year": "2023", "value": 56.1939927079753},
 {"iso3": "ARB", "year": "2023", "value": 36.8003818154477},

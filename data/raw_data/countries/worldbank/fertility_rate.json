@@ -1,4 +1,4 @@
-{"fetched_at": "2026-10-30T14:35:41+00:00", "source": "https://api.worldbank.org/v2/country/all/indicator/SP.DYN.TFRT.IN", "indicator": "SP.DYN.TFRT.IN", "indicator_name": "Fertility rate, total (births per woman)", "rows": [
+{"fetched_at": "2026-11-12T15:44:40+00:00", "source": "https://api.worldbank.org/v2/country/all/indicator/SP.DYN.TFRT.IN", "indicator": "SP.DYN.TFRT.IN", "indicator_name": "Fertility rate, total (births per woman)", "rows": [
 {"iso3": "AFE", "year": "2024", "value": 4.16404379125111},
 {"iso3": "AFW", "year": "2024", "value": 4.41645027493679},
 {"iso3": "ARB", "year": "2024", "value": 3.05741457915216},

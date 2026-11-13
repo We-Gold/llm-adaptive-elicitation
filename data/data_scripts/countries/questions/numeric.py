@@ -9,10 +9,39 @@ times a power of ten.
 from qbank.families import Single, Thresholds, known
 
 from .columns import FACTBOOK, WB_OR_WD, WIKIDATA, WORLD_BANK, fallback, mapped, parsed
-from .parsing import KILOMETERS, LEADING_COUNT, METERS, YEARS, utc_offset
+from .parsing import KILOMETERS, LEADING_COUNT, LITERS, METERS, PER_1000, PERCENT, SQ_KM, SQ_KM_MILLIONS, YEARS, fb_number, utc_offset
 
 WD_COORDINATES = f"{WIKIDATA} (coordinate location)"
 LOW_VOLTAGE_MAX = 150  # mains voltage clusters at 100-127 V and 220-240 V
+
+
+# Electricity generation shares (% of installed capacity). The Factbook lists
+# only the sources a country has, so a missing source is 0% for countries
+# that list any.
+GENERATION = "fb_electricity_generation_sources__"
+GENERATION_SOURCES = ["fossil_fuels", "hydroelectricity", "solar", "wind", "nuclear", "biomass_and_waste",
+                      "geothermal", "tide_and_wave"]
+
+
+def generation_share(source: str):
+    def column(t):
+        cols = [GENERATION + s for s in GENERATION_SOURCES if GENERATION + s in t]
+        lists_any = t[cols].notna().any(axis=1)
+        share = fb_number(t[GENERATION + source], PERCENT)
+        return share.mask(share.isna() & lists_any, 0.0)
+    return column
+
+
+def sq_km(series):
+    """Factbook areas: "39,960 sq km" or "1.284 million sq km"."""
+    millions = fb_number(series, SQ_KM_MILLIONS) * 1e6
+    return millions.combine_first(fb_number(series, SQ_KM))
+
+
+def water_share(t):
+    """Water as a percentage of total area (unknown where the total rounds to 0, i.e. Vatican City)."""
+    total = sq_km(t["fb_area__total"])
+    return 100 * sq_km(t["fb_area__water"]) / total.mask(total == 0)
 
 
 def fmt_lat(x: float) -> str:
@@ -44,6 +73,11 @@ SIZE_AND_ECONOMY = [
     Thresholds("hdi", "wd_human_development_index", WIKIDATA,
                "Is its Human Development Index (HDI) above {x}?",
                "Is its Human Development Index (HDI) below {x}?", step=0.05),
+    Thresholds("unemployment", parsed("fb_unemployment_rate", PERCENT), FACTBOOK,
+               "Is its unemployment rate above {x}%?", "Is its unemployment rate below {x}%?", step=1),
+    Thresholds("inflation", parsed("fb_inflation_rate_consumer_prices", PERCENT), FACTBOOK,
+               "Were consumer prices rising by more than {x}% a year recently?",
+               "Were consumer prices rising by less than {x}% a year recently?", fixed=(0,)),
 ]
 
 PEOPLE = [
@@ -65,6 +99,17 @@ PEOPLE = [
     Thresholds("internet_users", "wb_internet_users_pct", WORLD_BANK,
                "Do more than {x}% of its people use the internet?",
                "Do fewer than {x}% of its people use the internet?", step=5),
+    Thresholds("population_growth", parsed("fb_population_growth_rate", PERCENT), FACTBOOK,
+               "Is its population growing by more than {x}% a year?",
+               "Is its population growing by less than {x}% a year?", step=0.5, fixed=(0,)),
+    Thresholds("net_migration", parsed("fb_net_migration_rate", PER_1000), FACTBOOK,
+               "Is its net migration above {x} people per 1,000 a year?",
+               "Is its net migration below {x} people per 1,000 a year?", step=1, fixed=(0,)),
+    Thresholds("obesity", parsed("fb_obesity_adult_prevalence_rate", PERCENT), FACTBOOK,
+               "Are more than {x}% of its adults obese?", "Are fewer than {x}% of its adults obese?", step=5),
+    Thresholds("alcohol", parsed("fb_alcohol_consumption_per_capita__total", LITERS), FACTBOOK,
+               "Do people there drink more than {x} liters of pure alcohol per person a year?",
+               "Do people there drink less than {x} liters of pure alcohol per person a year?", step=1),
 ]
 
 # Coastline and World Heritage Sites only get upper-tail questions: their low
@@ -80,6 +125,16 @@ LAND = [
                "Is its highest point less than {x} m above sea level?"),
     Thresholds("world_heritage_sites", parsed("fb_national_heritage__total_world_heritage_sites", LEADING_COUNT),
                FACTBOOK, "Does it have more than {x} UNESCO World Heritage Sites?", lower=()),
+    Thresholds("agricultural_land", "wb_agricultural_land_pct", WORLD_BANK,
+               "Is more than {x}% of its land used for farming?",
+               "Is less than {x}% of its land used for farming?", step=5),
+    Thresholds("water_area", water_share, FACTBOOK,
+               "Is more than {x}% of its total area water (lakes, rivers, ...)?", lower=()),
+    Thresholds("mean_elevation", parsed("fb_elevation__mean_elevation", METERS), FACTBOOK,
+               "Is its average elevation more than {x} m?", "Is its average elevation less than {x} m?"),
+    Single("below_sea_level", "Is its lowest point below sea level?", "lowest_point", FACTBOOK,
+           "lowest point < 0 m",
+           lambda bank: known(fb_number(bank.table["fb_elevation__lowest_point"], METERS), lambda v: v < 0)),
 ]
 
 # Always including the equator / prime meridian / UTC.
@@ -99,4 +154,29 @@ ELECTRICITY = [
            lambda bank: known(bank.table["wd_mains_voltage"], lambda v: v < LOW_VOLTAGE_MAX)),
 ]
 
-FAMILIES = SIZE_AND_ECONOMY + PEOPLE + LAND + POSITION + ELECTRICITY
+# Railways, airports and ports: upper tails only (the low end is "none").
+# Countries without railways have no Factbook railways entry.
+TRANSPORT = [
+    Single("has_railways", "Does it have a railway network?", "railways", FACTBOOK,
+           "fb_railways__total is listed", lambda bank: bank.table["fb_railways__total"].notna()),
+    Thresholds("railways", parsed("fb_railways__total", KILOMETERS), FACTBOOK,
+               "Does it have more than {x} km of railways?", lower=()),
+    Thresholds("airports", parsed("fb_airports", LEADING_COUNT), FACTBOOK,
+               "Does it have more than {x} airports?", "Does it have fewer than {x} airports?"),
+    Thresholds("ports", parsed("fb_ports__total_ports", LEADING_COUNT), FACTBOOK,
+               "Does it have more than {x} seaports?", lower=()),
+]
+
+ENERGY_SOURCES = [
+    Thresholds("fossil_power", generation_share("fossil_fuels"), FACTBOOK,
+               "Does more than {x}% of its power capacity run on fossil fuels?",
+               "Does less than {x}% of its power capacity run on fossil fuels?", step=5),
+    Thresholds("hydro_power", generation_share("hydroelectricity"), FACTBOOK,
+               "Is more than {x}% of its power capacity hydroelectric?", lower=(), step=5),
+    Thresholds("solar_power", generation_share("solar"), FACTBOOK,
+               "Is more than {x}% of its power capacity solar?", lower=(), step=5),
+    Thresholds("wind_power", generation_share("wind"), FACTBOOK,
+               "Is more than {x}% of its power capacity wind?", lower=(), step=5),
+]
+
+FAMILIES = SIZE_AND_ECONOMY + PEOPLE + LAND + POSITION + ELECTRICITY + TRANSPORT + ENERGY_SOURCES

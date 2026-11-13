@@ -1,4 +1,4 @@
-{"fetched_at": "2026-10-30T14:35:42+00:00", "source": "https://api.worldbank.org/v2/country/all/indicator/AG.LND.FRST.ZS", "indicator": "AG.LND.FRST.ZS", "indicator_name": "Forest area (% of land area)", "rows": [
+{"fetched_at": "2026-11-12T15:48:50+00:00", "source": "https://api.worldbank.org/v2/country/all/indicator/AG.LND.FRST.ZS", "indicator": "AG.LND.FRST.ZS", "indicator_name": "Forest area (% of land area)", "rows": [
 {"iso3": "AFE", "year": "2023", "value": 29.4950560821563},
 {"iso3": "AFW", "year": "2023", "value": 19.5628109394299},
 {"iso3": "ARB", "year": "2023", "value": 2.75561651134264},

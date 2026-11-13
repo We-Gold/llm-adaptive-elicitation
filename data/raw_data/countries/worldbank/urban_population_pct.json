@@ -1,4 +1,4 @@
-{"fetched_at": "2026-10-30T14:35:40+00:00", "source": "https://api.worldbank.org/v2/country/all/indicator/SP.URB.TOTL.IN.ZS", "indicator": "SP.URB.TOTL.IN.ZS", "indicator_name": "Urban population (% of total population)", "rows": [
+{"fetched_at": "2026-11-12T15:41:26+00:00", "source": "https://api.worldbank.org/v2/country/all/indicator/SP.URB.TOTL.IN.ZS", "indicator": "SP.URB.TOTL.IN.ZS", "indicator_name": "Urban population (% of total population)", "rows": [
 {"iso3": "AFE", "year": "2025", "value": 38.7021396558821},
 {"iso3": "AFW", "year": "2025", "value": 53.4772052295821},
 {"iso3": "ARB", "year": "2025", "value": 60.0362191816888},

@@ -38,8 +38,20 @@ make runs                                     # table of every run so far (also 
 ### On Turing
 
 The 8B models need a GPU with about 16 GB. Turing has them, plus the trained adapters
-(`reproduce/ckpts/...`) and Llama-3.1-8B already downloaded. Put your Turing username in a
-`local.mk` file (not committed): `TURING_USER = yourname`. Then:
+(`reproduce/ckpts/...`) and Llama-3.1-8B already downloaded.
+
+The `turing-*` commands connect with `ssh <username>@turing.wpi.edu`, so first tell the Makefile your
+Turing username. Each person creates their own `local.mk` file next to the `Makefile`, with one line:
+
+```make
+TURING_USER = yourname
+```
+
+The Makefile reads it if it exists. It's listed in `.gitignore`, so everyone keeps their own and it is
+never committed. Without it the Makefile uses your computer's login name, which usually isn't your Turing
+username. For a single command you can pass it directly instead: `make turing-status TURING_USER=yourname`.
+
+Then:
 
 ```bash
 make turing-push                              # copy the code over (after every change)

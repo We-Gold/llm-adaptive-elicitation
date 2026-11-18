@@ -34,8 +34,9 @@ def wandb_available(cfg):
         return False
     if os.environ.get("WANDB_MODE") == "offline" or os.environ.get("WANDB_API_KEY"):
         return True
-    netrc = Path.home() / ".netrc"  # where `wandb login` stores the key
-    return netrc.exists() and "api.wandb.ai" in netrc.read_text()
+    # where `wandb login` stores the key: ~/.netrc, or %USERPROFILE%\_netrc on Windows
+    files = [os.environ.get("NETRC"), Path.home() / ".netrc", Path.home() / "_netrc"]
+    return any(f and Path(f).exists() and "api.wandb.ai" in Path(f).read_text() for f in files)
 
 
 class RunLog:

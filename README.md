@@ -32,6 +32,10 @@ make sweep EXP=countries_transfer             # a preset sweep from conf/experim
 make runs                                     # table of every run so far (also saved as runs.csv)
 ```
 
+On Windows, use [WSL](https://learn.microsoft.com/windows/wsl/install) (Ubuntu): the Makefile needs bash,
+`make`, `ssh` and `rsync`, which WSL has. Without WSL, call the underlying commands directly, e.g.
+`uv run --group experiments python -m experiments.run model=gpt2 dataset=countries n_trials=20`.
+
 ### `make run` parameters
 
 | Parameter | Default | Meaning |

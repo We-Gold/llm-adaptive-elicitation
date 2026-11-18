@@ -7,3 +7,10 @@ __marimo__/
 outputs/
 multirun/
 data/processed_data/countries/elicit/
+
+# experiment bookkeeping
+runs.csv
+GIT_COMMIT
+local.mk
+sweeps/
+wandb/

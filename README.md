@@ -18,64 +18,51 @@ Run `uv sync` to set up the venv (add `--group experiments` for the model code).
 ## Running experiments
 
 The Hydra harness in `experiments/` scores a model on a dataset: each trial hides one entity, asks
-questions about it one at a time, and after each answer predicts 5 held-out questions about it. Details
-and all options: [docs/experiments.md](./docs/experiments.md).
+questions about it one at a time, and after each answer predicts 5 held-out questions about it. Every
+run gets its own folder with its config, results and metrics, and is logged (see below). Details and
+all options: [docs/experiments.md](./docs/experiments.md).
 
-Install with `uv sync --group experiments`, and pass `--group experiments` to every `uv run` (plain
-`uv run` removes the group's packages again).
+`make` lists every shortcut. The common ones:
 
-### Example: the paper's meta-trained model on countries, on Turing
+```bash
+make setup                                    # install (uv sync --group experiments)
+make smoke                                    # gpt2 on countries, 3 trials: checks everything works
+make run MODEL=metatrained DATA=countries N=200 ARGS='proportion=0.3'
+make sweep EXP=countries_transfer             # a preset sweep from conf/experiment/
+make runs                                     # table of every run so far (also saved as runs.csv)
+```
 
-Turing already has the trained adapter (`reproduce/ckpts/twentyq_noobj/entities/Llama-3.1-8B`) and
-Llama-3.1-8B in its Hugging Face cache.
+`MODEL` is one of `gpt2`, `base`, `metatrained`, `ict`, `ours`; `DATA` one of `countries`,
+`countries_split`, `twentyq_noobj`. Any other Hydra setting goes in `ARGS`.
 
-1. Copy the code over, from the repo root on your machine (`reproduce/` on Turing is left alone):
+### On Turing
 
-   ```bash
-   rsync -av --exclude .venv --exclude '__pycache__' --exclude outputs --exclude multirun \
-     experiments conf data pyproject.toml uv.lock .python-version README.md \
-     <user>@turing.wpi.edu:~/projects/dl-final-project/
-   ```
+The 8B models need a GPU with about 16 GB. Turing has them, plus the trained adapters
+(`reproduce/ckpts/...`) and Llama-3.1-8B already downloaded. Put your Turing username in a
+`local.mk` file (not committed): `TURING_USER = yourname`. Then:
 
-2. Install, once, on the login node (compute nodes have no internet):
-
-   ```bash
-   curl -LsSf https://astral.sh/uv/install.sh | sh
-   cd ~/projects/dl-final-project
-   uv sync --group experiments
-   uv run --group experiments python -m experiments.data.countries   # build the countries JSON once
-   ```
-
-3. Submit a small test job, then the full comparison. Each sweep point is one Slurm job (one A30, at
-   most 2 at once). Hydra waits for the jobs, so run it inside `tmux`.
-
-   ```bash
-   uv run --group experiments python -m experiments.run -m model=metatrained dataset=countries n_trials=20 hydra/launcher=turing
-   uv run --group experiments python -m experiments.run -m +experiment=countries_transfer hydra/launcher=turing
-   ```
-
-   `countries_transfer` runs `base`, `ict` and `metatrained` on countries, random vs EIG selection,
-   over several seeds. Check jobs with `squeue -u <user>`.
-
-4. Copy the results back. Each run folder has a `metrics.csv` (accuracy, NLL, Brier, ECE after each
-   question):
-
-   ```bash
-   rsync -av <user>@turing.wpi.edu:~/projects/dl-final-project/multirun ./
-   ```
+```bash
+make turing-push                              # copy the code over (after every change)
+make turing-setup                             # once: install dependencies, build the countries data
+make turing-sweep EXP=countries_transfer      # submit it as Slurm jobs, from a tmux session on Turing
+make turing-status                            # your jobs and the sweep's log
+make turing-pull                              # copy the run folders back, update runs.csv
+make turing-wandb-sync                        # upload the W&B logs (compute nodes are offline)
+```
 
 ### Without Turing
 
-The 8B models need a CUDA GPU with about 16 GB, or a Mac with 32 GB+ (slow). You also need access to
-the gated Llama-3.1-8B (`uv run --group experiments huggingface-cli login`) and a copy of the adapter
-from Turing at the same path:
+You need a CUDA GPU with about 16 GB (or a Mac with 32 GB+, slowly), access to the gated
+Llama-3.1-8B (`uv run --group experiments huggingface-cli login`), and the adapter copied from Turing:
+`rsync -av <user>@turing.wpi.edu:~/projects/dl-final-project/reproduce/ckpts reproduce/`.
 
-```bash
-rsync -av <user>@turing.wpi.edu:~/projects/dl-final-project/reproduce/ckpts reproduce/
-uv run --group experiments python -m experiments.run model=metatrained dataset=countries n_trials=20
-```
+### Logging
 
-On a laptop, `model=gpt2` checks the pipeline end to end (its scores mean nothing).
+- Every run folder gets a `run_info.json`. It records the status, git commit, host, GPU, duration and settings.
+- `make runs` collects every run into `runs.csv`.
+- If you've run `wandb login`, each run is also logged to Weights & Biases (project `dl-final-project`), with accuracy, NLL, Brier and ECE plotted against questions asked.
+- Set `wandb.entity` in `conf/config.yaml` to the team's W&B name, so that everyone's runs land in one place.
+- `ARGS=wandb.enabled=false` turns W&B off for a run.
 
 ## Countries Dataset
 

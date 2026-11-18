@@ -1,29 +1,36 @@
-"""Question-selection policies. Each returns (index into the remaining candidates, per-candidate scores or None).
+"""Question-selection policies: (model, trial, env, embedder) -> (index into t.designs, per-candidate scores or None).
 
 Names match the authors' --sampling_list so results files stay comparable.
 """
 import torch
 
-from eval.info_gain import MCTS, calc_info_gain
+from eval.info_gain import MCTS
+from experiments.models import PaperModel
 
 
-def random(s):
-    return torch.randint(0, s.designs.shape[0], (1,)), None
+def needs_llm(model, method):
+    if not isinstance(model, PaperModel):
+        raise TypeError(f"method {method} simulates answers with a language model; {model.name} isn't one")
 
 
-def info_gain(s):
-    scores = calc_info_gain(s.model, s.context, s.designs, s.targets, s.answer_token, s.answer_tokens)
+def random(model, t, env, embedder):
+    return torch.randint(0, t.designs.shape[0], (1,)), None
+
+
+def info_gain(model, t, env, embedder):
+    scores = model.eig(t)
     return torch.argmax(scores), scores
 
 
-def mcts(s):
-    scores = MCTS(s.model, s.env, s.context, s.designs, s.targets, s.answer_token, s.answer_tokens,
-                  depth=s.trial_length - s.trial - 2)
+def mcts(model, t, env, embedder):
+    needs_llm(model, "mcts")
+    scores = MCTS(model.llm, env, t.context, t.designs, t.targets, t.answer_token, t.answer_tokens,
+                  depth=t.trial_length - t.step - 2)
     return torch.argmax(scores), scores
 
 
-def similarity(s):
-    return torch.argmax(s.embedder.similarity(s.designs, s.targets)), None
+def similarity(model, t, env, embedder):
+    return torch.argmax(embedder.similarity(t.designs, t.targets)), None
 
 
 SELECTORS = {f.__name__: f for f in (random, info_gain, mcts, similarity)}

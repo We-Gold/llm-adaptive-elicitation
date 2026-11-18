@@ -15,6 +15,8 @@ Llama-3.1-8B is gated: accept the licence on Hugging Face, then `uv run --group 
 
 ## Running
 
+The `Makefile` wraps these (`make` lists its targets); underneath, every run is one of:
+
 ```bash
 # one run (cheap laptop check: gpt2, a few trials)
 uv run --group experiments python -m experiments.run dataset=countries n_trials=3
@@ -35,6 +37,7 @@ sweeps). Each folder holds:
 - `.hydra/config.yaml`: the exact config the run used
 - `results.json`: per-trial probabilities, in the same format as `reproduce/scripts/active/run_eval.py`
 - `metrics.csv`: accuracy, NLL, Brier and ECE per method and number of questions asked
+- `run_info.json`: status (`running`, `done`, `failed`), git commit, host, GPU, duration, W&B link
 - `run.log`
 
 To pool seeds, pass their folders to `reproduce/scripts/metrics.py`.
@@ -43,10 +46,11 @@ To pool seeds, pass their folders to `reproduce/scripts/metrics.py`.
 
 | Key | Options | Meaning |
 |---|---|---|
-| `model` | `gpt2`, `base`, `metatrained`, `ict` | base model plus an optional LoRA adapter (small trained weight matrices added on top of the frozen model) |
+| `model` | `gpt2`, `base`, `metatrained`, `ict`, `ours` | which model class (`_target_`) and its settings; the first four are a base LLM plus an optional LoRA adapter (small trained weight matrices added on top of the frozen model) |
 | `dataset` | `twentyq_noobj`, `countries`, `countries_split` | which entities and questions, and the answer options |
 | `methods` | list of `random`, `info_gain`, `mcts`, `similarity` | question-selection policies, run on the same trials so they're paired |
 | `proportion` | `null`, `0.5`, `0.3` | the paper's all / medium / hard targets |
+| `wandb.enabled`, `wandb.entity` | `true` / `false`, team name | Weights & Biases logging |
 | `hydra/launcher` | (default local), `turing` | where runs execute |
 
 `n_designs` (candidate questions, the paper's N=20), `n_targets` (K=5), `trial_length`, `n_trials`,
@@ -62,6 +66,37 @@ Presets in `conf/experiment/`: `fig4` and `fig5` re-run the paper's figures on T
 - **Turing:** add `hydra/launcher=turing` to a `-m` command. It submits one Slurm job per sweep point
   (`conf/hydra/launcher/turing.yaml`). Run it from the login node after `uv sync --group experiments`
   and after downloading the models there, since compute nodes have no internet.
+
+## Logging
+
+- **Locally:** `make runs` (`python -m experiments.index`) scans every `run_info.json` under `outputs/` and
+  `multirun/` and rebuilds `runs.csv`, with one row per run and method: settings, status, accuracy at the start
+  and the end, ECE₂, commit and the run folder. It is rebuilt rather than appended to, so parallel Slurm jobs and
+  folders copied back from Turing never clash.
+- **Weights & Biases:** on whenever a key is available (`wandb login`), unless `wandb.enabled=false`.
+  - Each run logs its full config and `run_info`, then every metric per method against `questions_asked`, so
+    curves from different runs overlay.
+  - `results.json` and `metrics.csv` are saved as an artifact.
+  - Sweeps are grouped by their sweep folder.
+  - Turing's compute nodes have no internet, so the Turing launcher sets `WANDB_MODE=offline` and
+    `make turing-wandb-sync` uploads the runs from the login node.
+- **Code version:** on Turing there is no `.git`, so `make turing-push` writes the commit (and whether there
+  were uncommitted changes) to `GIT_COMMIT`, which runs read instead.
+
+## Adding a model
+
+`run.py` and the selectors only use `ElicitationModel` (`experiments/models/base.py`). Each step of a trial
+they hand it a `Trial`: the Q/A pairs asked so far as tokens and as `(question id, answer)` pairs, plus the
+candidate and target question ids.
+
+- `predict(trial)` returns `[n_targets, n_answers]` probabilities. Every model needs it.
+- `eig(trial)` returns a score per candidate question, and is used by method `info_gain`.
+- `mcts` needs a language model to simulate answers, so it only works with `PaperModel`.
+
+Our model is the stub `OurModel` in `experiments/models/ours.py` (config `conf/model/ours.yaml`). Fill in
+`predict` and `eig`, then `make run MODEL=ours`. Until then it fails with "not implemented yet". For a
+different model, add a class and a `conf/model/<name>.yaml` whose `_target_` points at it; the other keys are
+passed to its constructor, along with `device`.
 
 ## Using the trained adapter elsewhere
 

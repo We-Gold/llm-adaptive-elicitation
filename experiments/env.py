@@ -43,5 +43,6 @@ class QidEnv(ActiveEnv):
         self.designs = pad_sequence(designs, batch_first=True, padding_value=self.pad_token)
 
         randn = torch.randint(0, len(designs), (1,))
-        self.designs, context, self.design_idx, _ = self.get_chosen_context(self.designs, randn, self.design_idx)
+        self.designs, context, self.design_idx, self.first_qid = self.get_chosen_context(
+            self.designs, randn, self.design_idx)
         return context, self.designs, self.targets, avg_prob

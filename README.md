@@ -32,8 +32,36 @@ make sweep EXP=countries_transfer             # a preset sweep from conf/experim
 make runs                                     # table of every run so far (also saved as runs.csv)
 ```
 
-`MODEL` is one of `gpt2`, `base`, `metatrained`, `ict`, `ours`; `DATA` one of `countries`,
-`countries_split`, `twentyq_noobj`. Any other Hydra setting goes in `ARGS`.
+### `make run` parameters
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `MODEL` | `gpt2` | `gpt2`: tiny model for testing. `base`: Llama-3.1-8B, no fine-tuning. `metatrained`: the paper's model we trained. `ict`: the In-Context Tuning baseline. `ours`: our model (stub for now). |
+| `DATA` | `countries` | `countries`: all 195 countries as test entities. `countries_split`: only the held-out 15%. `twentyq_noobj`: the paper's Twenty Questions (on Turing only). |
+| `N` | `20` | Number of trials. Each hides one entity and plays one round of question-asking. |
+| `ARGS` | empty | Any other setting, as space-separated Hydra `key=value` pairs (below). |
+
+Settings for `ARGS` (defaults in `conf/config.yaml`):
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `methods` | `[random,info_gain]` | How questions are chosen: `random`, `info_gain` (highest expected information gain), `mcts` (simulates future answers; slow, LLMs only), `similarity` (the ICT baseline's rule). All listed methods run on the same trials. |
+| `proportion` | `null` | Only trials whose target answers are rare: `0.5` is the paper's "medium", `0.3` "hard". Rare on countries, so slow to sample. |
+| `seed` | `0` | Random seed; the same seed draws the same entities and questions. |
+| `trial_length` | `5` | Predictions are recorded after 0 to `trial_length - 1` questions asked. |
+| `n_designs` | `20` | Candidate questions to choose from (the paper's N). |
+| `n_targets` | `5` | Target questions predicted at each step (the paper's K). |
+| `device` | `auto` | `cuda`, `mps`, `cpu`, or `auto` to pick the best available. |
+| `wandb.enabled` | `true` | `false` skips W&B for this run. |
+
+```bash
+make run                                                   # gpt2, countries, 20 trials
+make run MODEL=metatrained N=500
+make run MODEL=metatrained ARGS='proportion=0.5 seed=1'
+make run MODEL=base ARGS="'methods=[random,info_gain,mcts]' trial_length=4"
+```
+
+A list value needs its own quotes inside `ARGS`, as in the last line, or the shell mangles the brackets.
 
 ### On Turing
 

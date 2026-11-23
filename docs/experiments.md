@@ -96,7 +96,7 @@ bank.answers[:, split["test"]]                                   # [195, ~100]: 
 - Backbones: `gpt2` (smoke tests), `llama1b` (iteration), `llama8b` (the baseline's LoRA settings).
 
 Training examples are generated with exact targets, so there is no dataset file. To freeze a sample:
-`make data` writes `explicit_train.jsonl` and `implicit_train.jsonl` to `data/processed_data/countries/elicit/`:
+`make sample-examples` writes `explicit_train.jsonl` and `implicit_train.jsonl` to `data/processed_data/countries/elicit/`:
 
 ```json
 {"country": 98, "history": [[340, 0], [556, 0], [71, 1], [266, 1], [132, 0], [214, 0]], "question": 195, "p_yes": 0.107, "info_gain": 0.340}

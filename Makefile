@@ -24,7 +24,7 @@ SHOW_HF_CACHE := $(UV) python -c "from huggingface_hub import constants; \
 
 .DEFAULT_GOAL := help
 .PHONY: help uv setup login-hf login-wandb info download-model test smoke data fetch-countries build-countries \
-	experiment plan runs jobs wandb-sync turing-pull
+	sample-examples experiment plan runs jobs wandb-sync turing-pull
 
 help: # list targets
 	@grep -E '^[a-z-]+:.*# ' $(firstword $(MAKEFILE_LIST)) | awk -F':.*# ' '{printf "  make %-18s %s\n", $$1, $$2}'
@@ -62,9 +62,11 @@ smoke: # run conf/experiment/smoke.yaml from scratch: every program end to end o
 
 # --- Data (on the login node: compute nodes have no internet) ---
 
-data: # export countries as Q/A text for the trial-based eval, and a frozen sample of our training examples
+data: # export countries as Q/A text for the trial-based eval
 	$(PY).data.countries
-	$(PY).histories
+
+sample-examples: # write a sample of training examples to inspect; training generates its own
+	OMP_NUM_THREADS=1 $(PY).histories
 
 fetch-countries: # download every raw source again (slow: the World Bank API often fails and retries)
 	for source in wikidata worldbank factbook un_m49; do uv run $(COUNTRIES)/fetch_$$source.py || exit 1; done

@@ -18,9 +18,13 @@ UV := uv run --group experiments
 PY := $(UV) python -m experiments
 COUNTRIES := data/data_scripts/countries
 
+# Print the Hugging Face cache location
+SHOW_HF_CACHE := $(UV) python -c "from huggingface_hub import constants; \
+	print('Hugging Face cache:', constants.HF_HUB_CACHE)"
+
 .DEFAULT_GOAL := help
-.PHONY: help uv setup info download-model test smoke data fetch-countries build-countries experiment plan runs jobs \
-	wandb-sync turing-pull
+.PHONY: help uv setup login-hf login-wandb info download-model test smoke data fetch-countries build-countries \
+	experiment plan runs jobs wandb-sync turing-pull
 
 help: # list targets
 	@grep -E '^[a-z-]+:.*# ' $(firstword $(MAKEFILE_LIST)) | awk -F':.*# ' '{printf "  make %-18s %s\n", $$1, $$2}'
@@ -34,12 +38,20 @@ uv: # install uv if it's missing
 setup: uv # install uv and the experiment dependencies
 	uv sync --group experiments
 
+login-hf: # Save the Hugging Face token for downloading Llama models
+	$(UV) huggingface-cli login
+	@$(SHOW_HF_CACHE)
+
+login-wandb: # Save the W&B key (optional)
+	$(UV) wandb login
+
 info: # show the device and GPU a run here would use
 	@$(UV) python -c "import torch; from experiments.common import pick_device; d = pick_device('auto'); \
 		print('device', d, torch.cuda.get_device_name(0) if d.startswith('cuda') else '')"
 
 download-model: # cache a Hugging Face model, on the login node: make download-model HF_MODEL=meta-llama/Llama-3.1-8B
 	$(UV) huggingface-cli download $(HF_MODEL)
+	@$(SHOW_HF_CACHE)
 
 test: # run the tests
 	$(UV) pytest tests reproduce/tests -q

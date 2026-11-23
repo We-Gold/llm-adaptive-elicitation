@@ -39,6 +39,7 @@ Connect with VS Code (Remote SSH), clone the repo, and run on the login node:
 
 ```bash
 make setup data
+make login-hf                                          # save your HF token in ~; prints the model cache
 make download-model HF_MODEL=meta-llama/Llama-3.2-1B   # compute nodes are offline
 make experiment EXP=compare SLURM=1                    # one job per step, each waiting for the steps it uses
 make jobs                                              # your jobs, and the newest log (logs/<experiment>/)
@@ -52,11 +53,11 @@ your own machine, run `make turing-pull` there (set `TURING_USER = yourname` in 
 
 Runs always log locally (`run_info.json`, `metrics.*` in each run folder). To also log to W&B:
 
-1. `uv run --group experiments wandb login`, with the key from [wandb.ai/authorize](https://wandb.ai/authorize).
-   It's saved in your home folder; never put it in a repo file.
+1. `make login-wandb`, with the key from [wandb.ai/authorize](https://wandb.ai/authorize). It's saved in your
+   home folder; never put it in a repo file.
 2. Set the team once in `conf/common/run.yaml`: `wandb.entity: <team name>`.
 
-Log in on Turing's login node too. Jobs there log offline, and `make wandb-sync` uploads them.
+Run `make login-wandb` on Turing's login node too. Jobs there log offline, and `make wandb-sync` uploads them.
 
 ## Troubleshooting
 
@@ -64,7 +65,7 @@ Log in on Turing's login node too. Jobs there log offline, and `make wandb-sync`
 | --- | --- |
 | `zsh: no matches found: methods=[...]` | quote list values on the command line: `'methods=[random,model_ig]'` |
 | `ModuleNotFoundError: torch` | `make setup` (a plain `uv sync` removes the experiment packages) |
-| `401` or "gated repo" loading Llama | accept the licence on Hugging Face, then `uv run --group experiments huggingface-cli login` |
+| `401` or "gated repo" loading Llama | accept the licence on the model's Hugging Face page, then `make login-hf` |
 | `reproduce/ckpts/...` not found | the baseline adapters are only on Turing |
 | `CUDA out of memory` | the 8B models need ~16 GB; use `backbone: llama1b` or `gpt2` |
 | `sbatch: command not found` | `SLURM=1` only works on Turing |

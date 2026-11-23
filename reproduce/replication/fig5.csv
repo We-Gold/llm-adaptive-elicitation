@@ -1,0 +1,10 @@
+model,targets,paper_ratio,ratio,sd_seeds,run
+base,all,0.98,0.9767,0.0077,base/t4_all
+base,medium,0.98,0.9875,0.0044,base/t4_medium
+base,hard,0.87,1.0221,0.0332,base/t4_hard
+ict,all,1.0,1.0114,0.0085,ict/t4_all
+ict,medium,1.0,0.9966,0.0149,ict/t4_medium
+ict,hard,0.99,0.9615,0.0433,ict/t4_hard
+ours,all,1.02,1.0137,0.0044,ours/t9_all
+ours,medium,1.08,1.0589,0.0101,ours/t5_medium
+ours,hard,1.24,1.1332,0.0298,ours/t5_hard

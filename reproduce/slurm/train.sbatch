@@ -1,15 +1,14 @@
 #!/bin/bash
-# Training. RTX PRO 6000 is excluded: the pinned torch 2.5.1 predates it.
-#   meta-trained:  sbatch -A cs541 -p long slurm/train.sbatch
-#   ICT baseline:  sbatch -A cs541 -p long --export=ALL,EXTRA=--ict slurm/train.sbatch
-#   smoke test:    sbatch -A cs541 -p short --time=0:30:00 --export=ALL,EXTRA="--epochs=400",OUT=ckpts_smoke slurm/train.sbatch
-# Stop by hand once val stops improving: the best checkpoint is already on disk, and train.py can't resume.
+# Training, submitted by slurm/submit.sh. EXTRA carries --ict, --patience and --gradient_checkpointing.
+# train.py can't resume, but it saves every new best, so hitting the 2-day limit only ends training early.
 #SBATCH --job-name=ae-train
+#SBATCH --account=cs541
+#SBATCH --partition=academic
 #SBATCH --gres=gpu:1
-#SBATCH --constraint="A100|L40S|H200"
+#SBATCH --constraint=A30
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=64G
-#SBATCH --time=4-00:00:00
+#SBATCH --time=2-00:00:00
 #SBATCH --output=logs/train_%j.out
 set -uo pipefail
 . .venv/bin/activate

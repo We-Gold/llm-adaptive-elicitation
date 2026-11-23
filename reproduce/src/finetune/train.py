@@ -1,9 +1,10 @@
 # Code based off Karpathy nanoGPT
 
 from finetune.training_utils import *
-import torch 
-import os 
-import pandas as pd 
+import torch
+import os
+import time
+import pandas as pd
 import math 
 import yaml 
 from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -27,7 +28,11 @@ def train(args):
         lora_config = LoraConfig(r=args.r, lora_alpha=args.lora_alpha, lora_dropout=args.lora_dropout, target_modules=["q_proj", "v_proj"])
         model = get_peft_model(model, lora_config)
         model.print_trainable_parameters()
-    
+    if args.gradient_checkpointing:
+        model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+        # from_pretrained leaves eval mode, where checkpointing is off, and iter 0 runs before the first estimate_loss
+        model.train()
+
     print("loading data")
     text_data_dict = load_dataset(args.data_dir)
     dataset = TextDataClass(text_data_dict, tokenizer, ict=args.ict)
@@ -40,6 +45,7 @@ def train(args):
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, betas=args.betas, weight_decay=args.weight_decay)
 
     best_val_loss = 1e9
+    best_iter = 0
     print(dataset.data_dict.keys())
     for iter_num in range(args.epochs):
         lr = get_lr(iter_num)
@@ -47,20 +53,26 @@ def train(args):
             param_group['lr'] = lr
 
         if iter_num % args.eval_interval == 1:
+            eval_start = time.time()
             losses = {}
             for split in ['train', 'val', 'test']:
                 losses[split] = estimate_loss(model, dataset, split, args.device, args.batch_size, args.block_size)
-            print(f'iter: {iter_num}', losses)
+            # a shrinking scale means fp16 gradients are overflowing and steps are being skipped
+            print(f'iter: {iter_num}', losses, f'scale: {scaler.get_scale()} eval_s: {time.time() - eval_start:.1f} clock: {time.time():.1f}')
             if args.wandb:
                 wandb.log({"iter": iter_num, "lr": lr})
                 for key, item in losses.items():
                     wandb.log({key: item})
             if losses['val'] < best_val_loss and args.save_dir is not None:
                 best_val_loss = losses['val']
+                best_iter = iter_num
                 if iter_num > 0 and args.save_dir is not None:
                     model.save_pretrained(args.save_dir)
                     print(f"saving checkpoint to {args.save_dir}")
-        
+            if args.patience is not None and iter_num - best_iter >= args.patience:
+                print(f"no new best since iter {best_iter}, stopping")
+                break
+
         # evaluate the loss on train/val sets and write checkpoints
         X,Y, gradient_mask = dataset.get_batch('train', args.batch_size, args.block_size)
         X,Y, gradient_mask = X.to(args.device), Y.to(args.device), gradient_mask.to(args.device)

@@ -1,0 +1,7 @@
+targets,method,paper_gain_pct,gain_pct,sd_seeds,run
+all,info_gain,2.0,1.7162,0.4709,ours/t9_all
+all,mcts,2.3,1.2048,2.9772,ours/mcts_all
+medium,info_gain,7.5,5.6964,0.9365,ours/t5_medium
+medium,mcts,9.0,4.5946,3.245,ours/mcts_medium
+hard,info_gain,24.0,12.5537,1.9093,ours/t5_hard
+hard,mcts,29.0,10.5263,11.2352,ours/mcts_hard

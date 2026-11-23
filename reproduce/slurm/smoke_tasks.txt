@@ -1,0 +1,5 @@
+smoke/ours_t9 --model_path=ckpts_smoke/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain --trial_length=9 --n_epochs=20 --seed=0
+smoke/ours_mcts --model_path=ckpts_smoke/twentyq_noobj/entities/Llama-3.1-8B --peft --sampling_list random info_gain mcts --trial_length=5 --proportion=0.3 --n_epochs=5 --seed=100
+smoke/ict_sim --model_path=ckpts_smoke/twentyq_noobj/entities/Llama-3.1-8B-ict --peft --sampling_list similarity --trial_length=5 --n_epochs=20 --seed=0
+smoke/base_random --model_path=meta-llama/Llama-3.1-8B --sampling_list random --trial_length=5 --n_epochs=200 --seed=0
+smoke/base_eig --model_path=meta-llama/Llama-3.1-8B --sampling_list random info_gain --trial_length=4 --proportion=0.5 --n_epochs=20 --seed=0

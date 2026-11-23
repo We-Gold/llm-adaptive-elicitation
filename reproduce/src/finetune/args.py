@@ -37,6 +37,16 @@ def parse_arguments():
         help="train the In-Context Tuning baseline instead of meta-training",
     )
     parser.add_argument(
+        "--gradient_checkpointing",
+        action=argparse.BooleanOptionalAction,
+        help="same gradients, less memory, slower: full sequences don't fit on a 24 GB A30 without it",
+    )
+    parser.add_argument(
+        "--patience",
+        type=int,
+        help="stop after this many iterations without a new best validation loss",
+    )
+    parser.add_argument(
         "--epochs",
         type=int,
         help="override the model config, for smoke tests",

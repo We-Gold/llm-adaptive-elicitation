@@ -1,0 +1,15 @@
+# @package _global_
+# Fig 5: does planning help each model? EIG vs random after 3 questions, all / medium / hard. Run with -m.
+defaults:
+  - override /dataset: twentyq_noobj
+
+methods: [random, info_gain]
+trial_length: 4
+n_trials: 400
+
+hydra:
+  sweeper:
+    params:
+      model: base,ict,metatrained
+      proportion: null,0.5,0.3
+      seed: 0,1,2,3,4

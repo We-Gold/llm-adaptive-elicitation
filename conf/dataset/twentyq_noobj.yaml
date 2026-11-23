@@ -1,0 +1,6 @@
+# Built on the cluster by reproduce/scripts/generate_data.py --dataset twentyq (raw files aren't in git).
+name: twentyq_noobj
+file: reproduce/data/processed/twentyq_noobj/split_entities.json
+split: test
+answers: ["Yes", "No", "Sometimes", "Often"]  # order as in active_qa.py
+build: null

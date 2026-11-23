@@ -1,0 +1,15 @@
+# WPI Turing via Slurm: python -m experiments.run -m ... hydra/launcher=turing
+defaults:
+  - submitit_slurm
+
+account: cs541
+partition: academic
+gres: gpu:1
+constraint: A30
+cpus_per_task: 4
+mem_gb: 48
+timeout_min: 1440
+array_parallelism: 2
+setup:
+  # compute nodes have no internet: W&B logs offline, `make turing-wandb-sync` uploads from the login node
+  - export HF_HUB_OFFLINE=1 WANDB_MODE=offline PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True

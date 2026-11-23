@@ -1,0 +1,6 @@
+# Small model for checking the pipeline end to end on a laptop; numbers are meaningless.
+_target_: experiments.models.PaperModel
+name: gpt2
+base: gpt2
+adapter: null
+dtype: float32

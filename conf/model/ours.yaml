@@ -1,0 +1,4 @@
+# Our model (experiments/models/ours.py). Not implemented yet.
+_target_: experiments.models.OurModel
+name: ours
+tokenizer: gpt2

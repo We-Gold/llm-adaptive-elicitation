@@ -2,5 +2,16 @@
 .venv/
 __pycache__/
 __marimo__/
-
 tmp/
+
+# experiment outputs
+outputs/
+multirun/
+data/processed_data/countries/elicit/
+
+# experiment bookkeeping
+runs.csv
+GIT_COMMIT
+local.mk
+sweeps/
+wandb/

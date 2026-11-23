@@ -1,133 +1,138 @@
-"""Wikidata features (wd_ columns), from data/raw_data/countries/wikidata/.
-
-Each raw file holds every statement of one property, with its rank and
-qualifiers. Only current statements are used: deprecated ones and ones with a
-past end date are dropped. Multi-valued features are joined with "; ".
-"""
-
 import json
 import re
+from collections.abc import Iterable
 from datetime import datetime, timezone
+from typing import NamedTuple
 
 import pandas as pd
 
-from common import RAW_DIR, load_countries
-from qbank.features import Source
+from common import WIKIDATA_DIR, WIKIDATA_FLAG_COLORS, load_countries
+from qbank.bank import SEP
+from qbank.features import Source, SourceFeatures
 
-SEP = "; "
 TODAY = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
-# Properties with special handling.
+# Name the properties that get special handling
 GDP = "P2131"
 COORDINATES = "P625"
 INCEPTION = "P571"
 BORDERS = "P47"
 OFFICIAL_LANGUAGE = "P37"
-FLAG_COLORS_FILE = "flag_colors"  # flag colours come from the flag item, not a country property
 
-# Statement ranks, as suffixes of the wikibase rank URIs.
+# Match statement ranks by the suffix of their wikibase rank URI
 DEPRECATED = "DeprecatedRank"
 PREFERRED = "PreferredRank"
 
-# The "object has role" value of a fully official (not minority) language.
+# Treat this "object has role" value as a fully official (not minority) language
 OFFICIAL_ROLE = "official language"
 
-# Properties with one value per country. These use Wikidata's "truthy"
-# semantics (preferred-rank statements win over normal-rank ones). Other item
-# properties are sets (borders, memberships, ...) that keep every current
-# statement, since preferred rank is applied inconsistently there.
+# Use Wikidata's "truthy" semantics (preferred-rank statements win over normal-rank ones) for properties
+# with one value per country. Other item properties are sets (borders, memberships, ...) that keep every
+# current statement, since preferred rank is applied inconsistently there
 SINGLE = {"P36", "P1622", "P610", "P1589", "P571", "P625", "P297"}
 
-# Quantities: the latest value (by point in time) among truthy statements.
+# Take the latest value (by point in time) among truthy statements for quantities
 QUANTITY = {"P2046", "P1082", "P2131", "P1081", "P2250", "P2884"}
 
-# Nominal GDP is stated in assorted currencies. Keep only USD (or unitless,
-# which on Wikidata is in practice USD) so values are comparable.
+# Keep only USD nominal GDP (or unitless, which on Wikidata is in practice USD) so values are comparable
 GDP_UNITS = {"United States dollar", "1"}
 
 
-def current(rows: list[dict]) -> list[dict]:
+class LanguageSplit(NamedTuple):
+    """Official-language statements split into nationwide ones and regional or minority ones."""
+
+    national: list[dict]
+    regional: list[dict]
+
+
+def current(statements: list[dict]) -> list[dict]:
     """Drop deprecated statements and those with an end date in the past."""
-    return [
-        r for r in rows
-        if not r["rank"].endswith(DEPRECATED) and not (r.get("end") and r["end"][:len(TODAY)] < TODAY)
-    ]
+    def has_ended(statement: dict) -> bool:
+        end = statement.get("end")
+        return bool(end) and end[:len(TODAY)] < TODAY
+
+    return [statement for statement in statements
+            if not statement["rank"].endswith(DEPRECATED) and not has_ended(statement)]
 
 
-def truthy(rows: list[dict]) -> list[dict]:
-    """Preferred-rank statements if there are any, else all of them."""
-    preferred = [r for r in rows if r["rank"].endswith(PREFERRED)]
-    return preferred or rows
+def truthy(statements: list[dict]) -> list[dict]:
+    """Keep the preferred-rank statements if there are any, else return all of them."""
+    preferred = [statement for statement in statements if statement["rank"].endswith(PREFERRED)]
+    return preferred or statements
 
 
-def join_unique(values) -> str | None:
-    values = sorted({v for v in values if v})
+def join_unique(values: Iterable[str | None]) -> str | None:
+    """Join the distinct non-empty values, sorted, with "; " (None if there are none)."""
+    values = sorted({value for value in values if value})
     return SEP.join(values) if values else None
 
 
-def labels(rows: list[dict]) -> str | None:
-    return join_unique(r.get("valueLabel", r["value"]) for r in rows)
+def labels(statements: list[dict]) -> str | None:
+    """Join the statements' value labels (or raw values where unlabelled) into one cell."""
+    return join_unique(statement.get("valueLabel", statement["value"]) for statement in statements)
 
 
-def split_regional_languages(rows: list[dict]) -> tuple[list[dict], list[dict]]:
-    """Split official-language statements into (national, regional or minority).
+def split_regional_languages(statements: list[dict]) -> LanguageSplit:
+    """Split official-language statements into national and regional-or-minority ones.
 
     Languages official only in part of the country (Welsh in Wales) or only as
     recognised minority languages (Finnish in Sweden) are regional. If every
     statement is limited to a part, the parts together cover the country
     (Belgium's language communities), so those stay national.
     """
-    def is_minority(r):
-        return r.get("roleLabel", OFFICIAL_ROLE) != OFFICIAL_ROLE
+    def is_minority(statement: dict) -> bool:
+        return statement.get("roleLabel", OFFICIAL_ROLE) != OFFICIAL_ROLE
 
-    regional = [r for r in rows if r.get("appliesToPart") or is_minority(r)]
-    if len(regional) == len(rows):
-        regional = [r for r in rows if is_minority(r)]
-    return [r for r in rows if r not in regional], regional
+    regional = [statement for statement in statements if statement.get("appliesToPart") or is_minority(statement)]
+    if len(regional) == len(statements):
+        regional = [statement for statement in statements if is_minority(statement)]
+    national = [statement for statement in statements if statement not in regional]
+    return LanguageSplit(national, regional)
 
 
-def property_features(pid: str, prop: str, rows: list[dict], country_qids: set[str]) -> dict:
-    """The feature columns for one property of one country, from its current statements."""
-    col = f"wd_{prop}"
+def property_features(pid: str, prop: str, statements: list[dict], country_qids: set[str]) -> dict:
+    """Turn one property's current statements for one country into its feature columns."""
+    column = f"wd_{prop}"
 
-    # Numbers: the latest truthy value (GDP only in US dollars).
+    # Take the latest truthy number (GDP only in US dollars)
     if pid in QUANTITY:
-        rows = truthy(rows)
+        statements = truthy(statements)
         if pid == GDP:
-            rows = [r for r in rows if r.get("unitLabel") in GDP_UNITS]
-        if not rows:
+            statements = [statement for statement in statements if statement.get("unitLabel") in GDP_UNITS]
+        if not statements:
             return {}
-        return {col: float(max(rows, key=lambda r: r.get("pointInTime", ""))["value"])}
+        latest = max(statements, key=lambda statement: statement.get("pointInTime", ""))
+        return {column: float(latest["value"])}
 
-    # Coordinates: "Point(lon lat)" into two columns.
+    # Split coordinates "Point(lon lat)" into two columns
     if pid == COORDINATES:
-        rows = truthy(rows)
-        if not rows:
+        statements = truthy(statements)
+        if not statements:
             return {}
-        lon, lat = re.match(r"Point\((\S+) (\S+)\)", rows[0]["value"]).groups()
+        lon, lat = re.match(r"Point\((\S+) (\S+)\)", statements[0]["value"]).groups()
         return {"wd_latitude": float(lat), "wd_longitude": float(lon)}
 
-    # Inception dates: "1960-01-01T00:00:00Z" -> "1960-01-01".
+    # Cut inception timestamps to dates: "1960-01-01T00:00:00Z" -> "1960-01-01"
     if pid == INCEPTION:
-        return {col: join_unique(r["value"].split("T")[0] for r in truthy(rows))}
+        return {column: join_unique(statement["value"].split("T")[0] for statement in truthy(statements))}
 
-    # Items: labels, after property-specific cleanup.
+    # Join item labels, after property-specific cleanup
     if pid in SINGLE:
-        rows = truthy(rows)
+        statements = truthy(statements)
     if pid == BORDERS:
-        # Borders also list organisations (EU, Arab League), seas, sub-regions
-        # and historical states: keep only countries in our list.
-        rows = [r for r in rows if r["value"] in country_qids]
+        # Keep only countries in our list: borders also list organisations (EU, Arab League), seas,
+        # sub-regions and historical states
+        statements = [statement for statement in statements if statement["value"] in country_qids]
     if pid == OFFICIAL_LANGUAGE:
-        national, regional = split_regional_languages(rows)
-        return {col: labels(national), "wd_regional_or_minority_language": labels(regional)}
-    return {col: labels(rows)}
+        national, regional = split_regional_languages(statements)
+        return {column: labels(national), "wd_regional_or_minority_language": labels(regional)}
+    return {column: labels(statements)}
 
 
 def describe(pid: str, prop: str) -> dict[str, str]:
-    """Data-dictionary entries for the columns one property produces."""
+    """Write the data-dictionary descriptions of the columns one property produces."""
     if pid == COORDINATES:
-        return {c: f"Wikidata: coordinate location ({pid})" for c in ("wd_latitude", "wd_longitude")}
+        return {column: f"Wikidata: coordinate location ({pid})" for column in ("wd_latitude", "wd_longitude")}
     descriptions = {f"wd_{prop}": f"Wikidata: {prop.replace('_', ' ')} ({pid})"}
     if pid == OFFICIAL_LANGUAGE:
         descriptions["wd_regional_or_minority_language"] = (
@@ -136,33 +141,41 @@ def describe(pid: str, prop: str) -> dict[str, str]:
 
 
 class WikidataSource(Source):
+    """Wikidata features (wd_ columns), from the raw per-property statement files.
+
+    Each raw file holds every statement of one property, with its rank and
+    qualifiers. Only current statements are used: deprecated ones and ones
+    with a past end date are dropped. Multi-valued features are joined with "; ".
+    """
+
     prefix = "wd_"
     key = "qid"
 
-    def load(self) -> tuple[pd.DataFrame, dict]:
+    def load(self) -> SourceFeatures:
         features: dict[str, dict] = {}
         descriptions = {}
-        country_qids = {c["qid"] for c in load_countries()}
+        country_qids = {country["qid"] for country in load_countries()}
 
-        for path in sorted((RAW_DIR / "wikidata").glob("*.json")):
-            # Group the property's statements by country.
+        for path in sorted(WIKIDATA_DIR.glob("*.json")):
+            # Group the file's statements by country
             by_country: dict[str, list[dict]] = {}
-            for r in json.loads(path.read_text())["rows"]:
-                by_country.setdefault(r["country"], []).append(r)
+            for statement in json.loads(path.read_text())["rows"]:
+                by_country.setdefault(statement["country"], []).append(statement)
 
-            # Flag colours come from the flag item, with no ranks to filter.
-            if path.stem == FLAG_COLORS_FILE:
+            # Join flag colours directly: they come from the flag item, with no ranks to filter
+            if path.stem == WIKIDATA_FLAG_COLORS:
                 descriptions["wd_flag_colors"] = "Wikidata: colours of the flag (P163 -> P462)"
-                for qid, rows in by_country.items():
-                    features.setdefault(qid, {})["wd_flag_colors"] = join_unique(r.get("valueLabel") for r in rows)
+                for qid, statements in by_country.items():
+                    features.setdefault(qid, {})["wd_flag_colors"] = join_unique(
+                        statement.get("valueLabel") for statement in statements)
                 continue
 
-            # Every other file is one property, named like "P30_continent".
+            # Read each remaining file as one property, named like "P30_continent"
             pid, prop = path.stem.split("_", 1)
             descriptions |= describe(pid, prop)
-            for qid, rows in by_country.items():
-                features.setdefault(qid, {}).update(property_features(pid, prop, current(rows), country_qids))
+            for qid, statements in by_country.items():
+                features.setdefault(qid, {}).update(property_features(pid, prop, current(statements), country_qids))
 
-        df = pd.DataFrame.from_dict(features, orient="index")
-        df.index.name = "qid"
-        return df, descriptions
+        table = pd.DataFrame.from_dict(features, orient="index")
+        table.index.name = "qid"
+        return SourceFeatures(table, descriptions)

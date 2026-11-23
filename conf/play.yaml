@@ -1,0 +1,14 @@
+# Countries game (experiments/play.py):
+#   python -m experiments.play elicitor=explicit elicitor.run_dir=outputs/<training run>
+defaults:
+  - common: run
+  - elicitor: oracle
+  - split: by_group
+  - _self_
+
+run_name: play_${elicitor.name}
+methods: [random, model_ig, oracle_ig]  # random, the elicitor's IG, the dataset's exact IG
+eval_split: test   # held-out questions used as candidates and targets
+n_trials: 195      # one hidden country per trial, cycling through all 195
+n_targets: 5       # target questions per trial, never asked
+trial_length: 10   # questions asked per trial

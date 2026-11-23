@@ -1,0 +1,88 @@
+import random
+from dataclasses import dataclass
+from pathlib import Path
+
+import pandas as pd
+import torch
+
+from experiments.paths import ROOT
+
+SRC = ROOT / "data" / "processed_data" / "countries"
+ANSWER_TEXT = {1: "Yes", 0: "No"}
+SPLIT_NAMES = ("train", "val", "test")
+
+
+@dataclass
+class CountryBank:
+    """The countries question bank: every country's answer to every question, and the question text.
+
+    answers[country, question] is 1 (yes), 0 (no) or NaN (unknown). Countries and questions are referred to
+    by their row / column position everywhere else in the code.
+    """
+
+    countries: pd.DataFrame   # index iso3, column name
+    questions: pd.DataFrame   # one row per question: id, question, group, ...
+    answers: torch.Tensor     # [n_countries, n_questions] float64
+
+    @classmethod
+    def load(cls, src: Path = SRC) -> "CountryBank":
+        """Load the bank from questions.csv and answers.csv in the processed dataset."""
+        questions = pd.read_csv(src / "questions.csv")
+        answer_table = pd.read_csv(src / "answers.csv", index_col="iso3")
+        answers = torch.tensor(answer_table[questions["id"]].to_numpy(dtype=float), dtype=torch.float64)
+        return cls(answer_table[["name"]], questions, answers)
+
+    @property
+    def n_countries(self) -> int:
+        return self.answers.shape[0]
+
+    @property
+    def n_questions(self) -> int:
+        return self.answers.shape[1]
+
+    def question_text(self, question: int) -> str:
+        return self.questions.at[question, "question"]
+
+    def country_name(self, country: int) -> str:
+        return self.countries["name"].iloc[country]
+
+    def known_questions(self, country: int, questions) -> list[int]:
+        """Return the questions whose answer is known for this country, keeping their order."""
+        return [q for q in questions if not self.answers[country, q].isnan()]
+
+    def split(self, unit="group", fractions=(0.7, 0.15, 0.15), seed=0,
+              split_groups_over: int | None = None) -> dict[str, list[int]]:
+        """Divide the questions (never the countries) into train, val and test, each a sorted list.
+
+        unit="group" keeps each feature group in one split, so a held-out threshold can't be read off a
+        neighbouring one. Groups over split_groups_over questions (land_border, one question per neighbour) are
+        split by question, so one draw can't fill the test set. unit="question" splits questions independently.
+        """
+        assert abs(sum(fractions) - 1) < 1e-9
+        units = self._split_units(unit, split_groups_over)
+
+        # In random order, give each unit to the split furthest below its share of questions
+        random.Random(seed).shuffle(units)
+        splits = {name: [] for name in SPLIT_NAMES}
+        for questions in units:
+            shortfall = {name: share * self.n_questions - len(splits[name])
+                         for name, share in zip(SPLIT_NAMES, fractions)}
+            splits[max(SPLIT_NAMES, key=shortfall.get)].extend(questions)
+        return {name: sorted(questions) for name, questions in splits.items()}
+
+    def _split_units(self, unit: str, split_groups_over: int | None) -> list[list[int]]:
+        """Group the questions into units that must land in the same split."""
+        if unit == "question":
+            return [[q] for q in range(self.n_questions)]
+        if unit != "group":
+            raise ValueError(f"unknown split unit {unit!r}; use 'group' or 'question'")
+
+        # Keep each group whole, except the largest, whose questions split independently
+        units = []
+        for _, members in self.questions.groupby("group", sort=True):
+            members = list(members.index)
+            if split_groups_over is not None and len(members) > split_groups_over:
+                units.extend([q] for q in members)
+            else:
+                units.append(members)
+        return units

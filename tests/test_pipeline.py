@@ -1,0 +1,53 @@
+from pathlib import Path
+
+import pytest
+from hydra import compose, initialize_config_dir
+from omegaconf import OmegaConf
+
+from experiments.paths import ROOT
+from experiments.pipeline import EXPERIMENTS, hydra_settings, plan
+
+ENTRY_CONFIGS = {"train": "train", "play": "play", "eval": "config"}   # each program's config in conf/
+
+
+def test_settings_become_hydra_overrides():
+    settings = {"task": "implicit", "optim": {"max_steps": 1000}, "methods": ["random", "model_ig"],
+                "proportion": None, "wandb": {"enabled": False}}
+    assert hydra_settings(settings) == ["task=implicit", "optim.max_steps=1000", "methods=[random,model_ig]",
+                                        "proportion=null", "wandb.enabled=false"]
+
+
+def test_plan_links_play_to_its_training_run():
+    experiment = OmegaConf.create({
+        "shared": {"train": {"backbone": "gpt2"}},
+        "steps": {"train_a": {"run": "train", "task": "explicit"},
+                  "play_a": {"run": "play", "elicitor": "explicit", "model_from": "train_a"}}})
+    train, play = plan("demo", experiment)
+    assert train.run_dir == Path("outputs/demo/train_a")
+    assert train.settings == ["backbone=gpt2", "task=explicit", "experiment_name=demo"]
+    assert "elicitor.run_dir=outputs/demo/train_a" in play.settings
+    assert play.after == [train]
+
+
+def test_sweep_runs_every_combination_in_its_own_folder():
+    experiment = OmegaConf.create({"steps": {"eval": {"run": "eval", "sweep": {"model": ["a", "b"], "seed": [0, 1]}}}})
+    runs = plan("demo", experiment)
+    names = ["model-a_seed-0", "model-a_seed-1", "model-b_seed-0", "model-b_seed-1"]
+    assert [run.run_dir.name for run in runs] == names
+    assert "model=b" in runs[2].settings and "seed=0" in runs[2].settings
+
+
+def test_model_from_must_name_an_earlier_training_step():
+    experiment = OmegaConf.create({"steps": {"play": {"run": "play", "elicitor": "explicit", "model_from": "later"}}})
+    with pytest.raises(ValueError, match="earlier train step"):
+        plan("demo", experiment)
+
+
+@pytest.mark.parametrize("path", sorted(EXPERIMENTS.glob("*.yaml")), ids=lambda path: path.stem)
+def test_every_experiment_composes(path):
+    # Compose each run's config, so a misspelled setting or config name fails here rather than in a job
+    runs = plan(path.stem, OmegaConf.load(path))
+    with initialize_config_dir(config_dir=str(ROOT / "conf"), version_base=None):
+        for run in runs:
+            cfg = compose(ENTRY_CONFIGS[run.program], overrides=run.settings)
+            assert cfg.experiment_name == path.stem

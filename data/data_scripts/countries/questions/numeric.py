@@ -1,59 +1,57 @@
-"""Threshold questions over numeric features ("more than 10 million people?").
-
-Each feature gets thresholds at round numbers near the median and the top /
-bottom 25%, 10% and 5% (see qbank.grids). `step` is the rounding unit of a
-feature (years, children, percent); without one, thresholds are 1, 2, 3, 5
-times a power of ten.
-"""
+import pandas as pd
 
 from qbank.families import Single, Thresholds, known
 
-from .columns import FACTBOOK, WB_OR_WD, WIKIDATA, WORLD_BANK, fallback, mapped, parsed
-from .parsing import KILOMETERS, LEADING_COUNT, LITERS, METERS, PER_1000, PERCENT, SQ_KM, SQ_KM_MILLIONS, YEARS, fb_number, utc_offset
+from .columns import FACTBOOK, WB_OR_WD, WIKIDATA, WORLD_BANK, ColumnFn, fallback, mapped, parsed
+from .parsing import (KILOMETERS, LEADING_COUNT, LITERS, METERS, PER_1000, PERCENT, SQ_KM, SQ_KM_MILLIONS, YEARS,
+                      fb_number, utc_offset)
 
 WD_COORDINATES = f"{WIKIDATA} (coordinate location)"
 LOW_VOLTAGE_MAX = 150  # mains voltage clusters at 100-127 V and 220-240 V
 
 
-# Electricity generation shares (% of installed capacity). The Factbook lists
-# only the sources a country has, so a missing source is 0% for countries
-# that list any.
+# Read electricity generation shares (% of installed capacity) from these Factbook columns. The Factbook
+# lists only the sources a country has, so a missing source counts as 0% for countries that list any
 GENERATION = "fb_electricity_generation_sources__"
 GENERATION_SOURCES = ["fossil_fuels", "hydroelectricity", "solar", "wind", "nuclear", "biomass_and_waste",
                       "geothermal", "tide_and_wave"]
 
 
-def generation_share(source: str):
-    def column(t):
-        cols = [GENERATION + s for s in GENERATION_SOURCES if GENERATION + s in t]
-        lists_any = t[cols].notna().any(axis=1)
-        share = fb_number(t[GENERATION + source], PERCENT)
+def generation_share(source: str) -> ColumnFn:
+    """Build a column function for one source's share of generation capacity, 0% if a country lists others only."""
+    def column(table: pd.DataFrame) -> pd.Series:
+        listed = [GENERATION + name for name in GENERATION_SOURCES if GENERATION + name in table]
+        lists_any = table[listed].notna().any(axis=1)
+        share = fb_number(table[GENERATION + source], PERCENT)
         return share.mask(share.isna() & lists_any, 0.0)
     return column
 
 
-def sq_km(series):
-    """Factbook areas: "39,960 sq km" or "1.284 million sq km"."""
+def sq_km(series: pd.Series) -> pd.Series:
+    """Parse Factbook areas such as "39,960 sq km" or "1.284 million sq km" into km²."""
     millions = fb_number(series, SQ_KM_MILLIONS) * 1e6
     return millions.combine_first(fb_number(series, SQ_KM))
 
 
-def water_share(t):
-    """Water as a percentage of total area (unknown where the total rounds to 0, i.e. Vatican City)."""
-    total = sq_km(t["fb_area__total"])
-    return 100 * sq_km(t["fb_area__water"]) / total.mask(total == 0)
+def water_share(table: pd.DataFrame) -> pd.Series:
+    """Compute water as a percentage of total area (unknown where the total rounds to 0, i.e. Vatican City)."""
+    total = sq_km(table["fb_area__total"])
+    return 100 * sq_km(table["fb_area__water"]) / total.mask(total == 0)
 
 
-def fmt_lat(x: float) -> str:
-    return "the equator" if x == 0 else f"{abs(x):g}°{'N' if x > 0 else 'S'}"
+def fmt_lat(degrees: float) -> str:
+    """Word a latitude threshold for question text: 0 -> "the equator", -10 -> "10°S"."""
+    return "the equator" if degrees == 0 else f"{abs(degrees):g}°{'N' if degrees > 0 else 'S'}"
 
 
-def fmt_lon(x: float) -> str:
-    return "the prime meridian" if x == 0 else f"{abs(x):g}°{'E' if x > 0 else 'W'}"
+def fmt_lon(degrees: float) -> str:
+    """Word a longitude threshold for question text: 0 -> "the prime meridian", -10 -> "10°W"."""
+    return "the prime meridian" if degrees == 0 else f"{abs(degrees):g}°{'E' if degrees > 0 else 'W'}"
 
 
-def fmt_utc(x: float) -> str:
-    return "UTC" if x == 0 else f"UTC{x:+g}"
+def fmt_utc(hours: float) -> str:
+    """Word a UTC offset threshold for question text: 0 -> "UTC", 5.5 -> "UTC+5.5"."""
+    return "UTC" if hours == 0 else f"UTC{hours:+g}"
 
 
 SIZE_AND_ECONOMY = [
@@ -112,8 +110,8 @@ PEOPLE = [
                "Do people there drink less than {x} liters of pure alcohol per person a year?", step=1),
 ]
 
-# Coastline and World Heritage Sites only get upper-tail questions: their low
-# end is 0 (landlocked; none listed), which "Is it landlocked?" covers better.
+# Ask only upper-tail questions about coastline and World Heritage Sites: their low end is 0
+# (landlocked; none listed), which "Is it landlocked?" covers better
 LAND = [
     Thresholds("forest_area", "wb_forest_area_pct", WORLD_BANK,
                "Is more than {x}% of its land covered by forest?",
@@ -134,16 +132,17 @@ LAND = [
                "Is its average elevation more than {x} m?", "Is its average elevation less than {x} m?"),
     Single("below_sea_level", "Is its lowest point below sea level?", "lowest_point", FACTBOOK,
            "lowest point < 0 m",
-           lambda bank: known(fb_number(bank.table["fb_elevation__lowest_point"], METERS), lambda v: v < 0)),
+           lambda bank: known(fb_number(bank.table["fb_elevation__lowest_point"], METERS), lambda meters: meters < 0)),
 ]
 
-# Always including the equator / prime meridian / UTC.
+# Always include the equator / prime meridian / UTC as thresholds
 POSITION = [
     Thresholds("latitude", "wd_latitude", WD_COORDINATES, "Is its center north of {x}?",
                "Is its center south of {x}?", step=5, fmt=fmt_lat, fixed=(0,)),
     Thresholds("longitude", "wd_longitude", WD_COORDINATES, "Is its center east of {x}?",
                "Is its center west of {x}?", step=10, fmt=fmt_lon, fixed=(0,)),
-    Thresholds("capital_utc_offset", lambda t: mapped("fb_capital__time_difference", utc_offset)(t).astype("Float64"),
+    Thresholds("capital_utc_offset",
+               lambda table: mapped("fb_capital__time_difference", utc_offset)(table).astype("Float64"),
                FACTBOOK, "Is its capital's standard time ahead of {x}?",
                "Is its capital's standard time behind {x}?", step=1, fmt=fmt_utc, fixed=(0,)),
 ]
@@ -151,11 +150,11 @@ POSITION = [
 ELECTRICITY = [
     Single("mains_voltage_low", "Does it use 100–127 volt mains electricity (like the US)?", "mains_voltage",
            WIKIDATA, f"mains voltage < {LOW_VOLTAGE_MAX} V",
-           lambda bank: known(bank.table["wd_mains_voltage"], lambda v: v < LOW_VOLTAGE_MAX)),
+           lambda bank: known(bank.table["wd_mains_voltage"], lambda volts: volts < LOW_VOLTAGE_MAX)),
 ]
 
-# Railways, airports and ports: upper tails only (the low end is "none").
-# Countries without railways have no Factbook railways entry.
+# Ask only upper-tail questions about railways and ports (the low end is "none"), and read a missing
+# Factbook railways entry as having no railways
 TRANSPORT = [
     Single("has_railways", "Does it have a railway network?", "railways", FACTBOOK,
            "fb_railways__total is listed", lambda bank: bank.table["fb_railways__total"].notna()),
@@ -179,4 +178,6 @@ ENERGY_SOURCES = [
                "Is more than {x}% of its power capacity wind?", lower=(), step=5),
 ]
 
+# Collect the threshold questions over numeric features ("more than 10 million people?"), at round numbers
+# near the median and the top / bottom 25%, 10% and 5% (see qbank.grids)
 FAMILIES = SIZE_AND_ECONOMY + PEOPLE + LAND + POSITION + ELECTRICITY + TRANSPORT + ENERGY_SOURCES

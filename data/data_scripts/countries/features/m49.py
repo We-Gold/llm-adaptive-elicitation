@@ -1,13 +1,11 @@
-"""UN M49 features (m49_ columns), from data/raw_data/countries/un_m49/m49.csv."""
-
 import csv
 
 import pandas as pd
 
-from common import RAW_DIR
-from qbank.features import Source
+from common import M49_CSV, UN_M49_DIR
+from qbank.features import Source, SourceFeatures
 
-# M49 table header -> column name.
+# Map each M49 table header to its column name
 COLUMNS = {
     "Region Name": "m49_region",
     "Sub-region Name": "m49_subregion",
@@ -21,13 +19,17 @@ COLUMNS = {
 
 
 class M49Source(Source):
+    """UN M49 region and development-status features (m49_ columns), from the raw M49 table."""
+
     prefix = "m49_"
     key = "iso3"
 
-    def load(self) -> tuple[pd.DataFrame, dict]:
-        with open(RAW_DIR / "un_m49" / "m49.csv", newline="") as f:
-            rows = list(csv.DictReader(f))
-        df = pd.DataFrame(rows).set_index("ISO-alpha3 Code")[list(COLUMNS)].rename(columns=COLUMNS)
-        df = df.replace("", None)
-        df.index.name = "iso3"
-        return df, {new: f"UN M49: {old}" for old, new in COLUMNS.items()}
+    def load(self) -> SourceFeatures:
+        with open(UN_M49_DIR / M49_CSV, newline="") as file:
+            rows = list(csv.DictReader(file))
+
+        # Keep and rename the wanted columns, reading blanks as missing
+        table = pd.DataFrame(rows).set_index("ISO-alpha3 Code")[list(COLUMNS)].rename(columns=COLUMNS)
+        table = table.replace("", None)
+        table.index.name = "iso3"
+        return SourceFeatures(table, {new: f"UN M49: {old}" for old, new in COLUMNS.items()})

@@ -1,15 +1,6 @@
-# @package _global_
-# The Twenty Questions models, unchanged, on countries. Run with -m.
-defaults:
-  - override /dataset: countries
+# The Twenty Questions baseline models, unchanged, on countries.
+shared:
+  eval: {dataset: countries, methods: [random, info_gain], trial_length: 5, n_trials: 400}
 
-methods: [random, info_gain]
-trial_length: 5
-n_trials: 400
-
-hydra:
-  sweeper:
-    params:
-      model: base,ict,metatrained
-      proportion: null,0.5,0.3
-      seed: 0,1,2
+steps:
+  eval: {run: eval, sweep: {model: [base, ict, metatrained], proportion: [null, 0.5, 0.3], seed: [0, 1, 2]}}

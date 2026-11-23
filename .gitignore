@@ -14,4 +14,5 @@ runs.csv
 GIT_COMMIT
 local.mk
 sweeps/
+logs/
 wandb/

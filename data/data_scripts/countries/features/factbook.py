@@ -1,23 +1,15 @@
-"""CIA World Factbook features (fb_ columns), from data/raw_data/countries/factbook/.
-
-Each Factbook file is nested as section > field > (sub-field) > text. Fields
-become fb_<field> columns and sub-fields fb_<field>__<sub-field>, with HTML
-stripped. Year series ("Exports 2024", "Exports 2023") keep the latest year.
-"""
-
 import html
 import json
 import re
+from typing import Any, NamedTuple
 
 import pandas as pd
 
-from common import RAW_DIR, load_countries
+from common import FACTBOOK_DIR, load_countries
 from qbank.bank import slug
-from qbank.features import Source
+from qbank.features import Source, SourceFeatures
 
-FB_DIR = RAW_DIR / "factbook"
-
-# Long prose or out-of-scope fields; everything else is kept.
+# Skip long prose and out-of-scope fields; everything else is kept
 SKIP_SECTIONS = {"Terrorism", "Military and Security"}
 SKIP_FIELDS = {
     "Background", "Map references", "Constitution", "Executive branch",
@@ -27,51 +19,63 @@ SKIP_FIELDS = {
     "Economic overview", "Broadcast media", "International environmental agreements",
 }
 
-# Columns present for fewer countries than this are dropped.
+# Drop columns present for fewer countries than this
 MIN_COVERAGE = 100
 
 YEAR_KEY = re.compile(r"^(.*\D)\s*((?:19|20)\d\d)$")
 SPLIT_ENTRY_NAMES = {"we": "West Bank", "gz": "Gaza Strip"}
 
 
-def clean_text(value) -> str:
-    """Plain text of a Factbook value, without HTML or notes."""
+class FieldText(NamedTuple):
+    """The cleaned text of one Factbook column for one country, with the column's description."""
+
+    text: str
+    description: str
+
+
+# A flattened Factbook entry: column name -> its text and description
+Entry = dict[str, FieldText]
+
+
+def clean_text(value: Any) -> str:
+    """Convert a Factbook value to plain text, dropping HTML tags, notes and extra whitespace."""
     if isinstance(value, dict):
-        value = value.get("text", " ".join(clean_text(v) for k, v in value.items() if k != "note"))
+        sub_texts = (clean_text(sub_value) for key, sub_value in value.items() if key != "note")
+        value = value.get("text", " ".join(sub_texts))
     text = html.unescape(re.sub(r"<[^>]+>", " ", str(value)))
     return re.sub(r"\s+", " ", text).strip()
 
 
-def field_columns(field: str, value, desc: str) -> dict[str, tuple[str, str]]:
-    """The {column: (text, description)} entries for one Factbook field."""
+def field_columns(field: str, value: Any, description: str) -> Entry:
+    """Flatten one Factbook field into its columns: one for the field and one per sub-field."""
     base = f"fb_{slug(field)}"
 
-    # A plain field: one column.
+    # Store a plain field as one column
     if not isinstance(value, dict) or set(value) <= {"text", "note"}:
-        return {base: (clean_text(value), desc)}
+        return {base: FieldText(clean_text(value), description)}
 
-    out = {}
-    subs = {k: v for k, v in value.items() if k != "note"}
+    columns = {}
+    sub_fields = {key: sub_value for key, sub_value in value.items() if key != "note"}
 
-    # A year series collapses to its latest year, in the field's own column.
-    years = {m.group(2): k for k in subs if (m := YEAR_KEY.match(k))}
+    # Collapse a year series to its latest year, in the field's own column
+    years = {match.group(2): key for key in sub_fields if (match := YEAR_KEY.match(key))}
     if years:
-        out[base] = (clean_text(subs[years[max(years)]]), desc + " (latest year)")
+        columns[base] = FieldText(clean_text(sub_fields[years[max(years)]]), description + " (latest year)")
 
-    # Every other sub-field gets its own column. Some entries nest the main
-    # value under the field's own name (Languages > Languages); that one goes
-    # to the field's column.
-    for sub, sub_value in subs.items():
-        if sub in years.values():
+    # Give every other sub-field its own column, except a sub-field named like the field itself
+    # (Languages > Languages), which holds the main value and goes to the field's column
+    for sub_field, sub_value in sub_fields.items():
+        if sub_field in years.values():
             continue
-        col = base if slug(sub) == slug(field) else f"{base}__{slug(sub)}"
-        out[col] = (clean_text(sub_value), desc if col == base else f"{desc} > {sub.strip()}")
-    return out
+        column = base if slug(sub_field) == slug(field) else f"{base}__{slug(sub_field)}"
+        column_description = description if column == base else f"{description} > {sub_field.strip()}"
+        columns[column] = FieldText(clean_text(sub_value), column_description)
+    return columns
 
 
-def factbook_entry(entry: dict) -> dict[str, tuple[str, str]]:
-    """Flatten one Factbook file to {column: (text, description)}."""
-    out = {}
+def factbook_entry(entry: dict) -> Entry:
+    """Flatten one Factbook file into its non-empty columns, skipping out-of-scope sections and fields."""
+    columns = {}
     for section, fields in entry.items():
         if section in SKIP_SECTIONS:
             continue
@@ -79,54 +83,66 @@ def factbook_entry(entry: dict) -> dict[str, tuple[str, str]]:
             if field in SKIP_FIELDS:
                 continue
 
-            # Some fields repeat in several sections (Climate); keep the first.
+            # Keep only the first copy of fields that repeat in several sections (Climate)
             base = f"fb_{slug(field)}"
-            if base in out or any(k.startswith(base + "__") for k in out):
+            if base in columns or any(column.startswith(base + "__") for column in columns):
                 continue
-            out |= field_columns(field, value, f"Factbook: {section} > {field}")
+            columns |= field_columns(field, value, f"Factbook: {section} > {field}")
 
-    return {k: v for k, v in out.items() if v[0]}
+    # Drop columns with empty text
+    return {column: cell for column, cell in columns.items() if cell.text}
 
 
-def merge_entries(parts: dict[str, dict]) -> dict:
-    """Combine split entries (Palestine = West Bank + Gaza Strip) column by column.
+def merge_entries(parts: dict[str, Entry]) -> Entry:
+    """Combine split entries (Palestine = West Bank + Gaza Strip) into one, column by column.
 
     Identical values are kept once; different ones become
     "West Bank: ... | Gaza Strip: ...".
     """
     merged = {}
-    for col in {c for p in parts.values() for c in p}:
-        vals = {code: p[col] for code, p in parts.items() if col in p}
-        texts = {text for text, _ in vals.values()}
+    for column in {column for part in parts.values() for column in part}:
+        cells_by_code = {code: part[column] for code, part in parts.items() if column in part}
+        texts = {cell.text for cell in cells_by_code.values()}
+
+        # Keep a shared value once, or label each part's value
         if len(texts) == 1:
             value = texts.pop()
         else:
-            value = " | ".join(f"{SPLIT_ENTRY_NAMES.get(code, code)}: {text}" for code, (text, _) in vals.items())
-        merged[col] = (value, next(iter(vals.values()))[1])
+            value = " | ".join(f"{SPLIT_ENTRY_NAMES.get(code, code)}: {cell.text}"
+                               for code, cell in cells_by_code.items())
+        merged[column] = FieldText(value, next(iter(cells_by_code.values())).description)
     return merged
 
 
 class FactbookSource(Source):
+    """CIA World Factbook features (fb_ columns), from the raw Factbook entries.
+
+    Each Factbook file is nested as section > field > (sub-field) > text.
+    Fields become fb_<field> columns and sub-fields fb_<field>__<sub-field>,
+    with HTML stripped. Year series ("Exports 2024", "Exports 2023") keep the
+    latest year.
+    """
+
     prefix = "fb_"
     key = "iso3"
 
-    def load(self) -> tuple[pd.DataFrame, dict]:
+    def load(self) -> SourceFeatures:
         rows, descriptions = {}, {}
 
-        # One flattened entry per country (merging Palestine's two files).
+        # Flatten one entry per country, merging Palestine's two files
         for country in load_countries():
             parts = {
-                code: factbook_entry(json.loads((FB_DIR / f"{code}.json").read_text()))
+                code: factbook_entry(json.loads((FACTBOOK_DIR / f"{code}.json").read_text()))
                 for code in country["fips"].split()
             }
             entry = next(iter(parts.values())) if len(parts) == 1 else merge_entries(parts)
-            rows[country["iso3"]] = {col: text for col, (text, _) in entry.items()}
-            for col, (_, desc) in entry.items():
-                descriptions.setdefault(col, desc)
+            rows[country["iso3"]] = {column: cell.text for column, cell in entry.items()}
+            for column, cell in entry.items():
+                descriptions.setdefault(column, cell.description)
 
-        # Keep columns that enough countries have, in alphabetical order.
-        df = pd.DataFrame.from_dict(rows, orient="index")
-        df = df.loc[:, df.notna().sum() >= MIN_COVERAGE]
-        df = df[sorted(df.columns)]
-        df.index.name = "iso3"
-        return df, {c: descriptions[c] for c in df.columns}
+        # Keep columns that enough countries have, in alphabetical order
+        table = pd.DataFrame.from_dict(rows, orient="index")
+        table = table.loc[:, table.notna().sum() >= MIN_COVERAGE]
+        table = table[sorted(table.columns)]
+        table.index.name = "iso3"
+        return SourceFeatures(table, {column: descriptions[column] for column in table.columns})

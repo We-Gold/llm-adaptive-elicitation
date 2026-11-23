@@ -1,4 +1,4 @@
-# Small model for checking the pipeline end to end on a laptop; numbers are meaningless.
+# Small model for checking the pipeline end to end on CPU; numbers are meaningless.
 _target_: experiments.models.PaperModel
 name: gpt2
 base: gpt2

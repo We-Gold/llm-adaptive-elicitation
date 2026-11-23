@@ -1,0 +1,15 @@
+# @package _global_
+# Shared by every program. Each entry config sets run_name; +resume=<run folder> (train only) reuses one.
+# Experiments set hydra.run.dir to a fixed folder under outputs/<experiment>/.
+seed: 0
+experiment_name: null  # set by experiments.pipeline: groups the runs in runs.csv and W&B
+device: auto  # cuda, then mps, then cpu
+
+wandb:
+  enabled: true      # also needs `wandb login` (or WANDB_API_KEY); without a key runs only log locally
+  project: dl-final-project
+  entity: null       # the team's W&B team name, so everyone's runs land in one shared project
+
+hydra:
+  run:
+    dir: ${oc.select:resume,outputs/${now:%Y-%m-%d}/${now:%H-%M-%S}_${run_name}}

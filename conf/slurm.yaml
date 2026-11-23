@@ -1,0 +1,12 @@
+# Slurm resources for each job of `make experiment SLURM=1`; an experiment file overrides them with `slurm:`,
+# for all its steps or per step. Empty values are left out of the sbatch call.
+partition: short
+gpus: 1            # 0 for a CPU-only job
+constraint: null   # GPU type, if a step needs a specific one
+account: null
+cpus: 8
+mem: 32G
+time: "08:00:00"
+# Compute nodes are offline: load models from the cache, log W&B offline (`make wandb-sync` uploads), and flush
+# output straight to the log
+env: HF_HUB_OFFLINE=1,WANDB_MODE=offline,PYTHONUNBUFFERED=1,PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True

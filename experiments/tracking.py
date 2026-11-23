@@ -1,4 +1,3 @@
-"""Run logging: run_info.json in every run folder, and optionally a Weights & Biases run."""
 import json
 import os
 import socket
@@ -6,91 +5,141 @@ import subprocess
 import time
 from datetime import datetime
 from pathlib import Path
+from typing import NamedTuple
 
+import pandas as pd
 import torch
 from hydra.core.hydra_config import HydraConfig
-from hydra.types import RunMode
-from omegaconf import OmegaConf
+from omegaconf import DictConfig, OmegaConf
 
 from experiments.paths import ROOT
 
+UPLOADED_FILES = ("config.yaml", "run_info.json", "metrics.csv", "metrics.jsonl", "results.json", "results.jsonl")
 
-def git_commit():
-    """(commit, dirty). Turing has no .git, so `make turing-push` leaves the commit in GIT_COMMIT."""
+
+class GitState(NamedTuple):
+    commit: str | None
+    dirty: bool | None   # uncommitted changes when the run started
+
+
+def git_commit() -> GitState:
+    """Identify the code being run, reading GIT_COMMIT where there's no .git (code copied to Turing)."""
     try:
         commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True)
         status = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True)
-        return commit.stdout.strip(), bool(status.stdout.strip())
+        return GitState(commit.stdout.strip(), bool(status.stdout.strip()))
     except (OSError, subprocess.CalledProcessError):
         stamp = ROOT / "GIT_COMMIT"
         if stamp.exists():
             commit, state = stamp.read_text().split()
-            return commit, state == "dirty"
-        return None, None
+            return GitState(commit, state == "dirty")
+        return GitState(None, None)
 
 
-def wandb_available(cfg):
-    if not cfg.enabled or os.environ.get("WANDB_MODE") == "disabled":
+def wandb_available(wandb_cfg: DictConfig) -> bool:
+    """Check whether W&B is enabled and has credentials (or is told to log offline)."""
+    if not wandb_cfg.enabled or os.environ.get("WANDB_MODE") == "disabled":
         return False
     if os.environ.get("WANDB_MODE") == "offline" or os.environ.get("WANDB_API_KEY"):
         return True
-    # where `wandb login` stores the key: ~/.netrc, or %USERPROFILE%\_netrc on Windows
-    files = [os.environ.get("NETRC"), Path.home() / ".netrc", Path.home() / "_netrc"]
-    return any(f and Path(f).exists() and "api.wandb.ai" in Path(f).read_text() for f in files)
+
+    # Look for the key where `wandb login` stores it: ~/.netrc, or %USERPROFILE%\_netrc on Windows
+    netrc_files = [os.environ.get("NETRC"), Path.home() / ".netrc", Path.home() / "_netrc"]
+    return any(f and Path(f).exists() and "api.wandb.ai" in Path(f).read_text() for f in netrc_files)
 
 
 class RunLog:
-    def __init__(self, cfg, out_dir, device):
-        self.out_dir, self.start = out_dir, time.time()
-        hc = HydraConfig.get()
-        commit, dirty = git_commit()
-        self.info = {
-            "status": "running", "error": None,
-            "model": cfg.model.name, "dataset": cfg.dataset.name, "methods": list(cfg.methods),
-            "n_trials": cfg.n_trials, "seed": cfg.seed, "proportion": cfg.proportion,
-            "trial_length": cfg.trial_length, "overrides": list(hc.overrides.task),
-            "git_commit": commit, "git_dirty": dirty, "host": socket.gethostname(), "device": device,
-            "gpu": torch.cuda.get_device_name() if device.startswith("cuda") else None,
-            "slurm_job": os.environ.get("SLURM_JOB_ID"),
-            "started": datetime.now().isoformat(timespec="seconds"), "finished": None, "duration_s": None,
-            "wandb_url": None,
-        }
-        self.wandb = None
-        if wandb_available(cfg.wandb):
-            import wandb
-            sweep = Path(hc.sweep.dir) if hc.mode == RunMode.MULTIRUN else None
-            self.wandb = wandb.init(
-                project=cfg.wandb.project, entity=cfg.wandb.entity, dir=str(out_dir),
-                name=f"{cfg.model.name}-{cfg.dataset.name}-{out_dir.name}",
-                group=f"{sweep.parent.name}/{sweep.name}" if sweep else None,
-                tags=[cfg.model.name, cfg.dataset.name, *cfg.methods],
-                config={**OmegaConf.to_container(cfg, resolve=True), "run": self.info})
-            self.wandb.define_metric("questions_asked")
-            self.wandb.define_metric("*", step_metric="questions_asked")
-            self.info["wandb_url"] = self.wandb.get_url()
+    """Bookkeeping for one run folder, the same for every entry point.
+
+    Keeps run_info.json (status, git commit, host, GPU, Slurm job, W&B link) up to date, appends log() calls to
+    metrics.jsonl, and mirrors both to W&B when it's available. A resumed run keeps its start time and W&B run.
+    """
+
+    def __init__(self, cfg: DictConfig, run_dir: Path, device: str, fields: dict, tags=(), kind="eval"):
+        self.run_dir, self.start = Path(run_dir), time.time()
+        self.info = self._describe_run(cfg, device, fields, kind)
+        self.wandb = self._start_wandb(cfg, tags, kind) if wandb_available(cfg.wandb) else None
         self.write()
 
-    def write(self):
-        with open(self.out_dir / "run_info.json", "w") as f:
+    def _describe_run(self, cfg: DictConfig, device: str, fields: dict, kind: str) -> dict:
+        """Collect the run's headline settings, code version and machine, continuing any earlier attempt."""
+        previous = self._previous_info()
+        git = git_commit()
+        return {
+            "status": "running", "error": None, "kind": kind, "experiment": cfg.get("experiment_name"), **fields,
+            "overrides": list(HydraConfig.get().overrides.task), "git_commit": git.commit, "git_dirty": git.dirty,
+            "host": socket.gethostname(), "device": str(device),
+            "gpu": torch.cuda.get_device_name() if str(device).startswith("cuda") else None,
+            "slurm_job": os.environ.get("SLURM_JOB_ID"),
+            "started": previous.get("started", datetime.now().isoformat(timespec="seconds")),
+            "resumes": previous.get("resumes", 0) + 1 if previous else 0,
+            "finished": None, "duration_s": None, "wandb_url": None, "wandb_id": previous.get("wandb_id"),
+        }
+
+    def _start_wandb(self, cfg: DictConfig, tags, kind: str):
+        """Start the W&B run, or continue this folder's earlier one, grouped by experiment."""
+        import wandb
+
+        run = wandb.init(
+            project=cfg.wandb.project, entity=cfg.wandb.entity, dir=str(self.run_dir), job_type=kind,
+            id=self.info["wandb_id"], resume="allow", name=f"{cfg.run_name}-{self.run_dir.name}",
+            group=cfg.get("experiment_name"), tags=list(tags),
+            config={**OmegaConf.to_container(cfg, resolve=True), "run": self.info})
+        self.info.update(wandb_url=run.get_url(), wandb_id=run.id)
+        return run
+
+    def _previous_info(self) -> dict:
+        """Read run_info.json left by an earlier attempt in this folder, or return {} for a new run."""
+        path = self.run_dir / "run_info.json"
+        return json.loads(path.read_text()) if path.exists() else {}
+
+    def write(self) -> None:
+        """Write run_info.json."""
+        with open(self.run_dir / "run_info.json", "w") as f:
             json.dump(self.info, f, indent=2)
 
-    def finish(self, table=None, error=None):
+    def log(self, metrics: dict, step: int | None = None) -> None:
+        """Append one row to metrics.jsonl and W&B, e.g. log({"train/loss": 0.3}, step=100)."""
+        row = {"step": step, **metrics} if step is not None else dict(metrics)
+        with open(self.run_dir / "metrics.jsonl", "a") as f:
+            f.write(json.dumps(row) + "\n")
+        if self.wandb is not None:
+            self.wandb.log(metrics, step=step)
+
+    def finish(self, table: pd.DataFrame | None = None, error: BaseException | None = None,
+               step_col="n_selected", group_col="method") -> None:
+        """Record the outcome, upload the table (one row per group_col and step_col) and close the W&B run."""
+        # Record the outcome locally
         self.info.update(status="failed" if error else "done", error=repr(error) if error else None,
                          finished=datetime.now().isoformat(timespec="seconds"),
                          duration_s=round(time.time() - self.start))
         self.write()
         if self.wandb is None:
             return
+
+        # Upload the table and the run's files, then close the W&B run
         if table is not None:
-            import wandb
-            metrics = ["accuracy", "nll", "brier", "ece", "ece2", "confidence"]
-            for n, rows in table.groupby("n_selected"):
-                self.wandb.log({"questions_asked": n,
-                                **{f"{r.method}/{m}": r[m] for _, r in rows.iterrows() for m in metrics}})
-            self.wandb.log({"metrics": wandb.Table(dataframe=table)})
-            artifact = wandb.Artifact(f"results-{self.wandb.id}", type="results")
-            for name in ("results.json", "metrics.csv", "run_info.json"):
-                artifact.add_file(str(self.out_dir / name))
-            self.wandb.log_artifact(artifact)
+            self._log_table(table, step_col, group_col)
         self.wandb.summary.update({"status": self.info["status"], "duration_s": self.info["duration_s"]})
         self.wandb.finish(exit_code=1 if error else 0)
+
+    def _log_table(self, table: pd.DataFrame, step_col: str, group_col: str) -> None:
+        """Plot every numeric column per group against questions asked, and save the run's files as an artifact."""
+        import wandb
+
+        # Plot each metric against questions asked, one series per group
+        metrics = [column for column in table.select_dtypes("number").columns if column != step_col]
+        self.wandb.define_metric("questions_asked")
+        for metric in metrics:
+            self.wandb.define_metric(f"*/{metric}", step_metric="questions_asked")
+        for step, rows in table.groupby(step_col):
+            values = {f"{row[group_col]}/{metric}": row[metric] for _, row in rows.iterrows() for metric in metrics}
+            self.wandb.log({"questions_asked": step, **values})
+
+        # Save the full table and the run's files as an artifact
+        self.wandb.log({"metrics": wandb.Table(dataframe=table)})
+        artifact = wandb.Artifact(f"results-{self.wandb.id}", type="results")
+        for name in UPLOADED_FILES:
+            if (self.run_dir / name).exists():
+                artifact.add_file(str(self.run_dir / name))
+        self.wandb.log_artifact(artifact)

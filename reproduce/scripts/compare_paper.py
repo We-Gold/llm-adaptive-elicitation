@@ -1,17 +1,12 @@
-"""Compare our Twenty Questions eval results with the paper's figures.
-
-    python scripts/compare_paper.py results --out replication
-
-`results` is laid out as slurm/make_eval_tasks.py writes it: <model>/<run>/<seed>/*_results.json.
-Paper values are read off its figures by eye, so they're approximate.
-"""
 import argparse
 from pathlib import Path
+from typing import NamedTuple
 
 import pandas as pd
 
 from metrics import table
 
+# Compare against the paper's values, read off its figures by eye, so they're approximate
 PAPER_FIG2_ACC = {"ours": [0.765, 0.775, 0.782, 0.787, 0.792], "ict": [0.718, 0.719, 0.720, 0.720, 0.720],
                   "base": [0.560, 0.600, 0.648, 0.662, 0.665]}
 PAPER_FIG4_GAIN = {("info_gain", "all"): 2.0, ("info_gain", "medium"): 7.5, ("info_gain", "hard"): 24.0,
@@ -20,86 +15,118 @@ PAPER_FIG5_RATIO = {("base", "all"): 0.98, ("base", "medium"): 0.98, ("base", "h
                     ("ict", "all"): 1.00, ("ict", "medium"): 1.00, ("ict", "hard"): 0.99,
                     ("ours", "all"): 1.02, ("ours", "medium"): 1.08, ("ours", "hard"): 1.24}
 PAPER_FIG9_ECE2 = {1: 0.0048, 4: 0.0070, 8: 0.0071}
-FIG2_RUNS = {"ours": ("ours/t9_all", "info_gain"), "ict": ("ict/t5_all", "similarity"), "base": ("base/t5_all", "random")}
+
+# Measure gains after the number of questions each paper figure uses
+FIG4_QUESTIONS = 4
+FIG5_QUESTIONS = 3
+
+OURS_EIG_ALL = "ours/t9_all"  # the large meta-trained EIG run on all targets
+FIG2_RUNS = {"ours": (OURS_EIG_ALL, "info_gain"), "ict": ("ict/t5_all", "similarity"),
+             "base": ("base/t5_all", "random")}
 SUBSETS = ("all", "medium", "hard")
 
 
-def seeds(root, run):
+class Gain(NamedTuple):
+    """A method's % accuracy gain over random, pooled over seeds, with its standard deviation across seeds."""
+
+    pct: float
+    sd: float
+
+
+def ours_eig_run(subset: str) -> str:
+    """Return the meta-trained model's EIG run for a target subset."""
+    return OURS_EIG_ALL if subset == "all" else f"ours/t5_{subset}"
+
+
+def seeds(root: Path, run: str) -> list[Path]:
+    """List a run's seed folders; results are laid out as <model>/<run>/<seed>/*_results.json."""
     return sorted((root / run).iterdir())
 
 
-def pooled(root, run, method, n):
-    t = table(seeds(root, run))
-    return t[(t.method == method) & (t.n_selected == n)].iloc[0]
+def pooled(root: Path, run: str, method: str, n: int) -> pd.Series:
+    """Score a method after n questions, pooling every seed of a run, and return its metrics row."""
+    metrics = table(seeds(root, run))
+    return metrics[(metrics.method == method) & (metrics.n_selected == n)].iloc[0]
 
 
-def per_seed(root, run, n):
-    """{seed: {method: accuracy}} at n questions selected, for seed-to-seed spread."""
-    out = {}
-    for d in seeds(root, run):
-        t = table([d])
-        out[d.name] = t[t.n_selected == n].set_index("method")["accuracy"]
-    return pd.DataFrame(out).T
+def per_seed(root: Path, run: str, n: int) -> pd.DataFrame:
+    """Score each seed separately after n questions, returning {seed: {method: accuracy}} for seed spread."""
+    accuracies = {}
+    for seed_dir in seeds(root, run):
+        metrics = table([seed_dir])
+        accuracies[seed_dir.name] = metrics[metrics.n_selected == n].set_index("method")["accuracy"]
+    return pd.DataFrame(accuracies).T
 
 
-def gain(root, run, method, n):
-    """% accuracy gain of method over random on the same trials: pooled value and sd across seeds."""
-    value = 100 * (pooled(root, run, method, n).accuracy / pooled(root, run, "random", n).accuracy - 1)
-    s = per_seed(root, run, n)
-    return value, 100 * (s[method] / s["random"] - 1).std()
+def gain(root: Path, run: str, method: str, n: int) -> Gain:
+    """Compute a method's % accuracy gain over random on the same trials, pooled and as sd across seeds."""
+    method_accuracy = pooled(root, run, method, n).accuracy
+    random_accuracy = pooled(root, run, "random", n).accuracy
+    seed_accuracies = per_seed(root, run, n)
+    seed_ratios = seed_accuracies[method] / seed_accuracies["random"]
+    return Gain(100 * (method_accuracy / random_accuracy - 1), 100 * (seed_ratios - 1).std())
 
 
-def fig2(root):
+def fig2(root: Path) -> pd.DataFrame:
+    """Tabulate each model's accuracy per number of questions next to the paper's Fig 2."""
     rows = []
     for model, (run, method) in FIG2_RUNS.items():
         for n, paper in enumerate(PAPER_FIG2_ACC[model]):
-            p = pooled(root, run, method, n)
+            metrics = pooled(root, run, method, n)
             rows.append({"model": model, "method": method, "n_selected": n, "paper_accuracy": paper,
-                         "accuracy": p.accuracy, "acc_sd_seeds": per_seed(root, run, n)[method].std(),
-                         "nll": p.nll, "brier": p.brier, "n_predictions": p.n_predictions})
+                         "accuracy": metrics.accuracy, "acc_sd_seeds": per_seed(root, run, n)[method].std(),
+                         "nll": metrics.nll, "brier": metrics.brier, "n_predictions": metrics.n_predictions})
     return pd.DataFrame(rows)
 
 
-def fig4(root):
+def fig4(root: Path) -> pd.DataFrame:
+    """Tabulate EIG and MCTS gains over random per target subset next to the paper's Fig 4."""
     rows = []
-    for sub in SUBSETS:
-        # EIG from the large runs; MCTS only exists in the small paired runs
-        eig_run = "ours/t9_all" if sub == "all" else f"ours/t5_{sub}"
-        for method, run in (("info_gain", eig_run), ("mcts", f"ours/mcts_{sub}")):
-            value, sd = gain(root, run, method, 4)
-            rows.append({"targets": sub, "method": method, "paper_gain_pct": PAPER_FIG4_GAIN[method, sub],
-                         "gain_pct": value, "sd_seeds": sd, "run": run})
+    for subset in SUBSETS:
+        # Take EIG from the large runs; MCTS only exists in the small paired runs
+        for method, run in (("info_gain", ours_eig_run(subset)), ("mcts", f"ours/mcts_{subset}")):
+            method_gain = gain(root, run, method, FIG4_QUESTIONS)
+            rows.append({"targets": subset, "method": method, "paper_gain_pct": PAPER_FIG4_GAIN[method, subset],
+                         "gain_pct": method_gain.pct, "sd_seeds": method_gain.sd, "run": run})
     return pd.DataFrame(rows)
 
 
-def fig5(root):
+def fig5(root: Path) -> pd.DataFrame:
+    """Tabulate the EIG / random accuracy ratio per model and subset next to the paper's Fig 5."""
     rows = []
     for model in ("base", "ict", "ours"):
-        for sub in SUBSETS:
-            run = f"{model}/t4_{sub}" if model != "ours" else ("ours/t9_all" if sub == "all" else f"ours/t5_{sub}")
-            value, sd = gain(root, run, "info_gain", 3)
-            rows.append({"model": model, "targets": sub, "paper_ratio": PAPER_FIG5_RATIO[model, sub],
-                         "ratio": 1 + value / 100, "sd_seeds": sd / 100, "run": run})
+        for subset in SUBSETS:
+            run = ours_eig_run(subset) if model == "ours" else f"{model}/t4_{subset}"
+            eig_gain = gain(root, run, "info_gain", FIG5_QUESTIONS)
+            rows.append({"model": model, "targets": subset, "paper_ratio": PAPER_FIG5_RATIO[model, subset],
+                         "ratio": 1 + eig_gain.pct / 100, "sd_seeds": eig_gain.sd / 100, "run": run})
     return pd.DataFrame(rows)
 
 
-def fig9(root):
+def fig9(root: Path) -> pd.DataFrame:
+    """Tabulate the meta-trained model's ECE2 at a few question counts next to the paper's Fig 9."""
     rows = []
     for n, paper in PAPER_FIG9_ECE2.items():
-        p = pooled(root, "ours/t9_all", "info_gain", n)
-        rows.append({"n_selected": n, "paper_ece2": paper, "ece2": p.ece2,
-                     "confidence": p.confidence, "accuracy": p.accuracy})
+        metrics = pooled(root, OURS_EIG_ALL, "info_gain", n)
+        rows.append({"n_selected": n, "paper_ece2": paper, "ece2": metrics.ece2,
+                     "confidence": metrics.confidence, "accuracy": metrics.accuracy})
     return pd.DataFrame(rows)
 
 
-if __name__ == "__main__":
+def main() -> None:
+    """Compare our Twenty Questions eval results with the paper's figures, printing and optionally saving CSVs."""
     parser = argparse.ArgumentParser()
     parser.add_argument("results", type=Path)
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
+
     for name, make in (("fig2", fig2), ("fig4", fig4), ("fig5", fig5), ("fig9", fig9)):
-        df = make(args.results)
-        print(f"== {name}\n{df.round(4).to_string(index=False)}\n")
+        comparison = make(args.results)
+        print(f"== {name}\n{comparison.round(4).to_string(index=False)}\n")
         if args.out:
             args.out.mkdir(parents=True, exist_ok=True)
-            df.round(4).to_csv(args.out / f"{name}.csv", index=False)
+            comparison.round(4).to_csv(args.out / f"{name}.csv", index=False)
+
+
+if __name__ == "__main__":
+    main()

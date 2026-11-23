@@ -1,0 +1,12 @@
+# P(answer | history, question) learned from the hidden country's actual answers, as a language model learns
+# from Q/A transcripts. Play it with elicitor=sequence, which scores questions by target-directed EIG.
+name: sequence
+head: yes_prob          # the sequence elicitor needs P(yes)
+n_val: 1000             # fixed val examples over val questions
+history:
+  max_len: 10           # history length ~ U{0..max_len}
+  history_policy: random  # questions in random order, like a shuffled transcript
+  temperature: 0.05     # unused with random histories
+  random_frac: 0.5      # unused with random histories
+  target_eps: 0.0       # smoothing of the exact P* behind the ig_mae / ig_spearman metrics
+  candidates: known     # the next question must have an answer to learn from

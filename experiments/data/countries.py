@@ -1,67 +1,70 @@
-"""Countries dataset -> the authors' text format, so their model and evaluation code run on it unchanged.
-
-Writes two files to data/processed_data/countries/elicit/:
-  all_entities.json    every country under "test", for scoring a model trained elsewhere
-  split_entities.json  70/15/15 train/val/test by country, as in the paper, for fine-tuning on countries
-"""
 import json
 import random
 
 import pandas as pd
 
-from experiments.paths import ROOT
+from experiments.bank import ANSWER_TEXT, SRC, CountryBank
 
-SRC = ROOT / "data" / "processed_data" / "countries"
 OUT = SRC / "elicit"
-ANSWERS = {1: "Yes", 0: "No"}
 
 
-def entities(questions, answers):
-    """One (text, question ids) per country. Unknown answers are left out, so positions differ from ids."""
+def entities(bank: CountryBank) -> list[tuple[str, list[int]]]:
+    """Write each country's known Q/A pairs as marked-up text, returning (text, question ids) per country.
+
+    Unknown answers are left out, so a pair's position in the text isn't its question id.
+    """
     out = []
-    for _, row in answers.iterrows():
-        text, qids = "", []
-        for qid, (col, question) in enumerate(questions.items()):
-            if pd.notna(row[col]):
-                text += f"{question}\n<Answer>{ANSWERS[int(row[col])]}\n<EOS>"
-                qids.append(qid)
-        out.append((text + "<EOP>", qids))
+    for country in range(bank.n_countries):
+        known = bank.known_questions(country, range(bank.n_questions))
+        text = "".join(f"{bank.question_text(q)}\n<Answer>{ANSWER_TEXT[int(bank.answers[country, q])]}\n<EOS>"
+                       for q in known)
+        out.append((text + "<EOP>", known))
     return out
 
 
-def proportions(questions, answers):
-    # keyed by question id, unlike upstream's make_proportion_dict which keys by position
-    out = {}
-    for qid, col in enumerate(questions.index):
-        counts = answers[col].dropna().astype(int).map(ANSWERS).value_counts(normalize=True)
-        out[qid] = counts.to_dict()
-    return out
+def proportions(bank: CountryBank) -> dict[int, dict[str, float]]:
+    """Compute the share of countries giving each answer, keyed by question id rather than position."""
+    shares = {}
+    for question in range(bank.n_questions):
+        answers = pd.Series(bank.answers[:, question].numpy()).dropna().astype(int).map(ANSWER_TEXT)
+        shares[question] = answers.value_counts(normalize=True).to_dict()
+    return shares
 
 
-def to_split(parts, ents, props):
-    data = {name: "".join(ents[i][0] for i in idx) for name, idx in parts.items()}
-    data["qids"] = {name: [ents[i][1] for i in idx] for name, idx in parts.items()}
-    data["proportion_dict"] = props
+def to_split(parts: dict[str, list[int]], country_entities: list[tuple[str, list[int]]],
+             answer_shares: dict[int, dict[str, float]]) -> dict:
+    """Assemble the data dict for one assignment of countries to splits, with question ids and answer shares."""
+    data = {name: "".join(country_entities[i][0] for i in members) for name, members in parts.items()}
+    data["qids"] = {name: [country_entities[i][1] for i in members] for name, members in parts.items()}
+    data["proportion_dict"] = answer_shares
     return data
 
 
-def build(seed=0):
-    questions = pd.read_csv(SRC / "questions.csv", index_col="id")["question"]
-    answers = pd.read_csv(SRC / "answers.csv", index_col="iso3").drop(columns="name")[questions.index]
-    ents, props = entities(questions, answers), proportions(questions, answers)
+def build(seed=0) -> None:
+    """Write the countries as Q/A text, for the baseline models and the trial-based eval.
 
-    order = list(range(len(ents)))
+    all_entities.json puts every country in "test" (to score a model trained elsewhere); split_entities.json
+    splits countries 70/15/15 (to fine-tune a baseline model on countries).
+    """
+    bank = CountryBank.load()
+    country_entities, answer_shares = entities(bank), proportions(bank)
+
+    # Split countries at random, so held-out countries are unseen entities
+    order = list(range(len(country_entities)))
     random.Random(seed).shuffle(order)
-    a, b = int(0.7 * len(order)), int(0.85 * len(order))
+    train_end, val_end = int(0.7 * len(order)), int(0.85 * len(order))
     splits = {
-        "all_entities.json": {"train": [], "val": [], "test": list(range(len(ents)))},
-        "split_entities.json": {"train": order[:a], "val": order[a:b], "test": order[b:]},
+        "all_entities.json": {"train": [], "val": [], "test": list(range(len(country_entities)))},
+        "split_entities.json": {"train": order[:train_end], "val": order[train_end:val_end],
+                                "test": order[val_end:]},
     }
+
+    # Write both files
     OUT.mkdir(parents=True, exist_ok=True)
     for name, parts in splits.items():
         with open(OUT / name, "w") as f:
-            json.dump(to_split(parts, ents, props), f)
-    print(f"{len(ents)} countries, {len(questions)} questions -> {OUT}")
+            json.dump(to_split(parts, country_entities, answer_shares), f)
+    print(f"{len(country_entities)} countries, {bank.n_questions} questions -> {OUT}")
 
 
 if __name__ == "__main__":

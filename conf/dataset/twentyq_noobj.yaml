@@ -2,5 +2,5 @@
 name: twentyq_noobj
 file: reproduce/data/processed/twentyq_noobj/split_entities.json
 split: test
-answers: ["Yes", "No", "Sometimes", "Often"]  # order as in active_qa.py
+answers: ["Yes", "No", "Sometimes", "Often"]  # order sets each answer's index in results.json; keep it fixed
 build: null

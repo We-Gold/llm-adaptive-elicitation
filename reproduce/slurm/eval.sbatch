@@ -1,5 +1,4 @@
 #!/bin/bash
-# One line of a slurm/eval_tasks_*.txt per array task, from slurm/make_eval_tasks.py. Submitted by slurm/submit.sh.
 #SBATCH --job-name=ae-eval
 #SBATCH --account=cs541
 #SBATCH --partition=academic
@@ -12,7 +11,11 @@
 set -uo pipefail
 . .venv/bin/activate
 export HF_HUB_OFFLINE=1 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+
+# Read this array task's line of $TASKS (a slurm/eval_tasks_*.txt from make_eval_tasks.py)
 read -r NAME ARGS <<< "$(sed -n "$((SLURM_ARRAY_TASK_ID + 1))p" $TASKS)"
 echo "task $SLURM_ARRAY_TASK_ID: $NAME ($ARGS) on $(hostname): $(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader)"
+
+# Run the evaluation, saving results under results/$NAME
 python -u scripts/active/run_eval.py --model_name=Llama-3.1-8B --dataset=twentyq_noobj --split=test --split_type=entities \
   --n_designs=20 --n_targets=5 --device=cuda:0 --save_dir=results/$NAME $ARGS

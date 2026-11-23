@@ -1,0 +1,7 @@
+# Smoke tests only: checks the pipeline on CPU; numbers are meaningless.
+name: gpt2
+base: gpt2
+dtype: bfloat16          # used on CUDA only; CPU / MPS run in float32
+max_length: 512
+gradient_checkpointing: false
+lora: {r: 8, lora_alpha: 24, lora_dropout: 0.1, target_modules: [c_attn], fan_in_fan_out: true}

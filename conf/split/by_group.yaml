@@ -1,0 +1,6 @@
+# Hold out whole feature groups (all population thresholds together). Groups over split_groups_over questions
+# (land_border, ...) are split by question so one draw can't dominate the test set. Shared by train and eval.
+unit: group
+fractions: [0.7, 0.15, 0.15]
+seed: 0
+split_groups_over: 40

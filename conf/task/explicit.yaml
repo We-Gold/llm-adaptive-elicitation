@@ -1,0 +1,5 @@
+# f(c, q) -> P(yes | country, question), one example per known (country, train question) cell.
+name: explicit
+head: yes_prob          # the explicit model only needs P(yes)
+label_smoothing: 0.05   # targets become eps / 1-eps
+n_val: 2000             # (country, val question) cells scored at each eval

@@ -1,12 +1,12 @@
-"""Flag colour and design questions."""
+from collections.abc import Callable
 
 from qbank.bank import slug
 from qbank.families import Keyword, Single, known
 
-from .columns import FACTBOOK, WIKIDATA, mapped
+from .columns import FACTBOOK, WIKIDATA, AnswerFn, mapped
 from .parsing import flag_description
 
-# Wikidata flag colour labels grouped into the colours a person would name.
+# Group Wikidata flag colour labels into the colours a person would name
 FLAG_COLORS = {
     "red": {"red", "crimson", "vermilion", "dark red", "carmine", "maroon", "Old Glory Red"},
     "white": {"white"},
@@ -18,14 +18,13 @@ FLAG_COLORS = {
     "orange": {"orange"},
 }
 
-# Colour counts for "only two colors?" and "four or more colors?".
+# Ask "only two colors?" and "four or more colors?"
 FEW_COLORS = 2
 MANY_COLORS = 4
 NUMBER_WORDS = {2: "two", 3: "three", 4: "four", 5: "five"}
 
-# Design elements: id -> (wording, regex over the Factbook flag description).
-# "Southern Cross" is a constellation, not a cross; the Union Jack is described
-# as "the UK flag" but does contain crosses.
+# Map each design element to (wording, regex over the Factbook flag description). Exclude "Southern Cross",
+# a constellation, from crosses, and include the Union Jack, which is described as "the UK flag"
 FLAG_FEATURES = {
     "star": ("a star", r"\bstars?\b"),
     "crescent": ("a crescent moon", r"\bcrescent"),
@@ -40,37 +39,39 @@ FLAG_FEATURES = {
 }
 
 
-def has_shade(shades):
-    return lambda bank: known(bank.sets("wd_flag_colors"), lambda s: bool(s & shades))
+def has_shade(shades: set[str]) -> AnswerFn:
+    """Build an answer function checking whether the flag contains any of these Wikidata colour labels."""
+    return lambda bank: known(bank.sets("wd_flag_colors"), lambda colors: bool(colors & shades))
 
 
-def color_count_is(test):
-    """Answers from the number of colour groups on the flag."""
+def color_count_is(test: Callable[[int], bool]) -> AnswerFn:
+    """Build an answer function applying `test` to the number of colour groups on the flag."""
     def answers(bank):
         n_colors = known(bank.sets("wd_flag_colors"),
-                         lambda s: sum(bool(s & shades) for shades in FLAG_COLORS.values()))
+                         lambda colors: sum(bool(colors & shades) for shades in FLAG_COLORS.values()))
         return known(n_colors, test)
     return answers
 
 
-# Colours, from Wikidata.
+# Ask about each colour group and the colour count, from Wikidata
 COLORS = [
     Single(f"flag_{slug(name)}", f"Does its flag contain {name}?", "flag_color", WIKIDATA,
            f"wd_flag_colors contains any of {sorted(shades)}", has_shade(shades))
     for name, shades in FLAG_COLORS.items()
 ] + [
     Single("flag_two_colors", f"Does its flag have only {NUMBER_WORDS[FEW_COLORS]} colors?", "flag_color", WIKIDATA,
-           f"number of wd_flag_colors color groups == {FEW_COLORS}", color_count_is(lambda n: n == FEW_COLORS)),
+           f"number of wd_flag_colors color groups == {FEW_COLORS}", color_count_is(lambda count: count == FEW_COLORS)),
     Single("flag_four_plus_colors", f"Does its flag have {NUMBER_WORDS[MANY_COLORS]} or more colors?", "flag_color",
            WIKIDATA, f"number of wd_flag_colors color groups >= {MANY_COLORS}",
-           color_count_is(lambda n: n >= MANY_COLORS)),
+           color_count_is(lambda count: count >= MANY_COLORS)),
 ]
 
-# Design elements, from the Factbook description.
+# Ask about each design element, from the Factbook description
 DESIGN = [
-    Keyword(f"flag_{id}", f"Does its flag have {wording}?", "flag_design", FACTBOOK,
+    Keyword(f"flag_{feature}", f"Does its flag have {wording}?", "flag_design", FACTBOOK,
             mapped("fb_flag", flag_description), pattern, column_name="fb_flag description")
-    for id, (wording, pattern) in FLAG_FEATURES.items()
+    for feature, (wording, pattern) in FLAG_FEATURES.items()
 ]
 
+# Collect the flag colour and design questions
 FAMILIES = COLORS + DESIGN

@@ -1,0 +1,23 @@
+# Training our models (experiments/train.py): python -m experiments.train task=implicit backbone=llama1b
+defaults:
+  - common: run
+  - task: explicit
+  - backbone: gpt2      # gpt2 for smoke tests, llama1b to iterate, llama8b to match the baseline
+  - split: by_group     # saved with the run, so play uses the same held-out questions
+  - _self_
+
+run_name: train_${task.name}_${task.head}_${backbone.name}
+log_every: 10
+eval_every: 200
+save_every: 200
+patience: null          # stop after this many evals without a better val loss
+
+optim:
+  lr: 1.0e-4
+  weight_decay: 0.1
+  warmup_steps: 50
+  max_steps: 3000
+  batch_size: 16
+  grad_accum: 1
+  max_grad_norm: 1.0
+  eval_batch_size: 64

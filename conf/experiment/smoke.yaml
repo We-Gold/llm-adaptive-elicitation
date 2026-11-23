@@ -1,0 +1,17 @@
+# Check every program end to end on CPU in a few minutes: gpt2, a few training steps and trials, no W&B.
+# The same steps as compare.yaml, plus the trial-based eval of a baseline model.
+shared:
+  train: {backbone: gpt2, optim: {max_steps: 20, batch_size: 8}, eval_every: 10, task: {n_val: 64},
+          wandb: {enabled: false}}
+  play: {n_trials: 2, trial_length: 3, methods: [random, model_ig], wandb: {enabled: false}}
+  eval: {wandb: {enabled: false}}
+
+steps:
+  train_explicit: {run: train, task: explicit}
+  train_implicit: {run: train, task: implicit}
+  train_sequence: {run: train, task: sequence}
+  play_explicit: {run: play, elicitor: explicit, model_from: train_explicit}
+  play_implicit: {run: play, elicitor: implicit, model_from: train_implicit}
+  play_sequence: {run: play, elicitor: sequence, model_from: train_sequence}
+  play_oracle: {run: play, elicitor: oracle}
+  eval_gpt2: {run: eval, model: gpt2, dataset: countries, n_trials: 3}

@@ -1,79 +1,85 @@
-# Experiment shortcuts. `make` lists them. Set your Turing username once in local.mk: TURING_USER = yourname
+# `make` lists every target. Experiments are designed in conf/experiment/<name>.yaml; see docs/experiments.md.
 SHELL := /bin/bash
 -include local.mk
 
-MODEL ?= gpt2
-DATA ?= countries
-N ?= 20
-EXP ?=
-ARGS ?=
+# Find uv where its installer puts it, which may not be on PATH in a non-login shell on Turing
+export PATH := $(HOME)/.local/bin:$(PATH)
+
+EXP ?= smoke
+SLURM ?=
+HF_MODEL ?= meta-llama/Llama-3.2-1B
+
+# Copying results back from Turing: set TURING_USER in local.mk if it differs from your local user name
 TURING_USER ?= $(USER)
 TURING_DIR ?= projects/dl-final-project
 TURING := $(TURING_USER)@turing.wpi.edu
 
 UV := uv run --group experiments
-RUN := $(UV) python -m experiments.run
-POINT := $(if $(EXP),+experiment=$(EXP),model=$(MODEL) dataset=$(DATA) n_trials=$(N))
-STAMP := $(shell date +%Y%m%d-%H%M%S)
+PY := $(UV) python -m experiments
+COUNTRIES := data/data_scripts/countries
 
 .DEFAULT_GOAL := help
-.PHONY: help setup test smoke run sweep runs slurm turing-push turing-setup turing-sweep turing-status \
-	turing-pull turing-wandb-sync turing-shell
+.PHONY: help uv setup info download-model test smoke data fetch-countries build-countries experiment plan runs jobs \
+	wandb-sync turing-pull
 
-help: ## list targets
-	@grep -E '^[a-z-]+:.*## ' $(firstword $(MAKEFILE_LIST)) | awk -F':.*## ' '{printf "  make %-18s %s\n", $$1, $$2}'
-	@echo; echo "  variables: MODEL=$(MODEL) DATA=$(DATA) N=$(N) EXP=$(EXP) ARGS=$(ARGS) TURING_USER=$(TURING_USER)"
+help: # list targets
+	@grep -E '^[a-z-]+:.*# ' $(firstword $(MAKEFILE_LIST)) | awk -F':.*# ' '{printf "  make %-18s %s\n", $$1, $$2}'
 
-setup: ## install the experiment dependencies
+# --- Setup and checks ---
+
+uv: # install uv if it's missing
+	@command -v uv >/dev/null && echo "uv already installed: $$(uv --version)" || \
+		curl -LsSf https://astral.sh/uv/install.sh | sh
+
+setup: uv # install uv and the experiment dependencies
 	uv sync --group experiments
 
-test: ## run the tests
-	$(UV) pytest tests -q
+info: # show the device and GPU a run here would use
+	@$(UV) python -c "import torch; from experiments.common import pick_device; d = pick_device('auto'); \
+		print('device', d, torch.cuda.get_device_name(0) if d.startswith('cuda') else '')"
 
-smoke: ## check the pipeline on a laptop: gpt2, countries, 3 trials, no W&B
-	$(RUN) model=gpt2 dataset=countries n_trials=3 wandb.enabled=false
+download-model: # cache a Hugging Face model, on the login node: make download-model HF_MODEL=meta-llama/Llama-3.1-8B
+	$(UV) huggingface-cli download $(HF_MODEL)
 
-run: ## one local run: make run MODEL=metatrained DATA=countries N=200 ARGS='proportion=0.3'
-	$(RUN) model=$(MODEL) dataset=$(DATA) n_trials=$(N) $(ARGS)
+test: # run the tests
+	$(UV) pytest tests reproduce/tests -q
 
-sweep: ## local sweep: make sweep EXP=countries_transfer, or MODEL=base,metatrained seeds via ARGS='seed=0,1'
-	$(RUN) -m $(POINT) $(ARGS)
+smoke: # run conf/experiment/smoke.yaml from scratch: every program end to end on CPU in a few minutes
+	rm -rf outputs/smoke
+	$(PY).pipeline smoke
 
-runs: ## rebuild runs.csv from every run folder and show the latest
-	@$(UV) python -m experiments.index
+# --- Data (on the login node: compute nodes have no internet) ---
 
-slurm: # on the Turing login node: submit the sweep as Slurm jobs (turing-sweep calls this)
-	$(RUN) -m $(POINT) hydra/launcher=turing $(ARGS)
+data: # export countries as Q/A text for the trial-based eval, and a frozen sample of our training examples
+	$(PY).data.countries
+	$(PY).histories
 
-turing-push: ## copy the code to Turing, stamped with the current git commit
-	@echo "$$(git rev-parse HEAD) $$([ -z "$$(git status --porcelain)" ] && echo clean || echo dirty)" > GIT_COMMIT
-	rsync -az --exclude .venv --exclude __pycache__ --exclude data/processed_data/countries/elicit \
-		experiments conf data tests docs pyproject.toml uv.lock .python-version Makefile README.md GIT_COMMIT \
-		$(TURING):$(TURING_DIR)/
+fetch-countries: # download every raw source again (slow: the World Bank API often fails and retries)
+	for source in wikidata worldbank factbook un_m49; do uv run $(COUNTRIES)/fetch_$$source.py || exit 1; done
 
-turing-setup: ## once, after turing-push: install uv and dependencies on Turing, build the countries data
-	ssh $(TURING) 'export PATH=$$HOME/.local/bin:$$PATH; command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh; \
-		cd $(TURING_DIR) && uv sync --group experiments && uv run --group experiments python -m experiments.data.countries'
+build-countries: # rebuild the processed countries dataset from raw and curated data
+	uv run $(COUNTRIES)/build_features.py
+	uv run $(COUNTRIES)/build_questions.py
 
-turing-sweep: ## start a sweep on Turing in tmux: make turing-sweep EXP=countries_transfer (or MODEL/DATA/N)
-	printf '%s\n' 'cd $(TURING_DIR)' 'export PATH=$$HOME/.local/bin:$$PATH' \
-		"make slurm EXP='$(EXP)' MODEL='$(MODEL)' DATA='$(DATA)' N='$(N)' ARGS='$(ARGS)' 2>&1 | tee sweeps/$(STAMP).log" \
-		| ssh $(TURING) 'mkdir -p $(TURING_DIR)/sweeps && cat > $(TURING_DIR)/sweeps/$(STAMP).sh && \
-		tmux new-session -d -s sweep-$(STAMP) "bash $(TURING_DIR)/sweeps/$(STAMP).sh"'
-	@echo "started tmux session sweep-$(STAMP) on Turing; check it with: make turing-status"
+# --- Experiments ---
 
-turing-status: ## your Slurm jobs, and the end of the latest sweep's log
-	@ssh $(TURING) 'squeue -u $$USER; cd $(TURING_DIR); f=$$(ls -t sweeps/*.log 2>/dev/null | head -1); \
-		[ -n "$$f" ] && { echo; echo "== $$f"; tail -n 15 "$$f"; }; true'
+experiment: # run conf/experiment/$(EXP).yaml here, or as Slurm jobs with SLURM=1: make experiment EXP=compare SLURM=1
+	$(PY).pipeline $(EXP) $(if $(SLURM),--slurm)
 
-turing-pull: ## copy run folders back from Turing and rebuild runs.csv
-	@for d in $$(ssh $(TURING) 'cd $(TURING_DIR) && ls -d outputs multirun 2>/dev/null'); do \
-		rsync -az $(TURING):$(TURING_DIR)/$$d ./ || exit 1; done
+plan: # print what make experiment would run, without running it: make plan EXP=compare SLURM=1
+	@$(PY).pipeline $(EXP) $(if $(SLURM),--slurm) --dry-run
+
+runs: # rebuild runs.csv from every run folder and show the latest
+	@$(PY).index
+
+jobs: # your Slurm jobs, and the end of the newest log
+	@squeue -u $$USER
+	@log=$$(find logs -name "*.out" -print0 2>/dev/null | xargs -0 ls -t 2>/dev/null | head -1); \
+		[ -n "$$log" ] && { echo; echo "== $$log"; tail -n 15 "$$log"; }; true
+
+wandb-sync: # upload W&B runs logged offline on compute nodes
+	find outputs -type d -name "offline-run-*" | xargs -r $(UV) wandb sync
+
+turing-pull: # copy run folders back from Turing (run on your own machine) and rebuild runs.csv
+	rsync -az $(TURING):$(TURING_DIR)/outputs ./
 	@$(MAKE) --no-print-directory runs
-
-turing-wandb-sync: ## upload W&B runs logged offline on Turing's compute nodes
-	ssh $(TURING) 'cd $(TURING_DIR) && export PATH=$$HOME/.local/bin:$$PATH && \
-		find outputs multirun -type d -name "offline-run-*" 2>/dev/null | xargs -r uv run --group experiments wandb sync'
-
-turing-shell: ## open a shell on Turing in the project folder
-	ssh -t $(TURING) 'cd $(TURING_DIR); exec $$SHELL -l'

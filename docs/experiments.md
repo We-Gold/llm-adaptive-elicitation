@@ -1,125 +1,145 @@
 # Experiments
 
-`experiments/` runs the paper's evaluation (pick questions one at a time, score predictions on held-out
-target questions) on any model and dataset, configured with [Hydra](https://hydra.cc). It imports the
-authors' code from `reproduce/src/` rather than copying it, and does not change it.
+Three programs share one dataset (`experiments/bank.py`), one question split, and one run-folder layout:
 
-## Setup
-
-```bash
-uv sync --group experiments   # torch, transformers, peft, hydra; Python 3.12 (pinned in .python-version)
-uv run --group experiments pytest tests
-```
-
-Llama-3.1-8B is gated: accept the licence on Hugging Face, then `uv run --group experiments huggingface-cli login`.
-
-## Running
-
-The `Makefile` wraps these (`make` lists its targets); underneath, every run is one of:
-
-```bash
-# one run (cheap laptop check: gpt2, a few trials)
-uv run --group experiments python -m experiments.run dataset=countries n_trials=3
-
-# one run with the paper's model
-uv run --group experiments python -m experiments.run model=metatrained dataset=countries n_trials=500 'methods=[random,info_gain]'
-
-# a sweep: -m runs every combination
-uv run --group experiments python -m experiments.run -m model=base,metatrained proportion=null,0.3 seed=0,1
-
-# a preset sweep (conf/experiment/)
-uv run --group experiments python -m experiments.run -m +experiment=countries_transfer
-```
-
-Every run writes to its own folder (`outputs/<date>/<time>_<model>_<dataset>/`, or `multirun/...` for
-sweeps). Each folder holds:
-
-- `.hydra/config.yaml`: the exact config the run used
-- `results.json`: per-trial probabilities, in the same format as `reproduce/scripts/active/run_eval.py`
-- `metrics.csv`: accuracy, NLL, Brier and ECE per method and number of questions asked
-- `run_info.json`: status (`running`, `done`, `failed`), git commit, host, GPU, duration, W&B link
-- `run.log`
-
-To pool seeds, pass their folders to `reproduce/scripts/metrics.py`.
-
-## Config groups (`conf/`)
-
-| Key | Options | Meaning |
+| Program | In an experiment file | Config |
 |---|---|---|
-| `model` | `gpt2`, `base`, `metatrained`, `ict`, `ours` | which model class (`_target_`) and its settings; the first four are a base LLM plus an optional LoRA adapter (small trained weight matrices added on top of the frozen model) |
-| `dataset` | `twentyq_noobj`, `countries`, `countries_split` | which entities and questions, and the answer options |
-| `methods` | list of `random`, `info_gain`, `mcts`, `similarity` | question-selection policies, run on the same trials so they're paired |
-| `proportion` | `null`, `0.5`, `0.3` | the paper's all / medium / hard targets |
-| `wandb.enabled`, `wandb.entity` | `true` / `false`, team name | Weights & Biases logging |
-| `hydra/launcher` | (default local), `turing` | where runs execute |
+| `experiments.train` | `run: train` | `conf/train.yaml` + `task/`, `backbone/`, `split/` |
+| `experiments.play` | `run: play` | `conf/play.yaml` + `elicitor/`, `split/` |
+| `experiments.run` | `run: eval` | `conf/config.yaml` + `model/`, `dataset/` |
 
-`n_designs` (candidate questions, the paper's N=20), `n_targets` (K=5), `trial_length`, `n_trials`,
-`seed` and `device` are top-level keys in `conf/config.yaml`.
+All three include `conf/common/run.yaml` (seed, device, W&B, run folders).
 
-Presets in `conf/experiment/`: `fig4` and `fig5` re-run the paper's figures on Twenty Questions, and
-`countries_transfer` runs the three Twenty Questions models, unchanged, on countries.
+## Experiment files
 
-## Where it runs
+`conf/experiment/<name>.yaml` lists steps; `experiments/pipeline.py` runs them (`make experiment EXP=<name>`,
+`SLURM=1` for Slurm jobs, `make plan` to print the commands). Each step runs one program, in its own folder
+`outputs/<name>/<step>/`. Everything in a step except the keys below is a Hydra setting of that program.
 
-- **Any machine:** the default launcher runs in the current process. `device=auto` picks CUDA, then
-  Apple's GPU (MPS), then CPU. The 8B model needs about 16 GB of GPU memory in fp16.
-- **Turing:** add `hydra/launcher=turing` to a `-m` command. It submits one Slurm job per sweep point
-  (`conf/hydra/launcher/turing.yaml`). Run it from the login node after `uv sync --group experiments`
-  and after downloading the models there, since compute nodes have no internet.
+```yaml
+shared:                                  # settings for every step of a program
+  train: {backbone: llama1b, optim: {max_steps: 1000}}
+slurm: {time: "12:00:00"}                # job resources for every step (defaults: conf/slurm.yaml)
+steps:
+  train_explicit: {run: train, task: explicit}
+  play_explicit: {run: play, elicitor: explicit, model_from: train_explicit}
+  play_oracle: {run: play, elicitor: oracle, slurm: {gpus: 0}}
+  eval: {run: eval, sweep: {model: [base, metatrained], seed: [0, 1]}}
+```
 
-## Logging
+| Key | Meaning |
+|---|---|
+| `run` | `train`, `play` or `eval` |
+| `model_from` | an earlier train step whose model a play step uses; with Slurm, its job waits for that one |
+| `sweep` | run once per combination, in subfolders like `eval/model-base_seed-0/` |
+| `slurm` | this step's job resources |
 
-- **Locally:** `make runs` (`python -m experiments.index`) scans every `run_info.json` under `outputs/` and
-  `multirun/` and rebuilds `runs.csv`, with one row per run and method: settings, status, accuracy at the start
-  and the end, ECE₂, commit and the run folder. It is rebuilt rather than appended to, so parallel Slurm jobs and
-  folders copied back from Turing never clash.
-- **Weights & Biases:** on whenever a key is available (`wandb login`), unless `wandb.enabled=false`.
-  - Each run logs its full config and `run_info`, then every metric per method against `questions_asked`, so
-    curves from different runs overlay.
-  - `results.json` and `metrics.csv` are saved as an artifact.
-  - Sweeps are grouped by their sweep folder.
-  - Turing's compute nodes have no internet, so the Turing launcher sets `WANDB_MODE=offline` and
-    `make turing-wandb-sync` uploads the runs from the login node.
-- **Code version:** on Turing there is no `.git`, so `make turing-push` writes the commit (and whether there
-  were uncommitted changes) to `GIT_COMMIT`, which runs read instead.
+Steps run in file order. A step whose folder holds a finished run is skipped, and training in a folder with a
+checkpoint resumes, so rerunning an experiment after a failure or a Slurm time limit picks up where it
+stopped. Delete a step's folder to run it again. `make test` composes every run of every experiment file, so a
+misspelled setting fails there rather than in a job.
 
-## Adding a model
+| File | What it runs |
+|---|---|
+| `smoke.yaml` | every program on gpt2, a few steps and trials (`make smoke`) |
+| `compare.yaml` | explicit, implicit and sequence models on Llama-3.2-1B, then the game with each and the oracle |
+| `fig4.yaml`, `fig5.yaml` | the replication's Twenty Questions evals |
+| `countries_transfer.yaml` | the Twenty Questions baseline models on countries |
 
-`run.py` and the selectors only use `ElicitationModel` (`experiments/models/base.py`). Each step of a trial
-they hand it a `Trial`: the Q/A pairs asked so far as tokens and as `(question id, answer)` pairs, plus the
-candidate and target question ids.
+## Run folders
 
-- `predict(trial)` returns `[n_targets, n_answers]` probabilities. Every model needs it.
-- `eig(trial)` returns a score per candidate question, and is used by method `info_gain`.
-- `mcts` needs a language model to simulate answers, so it only works with `PaperModel`.
+```
+outputs/compare/train_explicit/
+  config.yaml          the resolved config, written once; play and resume rebuild the run from it
+  run_info.json        status, kind, git commit (+ dirty), host, GPU, Slurm job, W&B link
+  metrics.jsonl        training: train/* and val/* by step
+  checkpoints/last/    adapter, head.pt, state.pt (optimizer, scheduler, RNG, step)
+  checkpoints/best/    adapter and head at the best validation loss
+outputs/compare/play_explicit/
+  metrics.csv          one row per method and number of questions asked
+  results.jsonl        every step of every trial
+```
 
-Our model is the stub `OurModel` in `experiments/models/ours.py` (config `conf/model/ours.yaml`). Fill in
-`predict` and `eig`, then `make run MODEL=ours`. Until then it fails with "not implemented yet". For a
-different model, add a class and a `conf/model/<name>.yaml` whose `_target_` points at it; the other keys are
-passed to its constructor, along with `device`.
+`make runs` collects every folder under `outputs/` into `runs.csv`, with an `experiment` column; W&B groups
+runs by experiment too. A program run outside an experiment writes to `outputs/<date>/<time>_<run name>/`.
 
-## Using the trained adapter elsewhere
+## Split
 
-`model.adapter` is a folder relative to the repo, or a Hugging Face Hub id. Two ways to use the
-Turing-trained adapter elsewhere:
+Questions are held out, never countries: every model knows all 195, and the test is questions it never trained
+on. `split/by_group.yaml` keeps each feature group in one split (all `population_*` thresholds together), except
+groups over 40 questions (`land_border`), which are split by question.
 
-- copy `reproduce/ckpts/twentyq_noobj/entities/Llama-3.1-8B/` to the same path on your machine
-- upload it to a private Hub repo and run with `model.adapter=<user>/<repo>`
+```python
+bank = CountryBank.load()
+split = bank.split(unit="group", seed=0, split_groups_over=40)   # {"train": [...], "val": [...], "test": [...]}
+bank.answers[:, split["test"]]                                   # [195, ~100]: 1 yes, 0 no, NaN unknown
+```
 
-## Countries data
+## Our models
 
-`experiments/data/countries.py` converts `data/processed_data/countries/` into the authors' format. A
-run builds it on first use, or you can build it with `uv run --group experiments python -m experiments.data.countries`.
+| | Prompt | Head | Trained on |
+|---|---|---|---|
+| explicit | `Country: Japan / Question: ... / Answer:` | `yes_prob` | each known (country, train question) cell |
+| implicit | the history's Q/A pairs, then the candidate | `yes_prob` or `regression` | `HistorySampler` examples (`experiments/histories.py`) |
+| sequence | same as implicit | `yes_prob` | the hidden country's actual answer, after a random history |
 
-- Unknown answers are left out per country, so `env.QidEnv` records real question ids. Upstream treats a
-  question's position as its id, which would be wrong here.
-- Answers are Yes/No. The Twenty Questions models were trained on No/Sometimes/Often/Yes, so on
-  countries their probabilities are renormalised over Yes and No only.
-- Countries questions are lopsided: the median target answer is shared by about 84% of countries.
-  Only about 0.8% of random trials count as medium (`proportion=0.5`) and about 0.015% as hard (`0.3`).
-  The filter redraws until a trial qualifies, so a hard trial takes about 7 s just to sample on a laptop.
+- `yes_prob` reads the Yes/No logits: P(yes) = sigmoid(logit Yes − logit No). For the implicit model it learns
+  P\*(yes | history, question), and IG = H_b(P(yes)), which is exact for 0/1 answers (Eq. 8).
+- `regression` is a linear layer on the last hidden state, IG = ln2 · sigmoid(·), trained with MSE (Eq. 9). It
+  can't predict target answers.
+- The explicit model predicts the 195 × question matrix once at eval (cached in its checkpoint folder), then
+  does exact Bayes.
+- The sequence model is the paper's approach in our setting: it learns P(answer | history, question) from
+  transcripts, and its elicitor (`elicitors/sequence.py`) scores a candidate by how much its simulated answers
+  reduce the entropy of the target predictions. That costs n_targets + n_candidates · (1 + 2 · n_targets)
+  forward passes per question asked, about 1,000 on the test split, against about 100 for the implicit model.
+- Backbones: `gpt2` (smoke tests), `llama1b` (iteration), `llama8b` (the baseline's LoRA settings).
 
-## Twenty Questions data
+Training examples are generated with exact targets, so there is no dataset file. To freeze a sample:
+`make data` writes `explicit_train.jsonl` and `implicit_train.jsonl` to `data/processed_data/countries/elicit/`:
 
-Its raw files aren't in git. Download them and build the data the same way `reproduce/slurm/setup.sh`
-does, then run `python scripts/generate_data.py --dataset twentyq` from `reproduce/`.
+```json
+{"country": 98, "history": [[340, 0], [556, 0], [71, 1], [266, 1], [132, 0], [214, 0]], "question": 195, "p_yes": 0.107, "info_gain": 0.340}
+```
+
+## The countries game
+
+Each trial hides one country, draws 5 target questions from the test split, and offers the rest as candidates.
+Methods choose the next question: `random`, `model_ig` (the elicitor's estimate), `oracle_ig` (exact, from the
+dataset).
+
+```
+python -m experiments.play elicitor=oracle n_trials=30          (row for 8 questions asked)
+   method  n_selected  n_consistent  identified  oracle_ig  true_rank  top1  accuracy
+   random           8        29.967         0.1      0.178     15.483   0.1      0.92
+oracle_ig           8         1.000         1.0      0.000      1.000   1.0      1.00
+```
+
+`n_consistent`: countries matching every answer. `oracle_ig`: true IG of the chosen question (selection
+quality, independent of the model's beliefs). `true_rank`, `top1`: the hidden country under the elicitor's
+posterior. `accuracy`, `nll`, `brier`, `ece2`: target predictions, defined in `reproduce/scripts/metrics.py`.
+
+To add an elicitor, subclass `Elicitor` (`experiments/elicitors/base.py`) and add `conf/elicitor/<name>.yaml`
+with its `_target_`. Implement `scores` (the IG estimate behind `model_ig`; it also receives the trial's
+targets, for elicitors that aim at them). Set `predicts_answers` and
+implement `p_yes` to get the target metrics. Set `has_posterior` and implement `log_posterior` to get
+`true_rank` and `top1`. The game skips the metrics an elicitor doesn't declare.
+
+To add a method, write a function that takes a `SelectionState` and returns a question id (the
+`QuestionSelector` protocol in `experiments/play.py`), and register it in `METHODS`.
+
+## The trial-based eval
+
+`experiments/run.py` hides an entity, draws 5 target and 20 candidate questions from its own questions, and
+lets each method ask questions one at a time, scoring the target predictions after each. It runs any
+`conf/model/` on any `conf/dataset/`, using the environment and scoring code in `reproduce/src/` unchanged.
+
+- Models: `gpt2` (testing), `base`, `metatrained`, `ict` (Llama-3.1-8B, adapters on Turing).
+- Methods: `random`, `info_gain`, `mcts` (language models only), `similarity`. Each is a `PaperSelector` in
+  `experiments/selectors.py`, registered in `SELECTORS`.
+- `proportion=0.5` / `0.3` keeps only medium / hard trials. On countries these are rare (0.8% and 0.015% of
+  draws), so sampling them is slow.
+- Countries are exported as Q/A text by `experiments/data/countries.py`, with real question ids
+  (`env.QidEnv`), since unknown answers are left out. The baseline models were trained on
+  No/Sometimes/Often/Yes, so on countries their probabilities are renormalised over Yes and No.
+- An 8B model took about 20 s per trial in the replication, almost all of it in `info_gain`.

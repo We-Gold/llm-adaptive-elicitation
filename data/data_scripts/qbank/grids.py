@@ -1,5 +1,3 @@
-"""Round-number thresholds and number formatting for threshold questions."""
-
 import math
 
 import pandas as pd
@@ -12,35 +10,37 @@ MEDIAN = 0.5
 # Round numbers on a log scale: 1, 2, 3, 5, 10, 20, 30, 50, ...
 ROUND_MANTISSAS = (1, 2, 3, 5)
 MIN_LOG_VALUE = 1e-9  # log grids start here when the data includes 0
+ROUNDING_DIGITS = 10  # removes float noise from linear grid steps (0.1 * 3 -> 0.3)
 
 LARGE_NUMBER_WORDS = ((1e12, "trillion"), (1e9, "billion"), (1e6, "million"))
 
 ABOVE, BELOW = "above", "below"
 
 
-def fmt_number(x: float) -> str:
-    """1e7 -> "10 million", 50000 -> "50,000", 0.5 -> "0.5"."""
+def fmt_number(number: float) -> str:
+    """Format a threshold for question text: 1e7 -> "10 million", 50000 -> "50,000", 0.5 -> "0.5"."""
     for size, word in LARGE_NUMBER_WORDS:
-        if abs(x) >= size:
-            return f"{x / size:g} {word}"
-    return f"{x:,.0f}" if x == int(x) else f"{x:g}"
+        if abs(number) >= size:
+            return f"{number / size:g} {word}"
+    return f"{number:,.0f}" if number == int(number) else f"{number:g}"
 
 
-def log_grid(lo: float, hi: float) -> list[float]:
-    """Round numbers (ROUND_MANTISSAS x 10^k) covering [lo, hi]."""
-    lo = max(lo, MIN_LOG_VALUE)
-    decades = range(math.floor(math.log10(lo)), math.ceil(math.log10(hi)) + 1)
-    return [m * 10**k for k in decades for m in ROUND_MANTISSAS]
+def log_grid(low: float, high: float) -> list[float]:
+    """List the round numbers (ROUND_MANTISSAS x 10^k) covering [low, high], as threshold candidates."""
+    low = max(low, MIN_LOG_VALUE)
+    decades = range(math.floor(math.log10(low)), math.ceil(math.log10(high)) + 1)
+    return [mantissa * 10**exponent for exponent in decades for mantissa in ROUND_MANTISSAS]
 
 
-def linear_grid(lo: float, hi: float, step: float) -> list[float]:
-    """Multiples of `step` covering [lo, hi]."""
-    return [round(step * k, 10) for k in range(math.floor(lo / step), math.ceil(hi / step) + 1)]
+def linear_grid(low: float, high: float, step: float) -> list[float]:
+    """List the multiples of `step` covering [low, high], as threshold candidates."""
+    multiples = range(math.floor(low / step), math.ceil(high / step) + 1)
+    return [round(step * multiple, ROUNDING_DIGITS) for multiple in multiples]
 
 
-def pick_thresholds(values: pd.Series, step: float | None = None, fixed=(),
-                    upper=UPPER_TAIL, lower=LOWER_TAIL) -> dict[float, str]:
-    """Round-number thresholds near the target shares, as {threshold: ABOVE or BELOW}.
+def pick_thresholds(values: pd.Series, step: float | None = None, fixed: tuple = (),
+                    upper: tuple = UPPER_TAIL, lower: tuple = LOWER_TAIL) -> dict[float, str]:
+    """Pick round-number thresholds near the target shares and return them as {threshold: ABOVE or BELOW}.
 
     ABOVE thresholds are for "more than x?" questions (upper tail), BELOW for
     "less than x?" (lower tail). `step` switches from a logarithmic to a
@@ -50,12 +50,15 @@ def pick_thresholds(values: pd.Series, step: float | None = None, fixed=(),
     values = values.dropna().astype(float)
     grid = linear_grid(values.min(), values.max(), step) if step else log_grid(values.min(), values.max())
 
-    # For each target share, the round number that comes closest to it.
+    # For each target share, pick the round number whose yes share comes closest to it
     picked = {}
     for target in upper:
         picked.setdefault(min(grid, key=lambda v: abs((values > v).mean() - target)), ABOVE)
     for target in lower:
         picked.setdefault(min(grid, key=lambda v: abs((values < v).mean() - target)), BELOW)
-    for x in fixed:
-        picked[x] = ABOVE if (values > x).mean() <= MEDIAN else BELOW
+
+    # Add the fixed thresholds on their minority side
+    for threshold in fixed:
+        share_above = (values > threshold).mean()
+        picked[threshold] = ABOVE if share_above <= MEDIAN else BELOW
     return dict(sorted(picked.items()))

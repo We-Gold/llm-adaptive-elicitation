@@ -1,0 +1,191 @@
+"""Run an experiment file from conf/experiment/: its steps in order here, or as dependent Slurm jobs.
+
+    uv run --group experiments python -m experiments.pipeline compare [--slurm] [--dry-run]
+
+An experiment file lists steps. Each step runs one program (train, play or eval) with Hydra settings, in its own
+folder outputs/<experiment>/<step>; a step with a sweep runs once per combination, in subfolders. Steps that
+already finished are skipped and unfinished training resumes, so rerunning an experiment picks up where it
+stopped.
+
+    shared:                  # settings for every step of a program
+      train: {backbone: llama1b, optim: {max_steps: 1000}}
+    slurm: {time: "08:00:00"}   # resources for every job (defaults in conf/slurm.yaml)
+    steps:
+      train_explicit: {run: train, task: explicit}
+      play_explicit: {run: play, elicitor: explicit, model_from: train_explicit}
+      eval_baselines: {run: eval, sweep: {model: [base, metatrained], seed: [0, 1]}}
+
+model_from points a play step at an earlier training step's model; with --slurm its job waits for that one.
+"""
+import argparse
+import itertools
+import json
+import shlex
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from omegaconf import DictConfig, OmegaConf
+
+from experiments.paths import ROOT
+
+EXPERIMENTS = ROOT / "conf" / "experiment"
+SLURM_DEFAULTS = ROOT / "conf" / "slurm.yaml"
+PROGRAMS = {"train": "experiments.train", "play": "experiments.play", "eval": "experiments.run"}
+STEP_KEYS = ("run", "model_from", "sweep", "slurm")   # step keys for the runner; the rest are Hydra settings
+
+
+@dataclass
+class Run:
+    """One program run of a step: its folder, Hydra settings and the runs it waits for."""
+    step: str
+    program: str
+    run_dir: Path      # relative to the repo root, so configs and logs stay valid on another machine
+    settings: list[str]
+    slurm: dict
+    after: list["Run"] = field(default_factory=list)
+    job_id: str | None = None
+
+    def command(self) -> list[str]:
+        """Return the command that runs it, writing into its folder."""
+        return [sys.executable, "-m", PROGRAMS[self.program], *self.settings, f"hydra.run.dir={self.run_dir}"]
+
+    def is_done(self) -> bool:
+        """Check whether an earlier attempt finished in its folder."""
+        info = ROOT / self.run_dir / "run_info.json"
+        return info.exists() and json.loads(info.read_text()).get("status") == "done"
+
+
+def hydra_value(value) -> str:
+    """Write a value as Hydra override syntax, quoting strings that Hydra would otherwise parse."""
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return str(value).lower()
+    if isinstance(value, (list, tuple)):
+        return "[" + ",".join(hydra_value(item) for item in value) + "]"
+    text = str(value)
+    return f"'{text}'" if any(char in text for char in " ,[]{}()='\":") else text
+
+
+def hydra_settings(settings: dict, prefix="") -> list[str]:
+    """Flatten nested settings into Hydra overrides: {optim: {lr: 1}} -> ["optim.lr=1"]."""
+    overrides = []
+    for key, value in settings.items():
+        if isinstance(value, dict):
+            overrides += hydra_settings(value, f"{prefix}{key}.")
+        else:
+            overrides.append(f"{prefix}{key}={hydra_value(value)}")
+    return overrides
+
+
+def sweep_points(sweep: dict) -> list[dict]:
+    """Expand {key: [values]} into every combination, or [{}] without a sweep."""
+    keys = list(sweep)
+    return [dict(zip(keys, values)) for values in itertools.product(*(sweep[key] for key in keys))]
+
+
+def point_name(point: dict) -> str:
+    """Name a sweep point's folder, e.g. model-base_seed-0."""
+    return "_".join(f"{key}-{value}" for key, value in point.items())
+
+
+def plan(name: str, experiment: DictConfig, out_root=Path("outputs")) -> list[Run]:
+    """Turn an experiment file into runs, in step order, each knowing the runs it depends on."""
+    spec = OmegaConf.to_container(experiment, resolve=True)
+    shared, slurm = spec.get("shared") or {}, {**OmegaConf.to_container(OmegaConf.load(SLURM_DEFAULTS)),
+                                                **(spec.get("slurm") or {})}
+    runs_by_step: dict[str, list[Run]] = {}
+    for step, settings in spec["steps"].items():
+        program = settings.get("run")
+        if program not in PROGRAMS:
+            raise ValueError(f"step {step}: run must be one of {list(PROGRAMS)}, not {program!r}")
+
+        # Combine the program's shared settings with the step's own, tagging every run with the experiment
+        step_settings = {key: value for key, value in settings.items() if key not in STEP_KEYS}
+        base = [*hydra_settings(shared.get(program) or {}), *hydra_settings(step_settings), f"experiment_name={name}"]
+
+        # Point a play step at the model trained by an earlier step
+        after = []
+        if "model_from" in settings:
+            source = runs_by_step.get(settings["model_from"])
+            if source is None or source[0].program != "train":
+                raise ValueError(f"step {step}: model_from must name an earlier train step")
+            if len(source) != 1:
+                raise ValueError(f"step {step}: model_from can't point at a swept step")
+            base.append(f"elicitor.run_dir={source[0].run_dir}")
+            after = source
+
+        # Make one run per sweep point, each in its own folder
+        points = sweep_points(settings.get("sweep") or {})
+        runs_by_step[step] = [
+            Run(step, program, out_root / name / step / point_name(point) if point else out_root / name / step,
+                base + hydra_settings(point), {**slurm, **(settings.get("slurm") or {})}, after)
+            for point in points]
+    return [run for runs in runs_by_step.values() for run in runs]
+
+
+def sbatch_command(run: Run, name: str) -> list[str]:
+    """Build the sbatch call that runs it as a Slurm job, after the jobs it depends on succeed."""
+    resources = run.slurm
+    log = Path("logs") / name / run.run_dir.relative_to(Path("outputs") / name).as_posix().replace("/", "_")
+    options = [f"--job-name={name}-{run.step}", f"--output={log}-%j.out", f"--chdir={ROOT}",
+               f"--partition={resources['partition']}", f"--cpus-per-task={resources['cpus']}", f"--mem={resources['mem']}", f"--time={resources['time']}",
+               f"--export=ALL,{resources['env']}"]
+    if resources.get("account"):
+        options.append(f"--account={resources['account']}")
+    if resources.get("gpus"):
+        options.append(f"--gres=gpu:{resources['gpus']}")
+        if resources.get("constraint"):
+            options.append(f"--constraint={resources['constraint']}")
+    waiting_on = [dependency.job_id for dependency in run.after if dependency.job_id]
+    if waiting_on:
+        options.append(f"--dependency=afterok:{':'.join(waiting_on)}")
+    command = ["uv", "run", "--group", "experiments", "python", *run.command()[1:]]
+    return ["sbatch", "--parsable", *options, "--wrap", shlex.join(command)]
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Run an experiment file from conf/experiment/.")
+    parser.add_argument("experiment", help="file name in conf/experiment/, without .yaml")
+    parser.add_argument("--slurm", action="store_true", help="submit each run as a Slurm job instead")
+    parser.add_argument("--dry-run", action="store_true", help="print the commands without running them")
+    args = parser.parse_args()
+
+    # Read the experiment and plan its runs
+    path = EXPERIMENTS / f"{args.experiment}.yaml"
+    if not path.exists():
+        names = sorted(p.stem for p in EXPERIMENTS.glob("*.yaml"))
+        sys.exit(f"no experiment {path.relative_to(ROOT)}; choose from {names}")
+    runs = plan(args.experiment, OmegaConf.load(path))
+    if args.slurm:
+        (ROOT / "logs" / args.experiment).mkdir(parents=True, exist_ok=True)
+
+    # Run or submit each run in order, skipping those an earlier attempt finished
+    for run in runs:
+        label = run.run_dir
+        if run.is_done():
+            print(f"done already: {label}")
+            continue
+        command = sbatch_command(run, args.experiment) if args.slurm else run.command()
+        if args.dry_run:
+            run.job_id = f"<{label}>"   # stands in for the job id, so dependencies show
+            print(shlex.join(command))
+            continue
+        if args.slurm:
+            run.job_id = subprocess.run(command, check=True, capture_output=True, text=True).stdout.strip()
+            print(f"submitted {label} as job {run.job_id}")
+        else:
+            print(f"\n=== {label}", flush=True)
+            subprocess.run(command, check=True, cwd=ROOT)
+
+    # Say how to follow submitted jobs, or summarize the finished runs
+    if args.slurm and not args.dry_run:
+        print(f"\nlogs in logs/{args.experiment}/; `make jobs` shows progress, `scancel <job>` cancels one")
+    elif not args.dry_run:
+        subprocess.run([sys.executable, "-m", "experiments.index"], cwd=ROOT)
+
+
+if __name__ == "__main__":
+    main()

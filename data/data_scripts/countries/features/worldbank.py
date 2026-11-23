@@ -1,39 +1,38 @@
-"""World Bank features (wb_ columns), from data/raw_data/countries/worldbank/."""
-
 import json
 
 import pandas as pd
 
-from common import RAW_DIR
-from qbank.features import Source
+from common import WORLDBANK_DIR, WORLDBANK_METADATA
+from qbank.features import Source, SourceFeatures
 
-WB_DIR = RAW_DIR / "worldbank"
 PREFIX = "wb_"
-METADATA_FILE = "countries"  # every other file is one indicator
 METADATA_COLUMNS = ["region", "income_level", "lending_type", "capital", "latitude", "longitude"]
 
 
 class WorldBankSource(Source):
+    """World Bank metadata and indicator features (wb_ columns), from the raw World Bank files."""
+
     prefix = PREFIX
     key = "iso3"
 
-    def load(self) -> tuple[pd.DataFrame, dict]:
-        # Country metadata: region, income level, capital, coordinates.
-        meta = json.loads((WB_DIR / f"{METADATA_FILE}.json").read_text())["rows"]
-        df = pd.DataFrame(meta).set_index("iso3")[METADATA_COLUMNS]
-        df[["latitude", "longitude"]] = df[["latitude", "longitude"]].apply(pd.to_numeric, errors="coerce")
-        df = df.add_prefix(PREFIX)
-        descriptions = {c: f"World Bank country metadata: {c.removeprefix(PREFIX).replace('_', ' ')}"
-                        for c in df.columns}
+    def load(self) -> SourceFeatures:
+        # Load the country metadata: region, income level, capital, coordinates
+        metadata = json.loads((WORLDBANK_DIR / f"{WORLDBANK_METADATA}.json").read_text())["rows"]
+        table = pd.DataFrame(metadata).set_index("iso3")[METADATA_COLUMNS]
+        table[["latitude", "longitude"]] = table[["latitude", "longitude"]].apply(pd.to_numeric, errors="coerce")
+        table = table.add_prefix(PREFIX)
+        descriptions = {column: f"World Bank country metadata: {column.removeprefix(PREFIX).replace('_', ' ')}"
+                        for column in table.columns}
 
-        # Indicators: one file each, holding the most recent value per country.
-        for path in sorted(WB_DIR.glob("*.json")):
-            if path.stem == METADATA_FILE:
+        # Add one column per indicator file, each holding the most recent value per country
+        for path in sorted(WORLDBANK_DIR.glob("*.json")):
+            if path.stem == WORLDBANK_METADATA:
                 continue
-            data = json.loads(path.read_text())
-            col = f"{PREFIX}{path.stem}"
-            df[col] = pd.Series({r["iso3"]: float(r["value"]) for r in data["rows"]})
-            descriptions[col] = f"World Bank: {data['indicator_name']} ({data['indicator']}), most recent year"
+            indicator = json.loads(path.read_text())
+            column = f"{PREFIX}{path.stem}"
+            table[column] = pd.Series({row["iso3"]: float(row["value"]) for row in indicator["rows"]})
+            descriptions[column] = (f"World Bank: {indicator['indicator_name']} ({indicator['indicator']}), "
+                                    "most recent year")
 
-        df.index.name = "iso3"
-        return df, descriptions
+        table.index.name = "iso3"
+        return SourceFeatures(table, descriptions)

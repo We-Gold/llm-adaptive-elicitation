@@ -1,0 +1,7 @@
+# A sequence model from a training run, choosing questions by target-directed EIG over simulated answers.
+# Costs n_targets + n_candidates * (1 + 2 * n_targets) forward passes per question asked.
+_target_: experiments.elicitors.sequence.SequenceElicitor
+name: sequence
+run_dir: ???        # training run folder: outputs/<date>/<time>_train_sequence_...
+checkpoint: best    # best | last | none
+batch_size: 64

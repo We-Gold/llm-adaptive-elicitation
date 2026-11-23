@@ -1,24 +1,22 @@
-"""Official language, currency, plug, government, legal system, voting and citizenship questions."""
-
 import re
 
 from qbank.families import Keyword, SetMembership, Single, known
 
-from .columns import FACTBOOK, WIKIDATA
+from .columns import FACTBOOK, WIKIDATA, AnswerFn
 from .parsing import LEADING_AGE, fb_number
 
-# Wikidata currency labels that read badly in "Does it use ...?".
+# Reword the Wikidata currency labels that read badly in "Does it use ...?"
 CURRENCY_LABELS = {
     "euro": "the euro", "United States dollar": "the US dollar", "rand": "the South African rand",
     "new shekel": "the Israeli new shekel", "yen": "the Japanese yen", "renminbi": "the Chinese yuan (renminbi)",
     "pound sterling": "the British pound",
 }
 
-# English dialects folded into the language ("British English" -> "English").
+# Fold English dialects into the language ("British English" -> "English") and skip sign languages
 ENGLISH = "English"
-SIGN_LANGUAGE = "Sign Language"  # sign languages are skipped
+SIGN_LANGUAGE = "Sign Language"
 
-# Keyword tests on the Factbook's government type and legal system.
+# Match these keywords in the Factbook's government type, legal system and suffrage
 MONARCHY = r"monarch"
 FEDERAL = r"federa(l|tion)"
 COMMON_LAW = r"common law"
@@ -31,7 +29,7 @@ COMMUNIST = r"communist"
 COMPULSORY = r"compulsory"
 STANDARD_VOTING_AGE = 18
 
-# Wikidata plug and socket labels -> IEC letter type.
+# Map Wikidata plug and socket labels to IEC letter types, and name each type
 PLUG_TYPES = {
     "NEMA 1-15": "A", "NEMA 5-15": "B", "Europlug": "C", "BS 546": "D", "Type E": "E", "Schuko": "F",
     "BS 1363": "G", "AC power plugs and sockets: British and related types": "G", "Type H": "H",
@@ -45,25 +43,27 @@ PLUG_NAMES = {
 }
 
 
-def starts_yes_no(column):
-    """Factbook "yes ..." / "no ..." fields; anything else is unknown."""
-    def answer(text):
-        m = re.match(r"(yes|no)\b", text.strip(), re.I)
-        return None if m is None else m.group(1).lower() == "yes"
+def starts_yes_no(column: str) -> AnswerFn:
+    """Build an answer function reading Factbook "yes ..." / "no ..." fields, with anything else unknown."""
+    def answer(text: str) -> bool | None:
+        match = re.match(r"(yes|no)\b", text.strip(), re.I)
+        return None if match is None else match.group(1).lower() == "yes"
     return lambda bank: known(bank.table[column], answer).astype("boolean")
 
 
-def normalize_language(lang: str) -> str | None:
-    if SIGN_LANGUAGE in lang:
+def normalize_language(language: str) -> str | None:
+    """Fold English dialects into English and drop sign languages."""
+    if SIGN_LANGUAGE in language:
         return None
-    return ENGLISH if lang.endswith(f" {ENGLISH}") else lang
+    return ENGLISH if language.endswith(f" {ENGLISH}") else language
 
 
+# Collect the language, currency, government, legal system, plug, voting and citizenship questions
 FAMILIES = [
     SetMembership("official_language", "wd_official_language", WIKIDATA, "Is {v} an official language?",
                   normalize=normalize_language),
     SetMembership("currency", "wd_currency", WIKIDATA, "Does it use {v}?",
-                  label=lambda cur: CURRENCY_LABELS.get(cur, f"the {cur}")),
+                  label=lambda currency: CURRENCY_LABELS.get(currency, f"the {currency}")),
     Keyword("monarchy", "Is it a monarchy?", "government", FACTBOOK, "fb_government_type", MONARCHY),
     Keyword("federal", "Does it have a federal system of government?", "government", FACTBOOK,
             "fb_government_type", FEDERAL),

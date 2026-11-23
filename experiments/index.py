@@ -1,51 +1,57 @@
-"""Rebuild runs.csv, one row per run and method, from every run folder under outputs/ and multirun/.
-
-    python -m experiments.index
-
-Rebuilt from scratch each time, so parallel Slurm jobs and folders copied back from Turing never conflict.
-"""
 import json
+from pathlib import Path
 
 import pandas as pd
 
 from experiments.paths import ROOT
 
-INFO = ["started", "status", "model", "dataset", "proportion", "n_trials", "seed", "duration_s", "host", "gpu",
-        "git_commit", "git_dirty", "wandb_url", "error"]
-SHOWN = ["started", "status", "model", "dataset", "method", "proportion", "n_trials", "seed", "acc_start",
-         "accuracy", "ece2", "run"]
+INFO_COLUMNS = ["started", "status", "experiment", "kind", "model", "dataset", "proportion", "n_trials", "seed",
+                "duration_s", "host", "gpu", "git_commit", "git_dirty", "wandb_url", "error"]
+METRIC_COLUMNS = ["accuracy", "nll", "brier", "ece2", "n_consistent", "identified", "top1"]
+SHOWN_COLUMNS = ["started", "status", "experiment", "kind", "model", "dataset", "method", "n_trials", "seed",
+                 "acc_start", "accuracy", "ece2", "identified", "best_val_loss", "run"]
 
 
-def rows():
-    for info_file in sorted(p for d in ("outputs", "multirun") for p in (ROOT / d).rglob("run_info.json")):
-        run_dir = info_file.parent
-        info = json.loads(info_file.read_text())
-        base = {k: info.get(k) for k in INFO} | {"run": str(run_dir.relative_to(ROOT))}
-        base["git_commit"] = (base["git_commit"] or "")[:7]
-        metrics = run_dir / "metrics.csv"
-        if not metrics.exists():
-            yield base
-            continue
-        table = pd.read_csv(metrics)
-        for method, steps in table.groupby("method", sort=False):
-            first, last = steps.iloc[0], steps.iloc[-1]
-            yield base | {"method": method, "questions": int(last.n_selected), "acc_start": first.accuracy,
-                          "accuracy": last.accuracy, "nll": last.nll, "brier": last.brier, "ece2": last.ece2}
+def run_rows(run_dir: Path) -> list[dict]:
+    """Summarize one run folder as runs.csv rows: one per method for evaluations, one for training."""
+    info = json.loads((run_dir / "run_info.json").read_text())
+    base = {key: info.get(key) for key in INFO_COLUMNS} | {"run": str(run_dir.relative_to(ROOT))}
+    base["git_commit"] = (base["git_commit"] or "")[:7]
+
+    # Report a training run's best validation loss
+    if info.get("kind") == "train":
+        return [base | {"best_val_loss": info.get("best_val_loss"), "best_step": info.get("best_step")}]
+
+    # Report each evaluated method's metrics after the last question
+    metrics = run_dir / "metrics.csv"
+    if not metrics.exists():
+        return [base]
+    rows = []
+    for method, steps in pd.read_csv(metrics).groupby("method", sort=False):
+        first, last = steps.iloc[0], steps.iloc[-1]
+        rows.append(base | {"method": method, "questions": int(last.n_selected), "acc_start": first.get("accuracy"),
+                            **{column: last.get(column) for column in METRIC_COLUMNS}})
+    return rows
 
 
-def build():
-    df = pd.DataFrame(rows())
-    if df.empty:
-        print("no runs yet under outputs/ or multirun/")
-        return df
-    df = df.sort_values("started", ascending=False)
-    df.to_csv(ROOT / "runs.csv", index=False)
-    return df
+def build() -> pd.DataFrame:
+    """Rebuild runs.csv from every run folder under outputs/.
+
+    Rebuilt from scratch each time, so parallel Slurm jobs and folders copied back from Turing never conflict.
+    """
+    info_files = sorted((ROOT / "outputs").rglob("run_info.json"))
+    runs = pd.DataFrame([row for path in info_files for row in run_rows(path.parent)])
+    if runs.empty:
+        print("no runs yet under outputs/")
+        return runs
+    runs = runs.sort_values("started", ascending=False)
+    runs.to_csv(ROOT / "runs.csv", index=False)
+    return runs
 
 
 if __name__ == "__main__":
-    df = build()
-    if not df.empty:
+    runs = build()
+    if not runs.empty:
         with pd.option_context("display.width", 200, "display.max_columns", None, "display.max_colwidth", 60):
-            print(df[[c for c in SHOWN if c in df]].head(30).round(3).to_string(index=False))
-        print(f"\n{len(df)} rows; all columns in runs.csv")
+            print(runs[[c for c in SHOWN_COLUMNS if c in runs]].head(30).round(3).to_string(index=False))
+        print(f"\n{len(runs)} rows; all columns in runs.csv")

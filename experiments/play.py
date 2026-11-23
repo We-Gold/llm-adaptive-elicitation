@@ -1,0 +1,211 @@
+import json
+import random
+from dataclasses import asdict, dataclass
+from typing import Protocol
+
+import hydra
+import numpy as np
+import pandas as pd
+import torch
+from hydra.utils import instantiate
+from omegaconf import DictConfig, OmegaConf
+from tqdm import trange
+
+from experiments.bank import CountryBank
+from experiments.common import RunContext, run_experiment
+from experiments.elicitors import Elicitor, OracleElicitor
+from experiments.elicitors.base import History
+from experiments.infogain import info_gain, posterior
+from experiments.paper_metrics import paper_metrics
+
+# Clip predictions away from 0 and 1 before scoring, so one confident miss can't make the NLL infinite
+PROBABILITY_CLIP = 1e-6
+
+
+@dataclass
+class SelectionState:
+    """What a question selector may look at when choosing the next question."""
+    elicitor: Elicitor
+    oracle: OracleElicitor
+    history: History
+    candidates: list[int]
+    targets: list[int]
+    rng: random.Random
+
+
+class QuestionSelector(Protocol):
+    def __call__(self, state: SelectionState) -> int:
+        """Choose the next question, returning its index in state.candidates."""
+
+
+def random_choice(state: SelectionState) -> int:
+    """Choose a candidate uniformly at random."""
+    return state.rng.randrange(len(state.candidates))
+
+
+def model_ig(state: SelectionState) -> int:
+    """Choose the candidate the elicitor expects to be most informative."""
+    return int(torch.argmax(state.elicitor.scores(state.history, state.candidates, state.targets)))
+
+
+def oracle_ig(state: SelectionState) -> int:
+    """Choose the candidate that is most informative under the dataset's own answers."""
+    return int(torch.argmax(state.oracle.scores(state.history, state.candidates, state.targets)))
+
+
+METHODS: dict[str, QuestionSelector] = {"random": random_choice, "model_ig": model_ig, "oracle_ig": oracle_ig}
+
+
+@dataclass
+class StepRecord:
+    """The state of one trial after n_selected questions."""
+    n_selected: int
+    n_consistent: int                # countries matching every answer so far
+    truth: list[int]                 # the hidden country's answers to the targets
+    true_logp: float | None = None   # log P(hidden country) under the elicitor's posterior
+    true_rank: float | None = None   # its rank there (1 = top; ties share the average rank)
+    p_yes: list | None = None        # the elicitor's P(yes) for each target
+    asked: int | None = None         # the question chosen next
+    oracle_ig: float | None = None   # its exact information gain: selection quality without the model's beliefs
+
+
+@dataclass
+class Game:
+    bank: CountryBank
+    elicitor: Elicitor
+    oracle: OracleElicitor
+    trial_length: int
+
+
+def tie_aware_rank(scores: torch.Tensor, index: int) -> float:
+    """Rank one entry among scores (1 = highest), giving tied entries the average of their ranks."""
+    n_higher = int((scores > scores[index]).sum())
+    n_tied = int((scores == scores[index]).sum())
+    return n_higher + (n_tied + 1) / 2
+
+
+def record_step(game: Game, country: int, history: History, targets: list[int], truth: list[int]) -> StepRecord:
+    """Record how many countries still fit the answers, and what the elicitor believes about the hidden one."""
+    consistent = posterior(game.bank.answers, history) > 0
+    record = StepRecord(n_selected=len(history), n_consistent=int(consistent.sum()), truth=truth)
+
+    # Locate the hidden country in the elicitor's posterior
+    if game.elicitor.has_posterior:
+        log_probs = game.elicitor.log_posterior(history)
+        record.true_logp = float(log_probs[country])
+        record.true_rank = tie_aware_rank(log_probs, country)
+
+    # Record the elicitor's predictions for the targets
+    if game.elicitor.predicts_answers:
+        record.p_yes = game.elicitor.p_yes(history, targets).tolist()
+    return record
+
+
+def play_trial(game: Game, select: QuestionSelector, country: int, candidates: list[int], targets: list[int],
+               rng: random.Random) -> list[StepRecord]:
+    """Ask the hidden country trial_length questions chosen by select, recording the game before each one."""
+    history, candidates, records = [], list(candidates), []
+    truth = [int(game.bank.answers[country, target]) for target in targets]
+    for _ in range(game.trial_length + 1):
+        record = record_step(game, country, history, targets, truth)
+        records.append(record)
+        if len(history) == game.trial_length or not candidates:
+            break
+
+        # Ask the chosen question and add the hidden country's answer to the history
+        state = SelectionState(game.elicitor, game.oracle, history, candidates, targets, rng)
+        question = candidates.pop(select(state))
+        record.asked = question
+        record.oracle_ig = float(info_gain(posterior(game.oracle.p_yes_matrix, history),
+                                           game.oracle.p_yes_matrix[:, [question]])[0])
+        history.append((question, int(game.bank.answers[country, question])))
+    return records
+
+
+def summarize(records: list[dict]) -> pd.DataFrame:
+    """Pool the trials into one row per method and number of questions asked."""
+    metrics = paper_metrics()
+    rows = []
+    for (method, n_selected), group in pd.DataFrame(records).groupby(["method", "n_selected"], sort=False):
+        row = {"method": method, "n_selected": n_selected, "n_trials": len(group),
+               "n_consistent": group.n_consistent.mean(), "identified": (group.n_consistent == 1).mean()}
+
+        # Average the selection quality and the hidden country's standing in the posterior
+        if group.oracle_ig.notna().any():
+            row["oracle_ig"] = group.oracle_ig.mean()
+        if group.true_rank.notna().any():
+            row.update(true_rank=group.true_rank.mean(), top1=(group.true_rank == 1).mean(),
+                       top5=(group.true_rank <= 5).mean(), true_logp=group.true_logp.mean())
+
+        # Score the target predictions with the shared metrics, as [Yes, No] probabilities
+        if group.p_yes.notna().all():
+            p_yes = np.clip(np.concatenate(group.p_yes.to_list()), PROBABILITY_CLIP, 1 - PROBABILITY_CLIP)
+            probs = np.stack([p_yes, 1 - p_yes], 1)
+            labels = 1 - np.concatenate(group.truth.to_list())   # index of the true answer: 0 Yes, 1 No
+            row.update(accuracy=metrics.accuracy(probs, labels), nll=metrics.nll(probs, labels),
+                       brier=metrics.brier(probs, labels), ece=metrics.ece(probs, labels),
+                       ece2=metrics.ece(probs, labels, p=2))
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def setup_game(cfg: DictConfig, device: str) -> tuple[Game, list[int]]:
+    """Build the game over the eval split's questions, returning it and those questions."""
+    bank = CountryBank.load()
+    questions = bank.split(**cfg.split)[cfg.eval_split]
+
+    # Prepare the elicitor under test, and the oracle that scores every method's choices
+    elicitor = instantiate(cfg.elicitor, device=device)
+    elicitor.setup(bank, questions)
+    oracle = OracleElicitor()
+    oracle.setup(bank, questions)
+    return Game(bank, elicitor, oracle, cfg.trial_length), questions
+
+
+def evaluate(run: RunContext) -> pd.DataFrame:
+    """Play n_trials games with every method on the same trials, writing results.jsonl and metrics.csv."""
+    cfg = run.cfg
+    unknown = set(cfg.methods) - METHODS.keys()
+    if unknown:
+        raise ValueError(f"unknown methods {unknown}; choose from {list(METHODS)}")
+    game, questions = setup_game(cfg, run.device)
+
+    # Visit the countries in a seeded order, one per trial
+    rng = random.Random(cfg.seed)
+    countries = list(range(game.bank.n_countries))
+    rng.shuffle(countries)
+
+    # Play each trial with every method, on the same targets and candidates
+    records = []
+    for trial in trange(cfg.n_trials):
+        country = countries[trial % len(countries)]
+        known = game.bank.known_questions(country, questions)
+        targets = rng.sample(known, cfg.n_targets)
+        candidates = [question for question in known if question not in targets]
+        trial_seed = rng.random()
+        for method in cfg.methods:
+            steps = play_trial(game, METHODS[method], country, candidates, targets, random.Random(trial_seed))
+            iso3 = game.bank.countries.index[country]
+            records += [{"trial": trial, "method": method, "country": iso3, **asdict(step)} for step in steps]
+
+    # Save every step, and the summary table
+    with open(run.run_dir / "results.jsonl", "w") as f:
+        for record in records:
+            f.write(json.dumps(record) + "\n")
+    table = summarize(records)
+    table.to_csv(run.run_dir / "metrics.csv", index=False)
+    with pd.option_context("display.width", 200, "display.max_columns", None):
+        print(table.round(3).to_string(index=False))
+    return table
+
+
+@hydra.main(version_base=None, config_path="../conf", config_name="play")
+def main(cfg: DictConfig) -> None:
+    fields = {"model": cfg.elicitor.name, "dataset": "countries", "methods": list(cfg.methods),
+              "n_trials": cfg.n_trials, "seed": cfg.seed, "trial_length": cfg.trial_length,
+              "split": OmegaConf.to_container(cfg.split), "eval_split": cfg.eval_split}
+    run_experiment(cfg, "play", fields, [cfg.elicitor.name, *cfg.methods], evaluate)
+
+
+if __name__ == "__main__":
+    main()

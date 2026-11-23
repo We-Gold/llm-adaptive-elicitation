@@ -1,22 +1,22 @@
-"""International organisation membership questions."""
-
 from dataclasses import dataclass
 
-from qbank.bank import QuestionBank
+import pandas as pd
+
+from qbank.bank import Question, QuestionBank
 from qbank.families import QuestionFamily, Single, contains
 
 from .columns import FACTBOOK, WIKIDATA
 from .parsing import fb_memberships
 
-# Factbook qualifiers that still mean full membership.
+# Count these Factbook qualifiers as full membership
 FB_MEMBER_QUALIFIERS = {None, "suspended", "temporarily suspended", "permanent", "temporary"}
 
-# Permanent Security Council seats are listed as "UN Security Council (permanent)".
+# Find permanent Security Council seats, listed as "UN Security Council (permanent)"
 UN_SECURITY_COUNCIL = "UN Security Council"
 PERMANENT = "permanent"
 
-# (id, name in the question, Wikidata label or None, Factbook abbreviation).
-# Only well-known organisations, so the questions stay answerable by people.
+# List organisations as (id, name in the question, Wikidata label or None, Factbook abbreviation). Keep only
+# well-known organisations so people can answer the questions
 ORGANIZATIONS = [
     ("eu", "the European Union", "European Union", "EU"),
     ("nato", "NATO", "NATO", "NATO"),
@@ -47,7 +47,7 @@ ORGANIZATIONS = [
     ("efta", "the European Free Trade Association", "European Free Trade Association", "EFTA"),
     ("osce", "the OSCE", "Organization for Security and Co-operation in Europe", "OSCE"),
     ("wto", "the World Trade Organization", "World Trade Organization", "WTO"),
-    # Wikidata's member lists for these are mostly empty: Factbook only.
+    # Use the Factbook only for these, since Wikidata's member lists are mostly empty
     ("pacific_islands_forum", "the Pacific Islands Forum", None, "PIF"),
     ("gcc", "the Gulf Cooperation Council", None, "GCC"),
     ("mercosur", "Mercosur", None, "Mercosur"),
@@ -58,8 +58,8 @@ ORGANIZATIONS = [
 ]
 
 
-def fb_participation(bank: QuestionBank):
-    """Each country's Factbook organisations, as {abbreviation: qualifier}."""
+def fb_participation(bank: QuestionBank) -> pd.Series:
+    """Parse each country's Factbook organisations into {abbreviation: qualifier} (None where unlisted)."""
     return bank.table["fb_international_organization_participation"].map(fb_memberships)
 
 
@@ -73,27 +73,31 @@ class Membership(QuestionFamily):
     fb_abbr: str
 
     def add_to(self, bank: QuestionBank) -> None:
-        # Factbook answer: listed as a full member (not observer, partner, ...).
-        id = f"member_{self.org}"
+        # Answer from the Factbook: yes if listed as a full member (not observer, partner, ...)
+        question_id = f"member_{self.org}"
         fb_answer = fb_participation(bank).map(
-            lambda m: None if m is None else self.fb_abbr in m and m[self.fb_abbr] in FB_MEMBER_QUALIFIERS)
+            lambda participation: None if participation is None else
+            self.fb_abbr in participation and participation[self.fb_abbr] in FB_MEMBER_QUALIFIERS)
         fb_rule = f"{self.fb_abbr!r} in fb participation (full member)"
 
-        # Both sources have gaps and stale entries, so use both where we can.
+        # Merge with Wikidata where it lists the organisation, since both sources have gaps and stale entries
         if self.wd_label is None:
             answers, source, rule = fb_answer, FACTBOOK, fb_rule
         else:
             wd_answer = contains(bank.sets("wd_member_of"), self.wd_label)
-            answers = bank.merge(id, {"wikidata": wd_answer, "factbook": fb_answer})
+            answers = bank.merge(question_id, {"wikidata": wd_answer, "factbook": fb_answer})
             source = f"{WIKIDATA} + {FACTBOOK} (agreeing)"
             rule = f"{self.wd_label!r} in wd_member_of and {fb_rule}"
-        bank.add(id, f"Is it a member of {self.display}?", "membership", source, rule, answers)
+        bank.add(Question(id=question_id, text=f"Is it a member of {self.display}?", group="membership",
+                          source=source, rule=rule, answers=answers))
 
 
+# Collect the international organisation membership questions
 FAMILIES = [Membership(*org) for org in ORGANIZATIONS] + [
-    # Permanent Security Council seats, from the Factbook's qualifier.
+    # Ask about permanent Security Council seats, from the Factbook's qualifier
     Single("unsc_permanent", "Is it a permanent member of the UN Security Council?", "membership", FACTBOOK,
            f"fb participation lists '{UN_SECURITY_COUNCIL} ({PERMANENT})'",
            lambda bank: fb_participation(bank).map(
-               lambda m: None if m is None else m.get(UN_SECURITY_COUNCIL) == PERMANENT)),
+               lambda participation: None if participation is None else
+               participation.get(UN_SECURITY_COUNCIL) == PERMANENT)),
 ]

@@ -1,15 +1,9 @@
-"""Exports, natural resources, farm products and trade partner questions, from Factbook lists.
-
-The lists are long-tailed, so each family asks only about a hand-picked set of
-recognisable items (crude oil, coffee, diamonds, ...) rather than every value.
-"""
-
 from qbank.families import Categories, SetMembership
 
 from .columns import FACTBOOK, mapped
 from .parsing import fb_list, top_partner
 
-# Top 5 exports by value (Factbook, from OEC trade data).
+# Ask about these top 5 exports by value (Factbook, from OEC trade data), with their wording
 EXPORTS = {
     "crude petroleum": "crude oil", "refined petroleum": "refined petroleum (fuel)", "natural gas": "natural gas",
     "gold": "gold", "diamonds": "diamonds", "garments": "clothing", "cars": "cars", "fish": "fish",
@@ -19,7 +13,7 @@ EXPORTS = {
     "cotton": "cotton", "bananas": "bananas", "tea": "tea", "aircraft": "aircraft", "electricity": "electricity",
 }
 
-# Natural resources (unranked lists). "oil" and "petroleum" are the same thing.
+# Ask about these natural resources (unranked lists), treating "oil" and "petroleum" as the same thing
 RESOURCES = {
     "petroleum": "oil (petroleum)", "oil": "oil (petroleum)", "natural gas": "natural gas", "coal": "coal",
     "gold": "gold", "diamonds": "diamonds", "uranium": "uranium", "copper": "copper", "iron ore": "iron ore",
@@ -28,7 +22,7 @@ RESOURCES = {
     "potash": "potash", "hydropower": "hydropower", "timber": "timber",
 }
 
-# Top 10 farm products by tonnage.
+# Ask about these top 10 farm products by tonnage
 FARM_PRODUCTS = {
     "rice": "rice", "wheat": "wheat", "maize": "maize (corn)", "potatoes": "potatoes", "sugarcane": "sugarcane",
     "sugar beets": "sugar beets", "bananas": "bananas", "cassava": "cassava", "coffee": "coffee",
@@ -37,10 +31,12 @@ FARM_PRODUCTS = {
     "cotton": "cotton", "pork": "pork", "rubber": "rubber",
 }
 
-# Factbook partner names -> wording inside a sentence.
+# Reword Factbook partner names for use inside a sentence
 PARTNERS = {"USA": "the United States", "UAE": "the United Arab Emirates", "UK": "the United Kingdom",
             "Netherlands": "the Netherlands"}
 
+# Ask about exports, natural resources, farm products and trade partners from Factbook lists. The lists
+# are long-tailed, so each family asks only about hand-picked recognisable items rather than every value
 FAMILIES = [
     SetMembership("export", "fb_exports_commodities", FACTBOOK, "Is {v} one of its top 5 exports?",
                   normalize=EXPORTS.get, split=fb_list, min_count=3, rule_note="top 5 exports by value"),

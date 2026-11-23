@@ -3,7 +3,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def resolve(path):
-    """Repo-relative path if it exists there, else unchanged (e.g. a Hugging Face Hub id)."""
+def resolve(path: str | Path) -> str:
+    """Resolve a path against the repo root if it exists there, else return it unchanged (e.g. a Hub id)."""
     local = ROOT / path
     return str(local) if local.exists() else path

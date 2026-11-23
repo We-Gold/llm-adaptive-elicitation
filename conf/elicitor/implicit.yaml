@@ -1,0 +1,6 @@
+# The implicit model from a training run: one forward pass per candidate per step.
+_target_: experiments.elicitors.implicit.ImplicitElicitor
+name: implicit
+run_dir: ???        # training run folder: outputs/<date>/<time>_train_implicit_...
+checkpoint: best    # best | last | none
+batch_size: 64

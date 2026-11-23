@@ -1,30 +1,20 @@
-"""Fetch raw country attributes from Wikidata for the 20 questions dataset.
-
-Runs one SPARQL query per property against the 195 countries pinned in
-data/curated_data/countries/country_list.csv (UN members + the two observer states) and saves each raw
-response under data/raw_data/countries/wikidata/. Every statement is kept along
-with its rank and start/end/point-in-time qualifiers, so choosing current
-values (latest population, active memberships, ...) is left to processing.
-
-Usage: uv run data/data_scripts/countries/fetch_wikidata.py [--only P30 P206 ...]
-"""
-
 import argparse
 import time
+from typing import NamedTuple
 
 import requests
 
-from common import RAW_DIR, USER_AGENT, load_countries
+from common import USER_AGENT, WIKIDATA_DIR, WIKIDATA_FLAG_COLORS, load_countries
 from qbank.fetch import RETRIES, RETRY_STATUSES, write_rows_json
 
-OUT_DIR = RAW_DIR / "wikidata"
 ENDPOINT = "https://query.wikidata.org/sparql"
 ENTITY_PREFIX = "http://www.wikidata.org/entity/"
 QUERY_TIMEOUT = 180  # seconds; large property queries are slow
 PAUSE = 1  # seconds between queries, to be polite to the public endpoint
+FIRST_BACKOFF_EXPONENT = 2  # wait 2^2 = 4 s after the first failure, doubling after that
 
-# property id -> (short name, value kind). "item" values get English labels,
-# "quantity" values also get their unit.
+# Map each property id to (short name, value kind). Fetch English labels for "item" values and units for
+# "quantity" values
 PROPERTIES = {
     "P31": ("instance_of", "item"),
     "P30": ("continent", "item"),
@@ -46,8 +36,7 @@ PROPERTIES = {
     "P1589": ("lowest_point", "item"),
     "P2046": ("area", "quantity"),
     "P1082": ("population", "quantity"),
-    # GDP per capita (P2132) is only set on a handful of countries; derive it
-    # from nominal GDP / population instead.
+    # Derive GDP per capita from nominal GDP / population, since P2132 is only set on a handful of countries
     "P2131": ("nominal_gdp", "quantity"),
     "P1081": ("human_development_index", "quantity"),
     "P2250": ("life_expectancy", "quantity"),
@@ -59,31 +48,41 @@ PROPERTIES = {
     "P297": ("iso2", "literal"),
 }
 
-# Extra constraints on ?value for properties that are too broad otherwise.
+# Constrain ?value for properties that are too broad otherwise
 VALUE_FILTERS = {
-    # "Language used" lists thousands of minor languages (PNG alone has ~800),
-    # which times out the endpoint. Keep only major languages, i.e. those with
-    # an ISO 639-1 two-letter code.
-    # (As a FILTER EXISTS; a plain triple pattern makes the planner time out.)
+    # Keep only major languages (those with an ISO 639-1 code): "language used" lists thousands of minor ones
+    # (PNG alone has ~800), which times out the endpoint. Use FILTER EXISTS, since a plain triple pattern
+    # makes the planner time out
     "P2936": "FILTER EXISTS { ?value wdt:P218 [] . }",
 }
 
-# Extra qualifiers to fetch (variable name -> qualifier property), with labels.
+# Fetch these extra qualifiers (variable name -> qualifier property), with labels
 EXTRA_QUALIFIERS = {
-    # Official languages include regional ones ("applies to part": Crimea,
-    # Wales, ...) and recognised minority languages ("object has role").
+    # Fetch the qualifiers that mark official languages as regional ("applies to part": Crimea, Wales, ...)
+    # or as recognised minority languages ("object has role")
     "P37": {"appliesToPart": "P518", "role": "P3831"},
 }
 
 
+class QueryJob(NamedTuple):
+    """One SPARQL query and the raw file name its rows are saved under."""
+
+    name: str
+    query: str
+
+
 def property_query(pid: str, kind: str, qids: list[str]) -> str:
-    values = " ".join(f"wd:{q}" for q in qids)
+    """Build the SPARQL query for every statement of one property, with rank, dates and extra qualifiers."""
+    values = " ".join(f"wd:{qid}" for qid in qids)
+
+    # Add optional clauses for the unit of quantities and any extra qualifiers
     unit = ""
     if kind == "quantity":
         unit = f"OPTIONAL {{ ?st psv:{pid}/wikibase:quantityUnit ?unit . }}"
     extra = EXTRA_QUALIFIERS.get(pid, {})
     extra_vars = "".join(f" ?{var} ?{var}Label" for var in extra)
-    extra_patterns = "\n  ".join(f"OPTIONAL {{ ?st pq:{q} ?{var} . }}" for var, q in extra.items())
+    extra_patterns = "\n  ".join(f"OPTIONAL {{ ?st pq:{qualifier} ?{var} . }}" for var, qualifier in extra.items())
+
     return f"""
 SELECT ?country ?value ?valueLabel ?unit ?unitLabel ?rank ?start ?end ?pointInTime{extra_vars} WHERE {{
   VALUES ?country {{ {values} }}
@@ -100,8 +99,8 @@ SELECT ?country ?value ?valueLabel ?unit ?unitLabel ?rank ?start ?end ?pointInTi
 
 
 def flag_colors_query(qids: list[str]) -> str:
-    # Flag colours live on the flag item (P163), not on the country itself.
-    values = " ".join(f"wd:{q}" for q in qids)
+    """Build the SPARQL query for flag colours, which live on the flag item (P163), not on the country."""
+    values = " ".join(f"wd:{qid}" for qid in qids)
     return f"""
 SELECT ?country ?flag ?flagLabel ?value ?valueLabel WHERE {{
   VALUES ?country {{ {values} }}
@@ -114,20 +113,21 @@ SELECT ?country ?flag ?flagLabel ?value ?valueLabel WHERE {{
 def run_query(session: requests.Session, query: str, retries: int = RETRIES) -> dict:
     """Run a SPARQL query, retrying rate limits, server errors and truncated responses."""
     for attempt in range(retries):
-        resp = session.get(ENDPOINT, params={"query": query, "format": "json"}, timeout=QUERY_TIMEOUT)
-        if resp.status_code == requests.codes.ok:
+        response = session.get(ENDPOINT, params={"query": query, "format": "json"}, timeout=QUERY_TIMEOUT)
+        if response.status_code == requests.codes.ok:
             try:
-                return resp.json()
+                return response.json()
             except requests.JSONDecodeError:
-                # A server-side timeout mid-stream yields truncated JSON.
+                # Retry truncated JSON, which a server-side timeout mid-stream produces
                 print("    truncated response")
-        elif resp.status_code not in RETRY_STATUSES:
-            resp.raise_for_status()
+        elif response.status_code not in RETRY_STATUSES:
+            response.raise_for_status()
 
-        # Wait as the server asks, or back off exponentially.
+        # Wait as the server asks, or back off exponentially
         if attempt < retries - 1:
-            wait = int(resp.headers.get("Retry-After", 2 ** (attempt + 2)))
-            print(f"    HTTP {resp.status_code}, retrying in {wait}s")
+            backoff = 2 ** (attempt + FIRST_BACKOFF_EXPONENT)
+            wait = int(response.headers.get("Retry-After", backoff))
+            print(f"    HTTP {response.status_code}, retrying in {wait}s")
             time.sleep(wait)
     raise RuntimeError(f"query failed after {retries} attempts")
 
@@ -146,32 +146,44 @@ def simplify(result: dict) -> list[dict]:
     return rows
 
 
+def build_jobs(qids: list[str], only: list[str] | None) -> list[QueryJob]:
+    """Build one query per property plus flag colours, keeping only those named in `only` if given."""
+    jobs = [
+        QueryJob(f"{pid}_{name}", property_query(pid, kind, qids))
+        for pid, (name, kind) in PROPERTIES.items()
+        if not only or pid in only
+    ]
+    if not only or WIKIDATA_FLAG_COLORS in only:
+        jobs.append(QueryJob(WIKIDATA_FLAG_COLORS, flag_colors_query(qids)))
+    return jobs
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--only", nargs="+", metavar="PID", help="fetch only these properties (or 'flag_colors')")
+    """Fetch raw country attributes from Wikidata, one SPARQL query per property, and save each response.
+
+    Every statement is kept along with its rank and start/end/point-in-time
+    qualifiers, so choosing current values (latest population, active
+    memberships, ...) is left to processing.
+    """
+    parser = argparse.ArgumentParser(description="Fetch raw country attributes from Wikidata.")
+    parser.add_argument("--only", nargs="+", metavar="PID",
+                        help=f"fetch only these properties (or '{WIKIDATA_FLAG_COLORS}')")
     args = parser.parse_args()
 
-    countries = load_countries()
-    qids = [c["qid"] for c in countries]
+    # Build the queries for the pinned countries
+    qids = [country["qid"] for country in load_countries()]
+    jobs = build_jobs(qids, args.only)
 
-    # One query per property (or only those given with --only), plus flag colours.
-    jobs = [
-        (f"{pid}_{name}", property_query(pid, kind, qids))
-        for pid, (name, kind) in PROPERTIES.items()
-        if not args.only or pid in args.only
-    ]
-    if not args.only or "flag_colors" in args.only:
-        jobs.append(("flag_colors", flag_colors_query(qids)))
-
-    # Run each query and save its rows unchanged.
+    # Run each query and save its rows unchanged, with a plain session since run_query does its own
+    # retrying (including truncated responses)
     session = requests.Session()
     session.headers["User-Agent"] = USER_AGENT
     for name, query in jobs:
         print(f"fetching {name} ...")
         rows = simplify(run_query(session, query))
-        covered = {r["country"] for r in rows if "value" in r}
+        covered = {row["country"] for row in rows if "value" in row}
         print(f"    {len(rows)} rows, {len(covered)}/{len(qids)} countries have a value")
-        write_rows_json(OUT_DIR / f"{name}.json", {"endpoint": ENDPOINT, "query": query}, rows)
+        write_rows_json(WIKIDATA_DIR / f"{name}.json", {"endpoint": ENDPOINT, "query": query}, rows)
         time.sleep(PAUSE)
 
 

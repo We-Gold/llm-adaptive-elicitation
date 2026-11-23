@@ -1,15 +1,7 @@
-# @package _global_
-# Fig 4: gain of EIG and MCTS over random on all / medium / hard targets. Run with -m.
-defaults:
-  - override /model: metatrained
-  - override /dataset: twentyq_noobj
+# Fig 4 replication: gain of EIG and MCTS over random for the meta-trained model, on all / medium / hard targets.
+shared:
+  eval: {model: metatrained, dataset: twentyq_noobj, methods: [random, info_gain, mcts], trial_length: 5,
+         n_trials: 50}
 
-methods: [random, info_gain, mcts]
-trial_length: 5
-n_trials: 50
-
-hydra:
-  sweeper:
-    params:
-      proportion: null,0.5,0.3
-      seed: 100,101,102
+steps:
+  eval: {run: eval, sweep: {proportion: [null, 0.5, 0.3], seed: [100, 101, 102]}}

@@ -1,5 +1,3 @@
-"""Where each dataset's files live."""
-
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -19,12 +17,15 @@ class DatasetPaths:
 
     @property
     def raw(self) -> Path:
+        """Return the folder of untouched downloads."""
         return ROOT / "data" / "raw_data" / self.name
 
     @property
     def curated(self) -> Path:
+        """Return the folder of hand- or agent-made inputs."""
         return ROOT / "data" / "curated_data" / self.name
 
     @property
     def processed(self) -> Path:
+        """Return the folder the build scripts write their outputs to."""
         return ROOT / "data" / "processed_data" / self.name

@@ -1,60 +1,78 @@
-"""Fetch CIA World Factbook entries from the factbook/factbook.json mirror.
-
-Downloads one JSON file per country (named by FIPS/GEC code, see the fips
-column of data/curated_data/countries/country_list.csv) at a pinned commit of the repo, and saves them
-unchanged under data/raw_data/countries/factbook/. Palestine maps to two entries,
-West Bank (we) and Gaza Strip (gz).
-
-Usage: uv run data/data_scripts/countries/fetch_factbook.py
-"""
-
 import json
 import time
 
-from common import RAW_DIR, load_countries, make_session
+import requests
+
+from common import FACTBOOK_DIR, load_countries, make_session
 from qbank.fetch import REQUEST_TIMEOUT, now_utc
 
-OUT_DIR = RAW_DIR / "factbook"
 REPO = "factbook/factbook.json"
 BRANCH = "master"
 PAUSE = 0.1  # seconds between file downloads
 
 
-def main() -> None:
-    session = make_session()
+def latest_commit(session: requests.Session) -> str:
+    """Return the sha of the mirror's latest commit, so the whole snapshot comes from one commit."""
+    response = session.get(f"https://api.github.com/repos/{REPO}/commits/{BRANCH}", timeout=REQUEST_TIMEOUT)
+    response.raise_for_status()
+    return response.json()["sha"]
 
-    # Pin everything to one commit so the snapshot is consistent.
-    resp = session.get(f"https://api.github.com/repos/{REPO}/commits/{BRANCH}", timeout=REQUEST_TIMEOUT)
-    resp.raise_for_status()
-    sha = resp.json()["sha"]
-    # List the entry files at that commit.
-    resp = session.get(f"https://api.github.com/repos/{REPO}/git/trees/{sha}?recursive=1", timeout=REQUEST_TIMEOUT)
-    resp.raise_for_status()
-    # e.g. "europe/sz.json" -> "sz"; skips meta/ and the top-level docs
-    paths = {
-        p.split("/")[1].removesuffix(".json"): p
-        for p in (item["path"] for item in resp.json()["tree"])
-        if p.count("/") == 1 and p.endswith(".json") and not p.startswith("meta/")
+
+def entry_paths(session: requests.Session, commit: str) -> dict[str, str]:
+    """List the country entry files at a commit as {code: path}, e.g. "sz" -> "europe/sz.json".
+
+    Skips meta/ and the top-level docs.
+    """
+    response = session.get(f"https://api.github.com/repos/{REPO}/git/trees/{commit}?recursive=1",
+                           timeout=REQUEST_TIMEOUT)
+    response.raise_for_status()
+    return {
+        path.split("/")[1].removesuffix(".json"): path
+        for path in (item["path"] for item in response.json()["tree"])
+        if path.count("/") == 1 and path.endswith(".json") and not path.startswith("meta/")
     }
-    print(f"commit {sha[:10]}, {len(paths)} factbook entries")
 
-    # Download each country's entry (two for Palestine).
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+
+def download_entries(session: requests.Session, commit: str, paths: dict[str, str]) -> list[dict]:
+    """Download and save each country's entry unchanged (two for Palestine), returning an index of the files."""
+    FACTBOOK_DIR.mkdir(parents=True, exist_ok=True)
     index = []
     for country in load_countries():
         for code in country["fips"].split():
             path = paths[code]
-            resp = session.get(f"https://raw.githubusercontent.com/{REPO}/{sha}/{path}", timeout=REQUEST_TIMEOUT)
-            resp.raise_for_status()
-            json.loads(resp.content)  # fail loudly on a bad download
-            (OUT_DIR / f"{code}.json").write_bytes(resp.content)
+            response = session.get(f"https://raw.githubusercontent.com/{REPO}/{commit}/{path}",
+                                   timeout=REQUEST_TIMEOUT)
+            response.raise_for_status()
+
+            # Fail loudly on a bad download, then save the bytes as they came
+            json.loads(response.content)
+            (FACTBOOK_DIR / f"{code}.json").write_bytes(response.content)
             index.append({"iso3": country["iso3"], "fips": code, "path": path})
             time.sleep(PAUSE)
+    return index
+
+
+def main() -> None:
+    """Fetch CIA World Factbook entries from the factbook/factbook.json mirror and save them unchanged.
+
+    Downloads one JSON file per country (named by its FIPS/GEC code, the fips
+    column of the country list) at a pinned commit of the repo. Palestine maps
+    to two entries, West Bank (we) and Gaza Strip (gz).
+    """
+    session = make_session()
+
+    # Pin everything to one commit and list its entry files
+    commit = latest_commit(session)
+    paths = entry_paths(session, commit)
+    print(f"commit {commit[:10]}, {len(paths)} factbook entries")
+
+    # Download each country's entry
+    index = download_entries(session, commit, paths)
     print(f"saved {len(index)} entries")
 
-    # Record which commit and files the snapshot came from.
-    meta = {"fetched_at": now_utc(), "repo": REPO, "commit": sha, "entries": index}
-    (OUT_DIR / "_index.json").write_text(json.dumps(meta, indent=1) + "\n")
+    # Record which commit and files the snapshot came from
+    meta = {"fetched_at": now_utc(), "repo": REPO, "commit": commit, "entries": index}
+    (FACTBOOK_DIR / "_index.json").write_text(json.dumps(meta, indent=1) + "\n")
 
 
 if __name__ == "__main__":

@@ -77,31 +77,33 @@ def _(mo, pd):
 
 @app.cell
 def _(ENTROPY_CLIP, UNKNOWN_P_YES, answers, np):
-    def binary_entropy(p):
-        p = np.clip(p, ENTROPY_CLIP, 1 - ENTROPY_CLIP)
-        return -(p * np.log2(p) + (1 - p) * np.log2(1 - p))
+    def binary_entropy(probability):
+        """Compute H(p) in bits, clipping p so log2 stays finite at 0 and 1."""
+        probability = np.clip(probability, ENTROPY_CLIP, 1 - ENTROPY_CLIP)
+        return -(probability * np.log2(probability) + (1 - probability) * np.log2(1 - probability))
 
 
-    def p_yes(eps):
-        """P(answer is yes | country) for every country x question."""
-        m = answers.to_numpy(dtype=float)
-        return np.where(np.isnan(m), UNKNOWN_P_YES, np.where(m == 1, 1 - eps, eps))
+    def p_yes(error_rate):
+        """Return P(answer is yes | country) for every country x question, given the answer error rate."""
+        answer_matrix = answers.to_numpy(dtype=float)
+        noisy = np.where(answer_matrix == 1, 1 - error_rate, error_rate)
+        return np.where(np.isnan(answer_matrix), UNKNOWN_P_YES, noisy)
 
 
-    def posterior(asked, eps):
+    def posterior(asked, error_rate):
         """Beliefs over countries after (question id, answered yes?) pairs, or None if nothing fits."""
-        p = p_yes(eps)
-        w = np.ones(len(answers))
+        p_yes_matrix = p_yes(error_rate)
+        beliefs = np.ones(len(answers))
         for qid, yes in asked:
-            col = p[:, answers.columns.get_loc(qid)]
-            w = w * (col if yes else 1 - col)
-        return w / w.sum() if w.sum() > 0 else None
+            column = p_yes_matrix[:, answers.columns.get_loc(qid)]
+            beliefs = beliefs * (column if yes else 1 - column)
+        return beliefs / beliefs.sum() if beliefs.sum() > 0 else None
 
 
-    def eig(w, eps):
-        """Expected information gain (bits) of every question under beliefs w."""
-        p = p_yes(eps)
-        return binary_entropy(w @ p) - w @ binary_entropy(p)
+    def eig(beliefs, error_rate):
+        """Expected information gain (bits) of every question under the beliefs."""
+        p_yes_matrix = p_yes(error_rate)
+        return binary_entropy(beliefs @ p_yes_matrix) - beliefs @ binary_entropy(p_yes_matrix)
 
     return eig, posterior
 
@@ -127,14 +129,14 @@ def _(MAX_ERROR_RATE, YES, mo):
             ("climate_tropical", YES), ("official_language_english", YES), ("drives_left", YES)],
     }
     preset = mo.ui.dropdown(list(presets), value="African, landlocked", label="Example")
-    eps = mo.ui.slider(0, MAX_ERROR_RATE, step=0.01, value=0.0, label="Answer error rate ε", show_value=True)
-    mo.hstack([preset, eps], justify="start", gap=2)
-    return eps, preset, presets
+    error_rate = mo.ui.slider(0, MAX_ERROR_RATE, step=0.01, value=0.0, label="Answer error rate ε", show_value=True)
+    mo.hstack([preset, error_rate], justify="start", gap=2)
+    return error_rate, preset, presets
 
 
 @app.cell
 def _(EMPTY_SLOTS, NO, YES, mo, preset, presets, questions):
-    # One question / answer slot per example step, plus a few empty ones.
+    # Make one question / answer slot per example step, plus a few empty ones.
     question_options = dict(sorted(zip(questions.question, questions.index)))
     question_text = dict(zip(questions.index, questions.question))
     steps = presets[preset.value]
@@ -154,19 +156,18 @@ def _(EMPTY_SLOTS, NO, YES, mo, preset, presets, questions):
 
 
 @app.cell
-def _(PLAUSIBLE, YES, eps, mo, names, np, pd, pickers, posterior, replies):
+def _(PLAUSIBLE, YES, error_rate, mo, names, np, pd, pickers, posterior, replies):
     # Beliefs after the chosen questions.
     asked = [(qid, reply == YES) for qid, reply in zip(pickers.value, replies.value) if qid]
-    w = posterior(asked, eps.value)
-    mo.stop(w is None, mo.callout(mo.md("**No country matches these answers.** Try ε > 0."), kind="warn"))
+    beliefs = posterior(asked, error_rate.value)
+    mo.stop(beliefs is None, mo.callout(mo.md("**No country matches these answers.** Try ε > 0."), kind="warn"))
 
     # Countries that are still plausible, most likely first.
-    possible = pd.DataFrame({"country": names.values, "probability": w}, index=names.index)
+    possible = pd.DataFrame({"country": names.values, "probability": beliefs}, index=names.index)
     possible = possible[possible.probability > PLAUSIBLE].sort_values("probability", ascending=False)
-    entropy = float(-(w[w > 0] * np.log2(w[w > 0])).sum())
+    entropy = float(-(beliefs[beliefs > 0] * np.log2(beliefs[beliefs > 0])).sum())
 
-    # Summary numbers above the table.
-
+    # Show summary numbers above the table
     mo.vstack([
         mo.hstack([
             mo.stat(len(possible), label="countries still possible"),
@@ -176,7 +177,7 @@ def _(PLAUSIBLE, YES, eps, mo, names, np, pd, pickers, posterior, replies):
         ], justify="start", gap=2),
         mo.ui.table(possible.assign(probability=possible.probability.round(4)), selection=None, page_size=10),
     ])
-    return asked, w
+    return asked, beliefs
 
 
 @app.cell
@@ -188,17 +189,17 @@ def _(mo):
 
 
 @app.cell
-def _(PLAUSIBLE, TOP_QUESTIONS, UNKNOWN_P_YES, answers, asked, eig, eps, mo, pd, questions, w):
+def _(PLAUSIBLE, TOP_QUESTIONS, UNKNOWN_P_YES, answers, asked, eig, error_rate, mo, pd, questions, beliefs):
     # EIG of every question not asked yet.
-    gains = pd.Series(eig(w, eps.value), index=questions.index).drop([qid for qid, _ in asked])
+    gains = pd.Series(eig(beliefs, error_rate.value), index=questions.index).drop([qid for qid, _ in asked])
 
-    # How each question splits the plausible countries.
-    split = answers[w > PLAUSIBLE]
+    # Count how each question splits the plausible countries.
+    split = answers[beliefs > PLAUSIBLE]
     ranked = pd.DataFrame({
         "question": questions.question,
         "group": questions.group,
         "EIG (bits)": gains.round(3),
-        "P(yes)": pd.Series(w @ answers.fillna(UNKNOWN_P_YES).to_numpy(), index=questions.index).round(3),
+        "P(yes)": pd.Series(beliefs @ answers.fillna(UNKNOWN_P_YES).to_numpy(), index=questions.index).round(3),
         "yes": split.eq(1).sum(),
         "no": split.eq(0).sum(),
         "unknown": split.isna().sum(),
@@ -243,7 +244,7 @@ def _(
     YES,
     answers,
     eig,
-    eps,
+    error_rate,
     mo,
     names,
     np,
@@ -252,33 +253,33 @@ def _(
     questions,
     secret,
 ):
-    def play(target: str, eps: float) -> pd.DataFrame:
+    def play(target: str, error_rate: float) -> pd.DataFrame:
         """Greedy max-EIG game against `target`, one row per question."""
         rng = np.random.default_rng(SEED)
         asked, rows = [], []
-        w = posterior(asked, eps)
-        while w.max() < CONFIDENT and len(asked) < MAX_QUESTIONS:
+        beliefs = posterior(asked, error_rate)
+        while beliefs.max() < CONFIDENT and len(asked) < MAX_QUESTIONS:
             # Ask the most informative question left.
-            gains = pd.Series(eig(w, eps), index=questions.index).drop([qid for qid, _ in asked])
+            gains = pd.Series(eig(beliefs, error_rate), index=questions.index).drop([qid for qid, _ in asked])
             qid = gains.idxmax()
 
             # Answer it truthfully, or with a coin flip if the data has no answer.
             truth = answers.at[target, qid]
             yes = bool(rng.random() < 0.5) if pd.isna(truth) else bool(truth)
             asked.append((qid, yes))
-            w = posterior(asked, eps)
+            beliefs = posterior(asked, error_rate)
 
             rows.append({
                 "question": questions.at[qid, "question"],
                 "answer": YES if yes else NO,
                 "EIG (bits)": round(gains[qid], 3),
-                "countries left": int((w > PLAUSIBLE).sum()),
-                "top guess": f"{names.iloc[w.argmax()]} ({w.max():.0%})",
+                "countries left": int((beliefs > PLAUSIBLE).sum()),
+                "top guess": f"{names.iloc[beliefs.argmax()]} ({beliefs.max():.0%})",
             })
         return pd.DataFrame(rows, index=pd.RangeIndex(1, len(rows) + 1, name="step"))
 
 
-    game = play(secret.value, eps.value)
+    game = play(secret.value, error_rate.value)
     mo.ui.table(game, selection=None, page_size=MAX_QUESTIONS)
     return
 

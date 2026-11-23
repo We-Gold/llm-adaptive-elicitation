@@ -1,4 +1,4 @@
-{"fetched_at": "2026-10-30T14:35:37+00:00", "source": "https://api.worldbank.org/v2/country/all/indicator/SP.POP.TOTL", "indicator": "SP.POP.TOTL", "indicator_name": "Population, total", "rows": [
+{"fetched_at": "2026-11-12T15:27:08+00:00", "source": "https://api.worldbank.org/v2/country/all/indicator/SP.POP.TOTL", "indicator": "SP.POP.TOTL", "indicator_name": "Population, total", "rows": [
 {"iso3": "AFE", "year": "2025", "value": 788844284},
 {"iso3": "AFW", "year": "2025", "value": 532809933},
 {"iso3": "ARB", "year": "2025", "value": 503356133},

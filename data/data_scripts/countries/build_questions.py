@@ -21,7 +21,7 @@ import pandas as pd
 from common import CURATED_DIR, PROCESSED_DIR
 from qbank.bank import QuestionBank
 from qbank.families import AgentScored
-from questions import culture, flags, geography, memberships, numeric, regions
+from questions import culture, economy, flags, geography, memberships, numeric, regions
 
 FEATURES_CSV = "countries.csv"
 AGENT_SOURCE = "CIA Factbook text, scored by LLM agent"
@@ -31,6 +31,7 @@ FAMILIES = [
     *regions.FAMILIES,
     *geography.FAMILIES,
     *culture.FAMILIES,
+    *economy.FAMILIES,
     *flags.FAMILIES,
     *memberships.FAMILIES,
     AgentScored(CURATED_DIR / "agent_questions.csv", CURATED_DIR / "agent_answers.csv", AGENT_SOURCE),

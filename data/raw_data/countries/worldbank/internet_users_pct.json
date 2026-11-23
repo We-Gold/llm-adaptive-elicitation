@@ -1,4 +1,4 @@
-{"fetched_at": "2026-10-30T14:36:13+00:00", "source": "https://api.worldbank.org/v2/country/all/indicator/IT.NET.USER.ZS", "indicator": "IT.NET.USER.ZS", "indicator_name": "Individuals using the Internet (% of population)", "rows": [
+{"fetched_at": "2026-11-12T15:51:13+00:00", "source": "https://api.worldbank.org/v2/country/all/indicator/IT.NET.USER.ZS", "indicator": "IT.NET.USER.ZS", "indicator_name": "Individuals using the Internet (% of population)", "rows": [
 {"iso3": "AFE", "year": "2025", "value": 30.4},
 {"iso3": "AFW", "year": "2025", "value": 42.4},
 {"iso3": "EAS", "year": "2025", "value": 88.4},

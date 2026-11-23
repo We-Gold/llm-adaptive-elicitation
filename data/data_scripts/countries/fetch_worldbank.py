@@ -39,6 +39,15 @@ INDICATORS = {
     "ST.INT.ARVL": "tourist_arrivals",
 }
 
+# Indicators from other World Bank databases: code -> (short name, source id).
+# Worldwide Governance Indicators (source 3): Voice and Accountability, a
+# democracy proxy, with its standard error (for soft answers).
+WGI = 3
+OTHER_SOURCE_INDICATORS = {
+    "GOV_WGI_VA.EST": ("voice_accountability", WGI),
+    "GOV_WGI_VA.SE": ("voice_accountability_se", WGI),
+}
+
 
 def get_all_pages(session: requests.Session, url: str, params: dict) -> list[dict]:
     """The API returns [paging_info, records]; walk every page."""
@@ -82,10 +91,14 @@ def main() -> None:
     print(f"    {len(rows)} economies")
 
     # Indicators: the most recent non-empty value per economy.
-    for code, name in INDICATORS.items():
+    indicators = {code: (name, None) for code, name in INDICATORS.items()} | OTHER_SOURCE_INDICATORS
+    for code, (name, source) in indicators.items():
         print(f"fetching {code} ({name}) ...")
         url = f"{API}/country/all/indicator/{code}"
-        records = get_all_pages(session, url, {"mrnev": 1})  # mrnev = most recent non-empty value
+        params = {"mrnev": 1}  # mrnev = most recent non-empty value
+        if source is not None:
+            params["source"] = source
+        records = get_all_pages(session, url, params)
         rows = [
             {"iso3": r["countryiso3code"], "year": r["date"], "value": r["value"]}
             for r in records

@@ -1,4 +1,4 @@
-{"fetched_at": "2026-10-30T14:35:36+00:00", "source": "https://api.worldbank.org/v2/country/all/indicator/NY.GDP.PCAP.CD", "indicator": "NY.GDP.PCAP.CD", "indicator_name": "GDP per capita (current US$)", "rows": [
+{"fetched_at": "2026-11-12T15:25:03+00:00", "source": "https://api.worldbank.org/v2/country/all/indicator/NY.GDP.PCAP.CD", "indicator": "NY.GDP.PCAP.CD", "indicator_name": "GDP per capita (current US$)", "rows": [
 {"iso3": "AFE", "year": "2025", "value": 1722.38561960923},
 {"iso3": "AFW", "year": "2025", "value": 1600.05837434388},
 {"iso3": "ARB", "year": "2025", "value": 7544.41435641482},

@@ -1,4 +1,4 @@
-{"fetched_at": "2026-10-30T14:35:42+00:00", "source": "https://api.worldbank.org/v2/country/all/indicator/SP.POP.65UP.TO.ZS", "indicator": "SP.POP.65UP.TO.ZS", "indicator_name": "Population ages 65 and above (% of total population)", "rows": [
+{"fetched_at": "2026-11-12T15:46:45+00:00", "source": "https://api.worldbank.org/v2/country/all/indicator/SP.POP.65UP.TO.ZS", "indicator": "SP.POP.65UP.TO.ZS", "indicator_name": "Population ages 65 and above (% of total population)", "rows": [
 {"iso3": "AFE", "year": "2025", "value": 3.37692270557729},
 {"iso3": "AFW", "year": "2025", "value": 3.01808376159708},
 {"iso3": "ARB", "year": "2025", "value": 4.75013193673582},

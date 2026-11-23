@@ -53,7 +53,7 @@ value, reason), applied at the end of the build. The per-source code lives in
 
 `build_questions.py` turns the feature table into yes/no questions. The generators live in
 `data/data_scripts/countries/questions/`, one module per family (numeric thresholds, regions, geography,
-culture, flags, memberships, external inputs). Outputs:
+culture, economy, flags, memberships, external inputs). Outputs:
 
 - `data/processed_data/countries/questions.csv`: wording, group, source, the exact rule, and yes / no /
   unknown counts per question.
@@ -64,8 +64,9 @@ culture, flags, memberships, external inputs). Outputs:
 
 Numeric features get thresholds at round numbers near the median and the top / bottom 25%, 10%
 and 5%, so the bank mixes broad splits with narrow questions. Category and set features (regions,
-official languages, currencies, memberships, flag colours, land borders) get one question per
-value. Questions with fewer than 2 yes (or no) answers, and questions that duplicate or mirror an
+official languages, currencies, plug types, memberships, flag colours, land borders, trade partners)
+get one question per value. Long Factbook lists (top exports, natural resources, farm products) only
+get questions for a hand-picked set of recognisable items, listed in `questions/economy.py`. Questions with fewer than 2 yes (or no) answers, and questions that duplicate or mirror an
 earlier one, are dropped.
 
 Two hand-reviewed inputs in `data/curated_data/countries/` extend the scripted rules:

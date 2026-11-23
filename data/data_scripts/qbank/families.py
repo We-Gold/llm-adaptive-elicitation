@@ -11,13 +11,14 @@ answers, never "no", unless a family says otherwise.
 
 import re
 from abc import ABC, abstractmethod
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import pandas as pd
 
-from .bank import QuestionBank, slug
+from .bank import SEP, QuestionBank, slug
 from .grids import ABOVE, LOWER_TAIL, UPPER_TAIL, fmt_number, pick_thresholds
 
 Column = str | Callable[[pd.DataFrame], pd.Series]
@@ -106,11 +107,12 @@ class Thresholds(QuestionFamily):
 
         # One question per threshold, worded for its tail.
         for x, side in thresholds.items():
+            x_id = ("minus_" if x < 0 else "") + slug(f"{abs(x):g}")  # -25 -> "minus_25", 0.5 -> "0_5"
             if side == ABOVE:
-                bank.add(f"{self.id}_gt_{slug(f'{x:g}')}", self.above.format(x=self.fmt(x)), self.id,
+                bank.add(f"{self.id}_gt_{x_id}", self.above.format(x=self.fmt(x)), self.id,
                          self.source, f"{self.id} > {x:g}", known(values, lambda v: v > x))
             else:
-                bank.add(f"{self.id}_lt_{slug(f'{x:g}')}", self.below.format(x=self.fmt(x)), self.id,
+                bank.add(f"{self.id}_lt_{x_id}", self.below.format(x=self.fmt(x)), self.id,
                          self.source, f"{self.id} < {x:g}", known(values, lambda v: v < x))
 
 
@@ -141,23 +143,32 @@ class SetMembership(QuestionFamily):
 
     `normalize` maps raw values to the value asked about (None drops it), so
     shades can be grouped into colours or dialects into languages.
+    `split` turns a cell into its raw values, for lists not joined with "; "
+    (the Factbook's comma-separated lists). `min_count` skips values that
+    fewer entities have.
     """
 
     id: str
-    column: str
+    column: Column
     source: str
     text: str  # template with {v}
     label: Callable[[str], str] = str  # value -> wording
     normalize: Callable[[str], str | None] = str
     rule_note: str = ""  # appended to the rule, e.g. how values were normalized
+    split: Callable[[str], list[str]] = lambda cell: cell.split(SEP)
+    min_count: int = 0
+    column_name: str = ""  # for the rule text when `column` is a function
 
     def add_to(self, bank: QuestionBank) -> None:
-        sets = bank.sets(self.column).map(
-            lambda s: None if s is None else {v for v in map(self.normalize, s) if v is not None})
+        cells = resolve(bank.table, self.column)
+        sets = cells.map(lambda c: None if pd.isna(c) else
+                         {v for v in map(self.normalize, self.split(str(c))) if v is not None})
+        counts = Counter(v for s in sets.dropna() for v in s)
+        name = self.column if isinstance(self.column, str) else self.column_name
         note = f" ({self.rule_note})" if self.rule_note else ""
-        for value in sorted({v for s in sets.dropna() for v in s}):
+        for value in sorted(v for v, n in counts.items() if n >= self.min_count):
             bank.add(f"{self.id}_{slug(value)}", self.text.format(v=self.label(value)), self.id, self.source,
-                     f"{value!r} in {self.column}{note}", contains(sets, value))
+                     f"{value!r} in {name}{note}", contains(sets, value))
 
 
 @dataclass

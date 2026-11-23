@@ -1,4 +1,4 @@
-{"fetched_at": "2026-10-30T14:36:19+00:00", "source": "https://api.worldbank.org/v2/country/all/indicator/ST.INT.ARVL", "indicator": "ST.INT.ARVL", "indicator_name": "International tourism, number of arrivals", "rows": [
+{"fetched_at": "2026-11-12T15:53:30+00:00", "source": "https://api.worldbank.org/v2/country/all/indicator/ST.INT.ARVL", "indicator": "ST.INT.ARVL", "indicator_name": "International tourism, number of arrivals", "rows": [
 {"iso3": "AFE", "year": "2019", "value": 39826701.4025488},
 {"iso3": "AFW", "year": "2016", "value": 13150775.3380124},
 {"iso3": "ARB", "year": "2019", "value": 142447574.174804},

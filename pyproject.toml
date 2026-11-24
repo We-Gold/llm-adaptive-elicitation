@@ -9,7 +9,8 @@ dependencies = [
 ]
 
 [dependency-groups]
-# Pinned to the versions the reproduction trains with, so checkpoints load and score identically.
+# transformers and peft are pinned to the replication's versions, so its adapters load and score the same way;
+# torch is newer than the replication's 2.5.1, which can't run on Turing's Blackwell GPUs.
 experiments = [
     "adaptive-elicitation",
     "hydra-core>=1.3.2",
@@ -18,9 +19,9 @@ experiments = [
     "pytest>=8",
     "pyyaml>=6",
     "sentence-transformers>=3.3",
-    "torch==2.5.1",
+    "torch>=2.8,<2.10",  # 2.8+ supports Blackwell GPUs (sm_120) on Turing
     "transformers==4.46.2",
-    "wandb==0.18.6",  # imported by the authors' eval package via finetune.train
+    "wandb==0.18.6",  # imported by reproduce/src/eval through finetune.train
 ]
 
 [tool.uv.sources]

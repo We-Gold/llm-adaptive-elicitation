@@ -37,10 +37,13 @@ def git_commit() -> GitState:
 
 
 def wandb_available(wandb_cfg: DictConfig) -> bool:
-    """Check whether W&B is enabled and has credentials (or is told to log offline)."""
+    """Check whether W&B is enabled and this user has logged in; without a key, runs only log locally.
+
+    WANDB_MODE=offline (set for Slurm jobs) only changes where a logged-in user's runs go, not whether W&B is used.
+    """
     if not wandb_cfg.enabled or os.environ.get("WANDB_MODE") == "disabled":
         return False
-    if os.environ.get("WANDB_MODE") == "offline" or os.environ.get("WANDB_API_KEY"):
+    if os.environ.get("WANDB_API_KEY"):
         return True
 
     # Look for the key where `wandb login` stores it: ~/.netrc, or %USERPROFILE%\_netrc on Windows
@@ -127,11 +130,12 @@ class RunLog:
         """Plot every numeric column per group against questions asked, and save the run's files as an artifact."""
         import wandb
 
-        # Plot each metric against questions asked, one series per group
+        # Plot each metric against questions asked, one series per group (W&B globs only match suffixes, so each
+        # group's prefix gets its own definition)
         metrics = [column for column in table.select_dtypes("number").columns if column != step_col]
         self.wandb.define_metric("questions_asked")
-        for metric in metrics:
-            self.wandb.define_metric(f"*/{metric}", step_metric="questions_asked")
+        for group in table[group_col].unique():
+            self.wandb.define_metric(f"{group}/*", step_metric="questions_asked")
         for step, rows in table.groupby(step_col):
             values = {f"{row[group_col]}/{metric}": row[metric] for _, row in rows.iterrows() for metric in metrics}
             self.wandb.log({"questions_asked": step, **values})

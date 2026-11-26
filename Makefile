@@ -24,7 +24,7 @@ SHOW_HF_CACHE := $(UV) python -c "from huggingface_hub import constants; \
 
 .DEFAULT_GOAL := help
 .PHONY: help uv setup login-hf login-wandb info download-model test smoke data fetch-countries build-countries \
-	sample-examples experiment plan runs jobs wandb-sync turing-pull
+	sample-examples experiment plan runs play-live jobs wandb-sync turing-pull
 
 help: # list targets
 	@grep -E '^[a-z-]+:.*# ' $(firstword $(MAKEFILE_LIST)) | awk -F':.*# ' '{printf "  make %-18s %s\n", $$1, $$2}'
@@ -85,6 +85,9 @@ plan: # print what make experiment would run, without running it: make plan EXP=
 
 runs: # rebuild runs.csv from every run folder and show the latest
 	@$(PY).index
+
+play-live: # play the trained models in the browser, served from a Slurm GPU node: make play-live [HOURS=2]
+	@notebooks/serve.sh notebooks/play_live.py $(or $(HOURS),2) $(TURING)
 
 jobs: # your Slurm jobs, and the end of the newest log
 	@squeue -u $$USER

@@ -15,7 +15,7 @@ make              # list every target
 | `data/` | the countries dataset: raw downloads, curated inputs, build scripts, processed CSVs ([docs](docs/countries-dataset.md)) |
 | `experiments/`, `conf/` | our models, training, the countries game and the trial-based eval, configured with Hydra ([docs](docs/experiments.md)) |
 | `reproduce/` | the Wang et al. (2025) code, with our fixes and replication report |
-| `notebooks/` | marimo notebooks: `uv run marimo edit notebooks/countries_eig_demo.py` |
+| `notebooks/` | marimo notebooks: `uv run marimo edit notebooks/countries_eig_demo.py`; play against the trained models with `uv run --group experiments marimo run notebooks/play_live.py`; project run times from the measured runs with `uv run marimo run notebooks/inference_time_scaling.py` |
 | `tests/` | `make test` |
 
 ## Running experiments

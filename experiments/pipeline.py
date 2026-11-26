@@ -2,7 +2,7 @@
 
     uv run --group experiments python -m experiments.pipeline compare [--slurm] [--dry-run]
 
-An experiment file lists steps. Each step runs one program (train, play or eval) with Hydra settings, in its own
+An experiment file lists steps. Each step runs one program (train, play, context or eval) with Hydra settings, in its own
 folder outputs/<experiment>/<step>; a step with a sweep runs once per combination, in subfolders. Steps that
 already finished are skipped and unfinished training resumes, so rerunning an experiment picks up where it
 stopped.
@@ -32,7 +32,8 @@ from experiments.paths import ROOT
 
 EXPERIMENTS = ROOT / "conf" / "experiment"
 SLURM_DEFAULTS = ROOT / "conf" / "slurm.yaml"
-PROGRAMS = {"train": "experiments.train", "play": "experiments.play", "eval": "experiments.run"}
+PROGRAMS = {"train": "experiments.train", "play": "experiments.play", "context": "experiments.context",
+            "eval": "experiments.run"}
 STEP_KEYS = ("run", "model_from", "sweep", "slurm")   # step keys for the runner; the rest are Hydra settings
 
 

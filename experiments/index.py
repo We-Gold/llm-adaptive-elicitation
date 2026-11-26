@@ -41,7 +41,8 @@ def run_rows(run_dir: Path) -> list[dict]:
     for method, steps in pd.read_csv(metrics).groupby("method", sort=False):
         first, last = steps.iloc[0], steps.iloc[-1]
         method_cost = (costs.get("methods") or {}).get(method) or {}
-        rows.append(base | {"method": method, "questions": int(last.n_selected), "acc_start": first.get("accuracy"),
+        questions = last.get("n_selected", last.get("n_context"))   # context runs step by context length
+        rows.append(base | {"method": method, "questions": int(questions), "acc_start": first.get("accuracy"),
                             **{column: last.get(column) for column in METRIC_COLUMNS},
                             **{f"cost_{column}": method_cost.get(column) for column in METHOD_COST_COLUMNS}})
     return rows

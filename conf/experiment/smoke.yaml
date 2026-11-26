@@ -4,6 +4,7 @@ shared:
   train: {backbone: gpt2, optim: {max_steps: 20, batch_size: 8}, eval_every: 10, task: {n_val: 64},
           wandb: {enabled: false}}
   play: {n_trials: 2, trial_length: 3, methods: [random, model_ig], wandb: {enabled: false}}
+  context: {n_trials: 2, context_lengths: [0, 2], wandb: {enabled: false}}
   eval: {wandb: {enabled: false}}
 
 steps:
@@ -14,4 +15,7 @@ steps:
   play_implicit: {run: play, elicitor: implicit, model_from: train_implicit}
   play_sequence: {run: play, elicitor: sequence, model_from: train_sequence}
   play_oracle: {run: play, elicitor: oracle}
+  context_explicit: {run: context, elicitor: explicit, model_from: train_explicit}
+  context_implicit: {run: context, elicitor: implicit, model_from: train_implicit}
+  context_sequence: {run: context, elicitor: sequence, model_from: train_sequence}
   eval_gpt2: {run: eval, model: gpt2, dataset: countries, n_trials: 3}

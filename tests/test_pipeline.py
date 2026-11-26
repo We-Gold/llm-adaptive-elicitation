@@ -7,7 +7,7 @@ from omegaconf import OmegaConf
 from experiments.paths import ROOT
 from experiments.pipeline import EXPERIMENTS, hydra_settings, plan
 
-ENTRY_CONFIGS = {"train": "train", "play": "play", "eval": "config"}   # each program's config in conf/
+ENTRY_CONFIGS = {"train": "train", "play": "play", "context": "context", "eval": "config"}   # each program's config in conf/
 
 
 def test_settings_become_hydra_overrides():

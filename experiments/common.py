@@ -51,8 +51,10 @@ def load_run_config(run_dir: str | Path) -> DictConfig:
     return OmegaConf.load(path if path.exists() else run_dir / ".hydra" / "config.yaml")
 
 
-def run_experiment(cfg: DictConfig, kind: str, fields: dict, tags: list[str], body: ExperimentBody) -> None:
-    """Run body in this Hydra run's folder, saving its config and logging whether it succeeded."""
+def run_experiment(cfg: DictConfig, kind: str, fields: dict, tags: list[str], body: ExperimentBody,
+                   step_col="n_selected") -> None:
+    """Run body in this Hydra run's folder, saving its config and logging whether it succeeded. step_col is the
+    table's x axis in W&B."""
     # Locate the run folder and pick the device
     run_dir = Path(HydraConfig.get().runtime.output_dir)
     device = pick_device(cfg.device)
@@ -68,4 +70,4 @@ def run_experiment(cfg: DictConfig, kind: str, fields: dict, tags: list[str], bo
     except BaseException as error:
         log.finish(error=error)
         raise
-    log.finish(table)
+    log.finish(table, step_col=step_col)

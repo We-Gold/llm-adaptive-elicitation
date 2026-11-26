@@ -1,11 +1,12 @@
 # Experiments
 
-Three programs share one dataset (`experiments/bank.py`), one question split, and one run-folder layout:
+Four programs share one dataset (`experiments/bank.py`), one question split, and one run-folder layout:
 
 | Program | In an experiment file | Config |
 |---|---|---|
 | `experiments.train` | `run: train` | `conf/train.yaml` + `task/`, `backbone/`, `split/` |
 | `experiments.play` | `run: play` | `conf/play.yaml` + `elicitor/`, `split/` |
+| `experiments.context` | `run: context` | `conf/context.yaml` + `elicitor/`, `split/` |
 | `experiments.run` | `run: eval` | `conf/config.yaml` + `model/`, `dataset/` |
 
 All three include `conf/common/run.yaml` (seed, device, W&B, run folders).
@@ -29,8 +30,8 @@ steps:
 
 | Key | Meaning |
 |---|---|
-| `run` | `train`, `play` or `eval` |
-| `model_from` | an earlier train step whose model a play step uses; with Slurm, its job waits for that one |
+| `run` | `train`, `play`, `context` or `eval` |
+| `model_from` | an earlier train step whose model a play or context step uses; with Slurm, its job waits for that one |
 | `sweep` | run once per combination, in subfolders like `eval/model-base_seed-0/` |
 | `slurm` | this step's job resources |
 
@@ -42,7 +43,7 @@ misspelled setting fails there rather than in a job.
 | File | What it runs |
 |---|---|
 | `smoke.yaml` | every program on gpt2, a few steps and trials (`make smoke`) |
-| `compare.yaml` | explicit, implicit and sequence models on Llama-3.2-1B, then the game with each and the oracle |
+| `compare.yaml` | explicit, implicit and sequence models on Llama-3.2-1B, then the game with each and the oracle, and each by context length |
 | `fig4.yaml`, `fig5.yaml` | the replication's Twenty Questions evals |
 | `countries_transfer.yaml` | the Twenty Questions baseline models on countries |
 
@@ -127,6 +128,24 @@ implement `p_yes` to get the target metrics. Set `has_posterior` and implement `
 
 To add a method, write a function that takes a `SelectionState` and returns a question id (the
 `QuestionSelector` protocol in `experiments/play.py`), and register it in `METHODS`.
+
+## Context length
+
+In the game, the questions already asked are the method's own choices, so the number asked and how well they
+were chosen move together. `experiments.context` separates them: each trial builds one context of answered
+questions (`context_policy: random`, or `oracle` for greedy exact-IG choices), and at each length in
+`context_lengths` the elicitor scores every remaining candidate. The same seed gives every elicitor the same
+trials and contexts, so the `context_*` runs of one experiment compare row by row.
+
+```
+python -m experiments.context elicitor=implicit elicitor.run_dir=outputs/compare/train_implicit
+```
+
+`metrics.csv` has one row per `n_context`. Against the exact IG of the remaining candidates: `ig_ratio`, the
+share of the best question's IG the elicitor's choice gets (`random_ratio`: a random choice's); `regret`, best
+minus chosen IG in nats; `top1`, how often it picks a best question (both left out once one country remains and no question gains); `spearman`, the rank correlation of its
+scores with the exact IG. `accuracy`, `nll`, `brier` score its target predictions given the context. The implicit
+and sequence models trained on histories of up to 10 questions, so longer contexts test extrapolation.
 
 ## The trial-based eval
 

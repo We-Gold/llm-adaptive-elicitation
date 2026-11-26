@@ -178,7 +178,7 @@ def setup_game(cfg: DictConfig, device: str) -> tuple[Game, list[int]]:
     elicitor.setup(bank, questions)
     oracle = OracleElicitor()
     oracle.setup(bank, questions)
-    return Game(bank, elicitor, oracle, cfg.trial_length), questions
+    return Game(bank, elicitor, oracle, cfg.get("trial_length", 0)), questions
 
 
 def evaluate(run: RunContext) -> pd.DataFrame:

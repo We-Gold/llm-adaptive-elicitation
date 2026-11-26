@@ -1,9 +1,11 @@
 import hashlib
+import json
 
 import torch
 
 from experiments.bank import CountryBank
 from experiments.checkpoint import checkpoint_dir
+from experiments.costs import METER
 from experiments.elicitors.base import MatrixElicitor
 from experiments.elicitors.qa_model import explicit_prompt, load_trained
 
@@ -13,7 +15,8 @@ CACHE_KEY_LENGTH = 10
 
 class ExplicitElicitor(MatrixElicitor):
     """The explicit model f(country, question): predicts the whole country x question matrix once, then runs
-    exact Bayes over it. The matrix is cached in the checkpoint folder, keyed by the game's questions."""
+    exact Bayes over it. The matrix is cached in the checkpoint folder, keyed by the game's questions, with what
+    it cost to predict next to it, so a run that reuses it still reports that cost."""
 
     def __init__(self, name: str, run_dir: str, checkpoint="best", eps=0.0, batch_size=64, device="cpu"):
         super().__init__(name, eps)
@@ -24,12 +27,19 @@ class ExplicitElicitor(MatrixElicitor):
         # Reuse the predicted matrix if this checkpoint already scored these questions
         key = hashlib.sha1(str(sorted(questions)).encode()).hexdigest()[:CACHE_KEY_LENGTH]
         cache = checkpoint_dir(self.run_dir, self.checkpoint) / f"p_yes_{key}.pt"
+        cost_file = cache.with_suffix(".cost.json")
         if cache.exists():
             predicted = torch.load(cache)
+            cost = json.loads(cost_file.read_text()) if cost_file.exists() else {}
+            self.setup_cost = {**cost, "cached": True}
         else:
-            predicted = self._predict(bank, questions)
+            # Predict it, timing the model load too, and save its cost with it
+            with METER.measure() as cost:
+                predicted = self._predict(bank, questions)
             cache.parent.mkdir(parents=True, exist_ok=True)
             torch.save(predicted, cache)
+            cost_file.write_text(json.dumps(cost.as_dict()))
+            self.setup_cost = {**cost.as_dict(), "cached": False}
 
         # Fill the game's columns of the matrix, leaving other questions unknown
         p_yes_matrix = torch.full_like(bank.answers, float("nan"))

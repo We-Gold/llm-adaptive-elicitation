@@ -21,7 +21,8 @@ def _(mo):
 
     This notebook projects how long a countries play run takes with each elicitor as the
     dataset grows. It counts the LLM forward passes and padded tokens each elicitor needs,
-    then turns tokens into seconds with the throughput measured on an L40S.
+    then turns tokens into seconds with the throughput measured in the play runs under
+    `outputs/`: every play run records its passes, padded tokens and time in `run_info.json`.
 
     | elicitor | LLM passes | grows with |
     |---|---|---|
@@ -41,35 +42,146 @@ def _(mo):
 
 
 @app.cell
-def _():
-    # Measured baseline: 102 test questions, 195 countries, k = 5, 10 questions per trial, 100 trials,
-    # batches of 64 on an L40S. Totals are padded tokens over a whole run.
-    BASE_COUNTRIES = 195
-    BASE_QUESTIONS = 102
-    BASE_TARGETS = 5
-    BASE_TRIAL_LENGTH = 10
-    BASE_TRIALS = 100
-    KNOWN_FRACTION = 0.99  # share of questions with a known answer for a country (~101 of 102)
-    PLAY_METHODS = 3  # random, model IG, oracle IG: each records target predictions
+def _(pd):
+    import json
+    import re
+    from pathlib import Path
 
-    MEASURED_TOKENS = {"explicit": 0.51e6, "implicit": 10.55e6, "sequence": 115.2e6}
+    ROOT = Path(__file__).resolve().parent.parent
+    MODEL_NAMES = {"llama1b": "1B", "llama8b": "8B"}
+    ELICITORS = ["explicit", "implicit", "sequence"]
+
+    def config_value(text, pattern):
+        """Read one value from a saved config.yaml (OmegaConf's plain YAML), without needing a YAML parser."""
+        match = re.search(pattern, text, re.MULTILINE)
+        return match.group(1) if match else None
+
+    def measured_run(info_path):
+        """One finished play run's recorded costs, or None for runs from before costs were recorded."""
+        info = json.loads(info_path.read_text())
+        costs = info.get("costs")
+        if info.get("kind") != "play" or info.get("status") != "done" or not costs or info.get("model") not in ELICITORS:
+            return None
+
+        # Find the backbone through the training run the elicitor was loaded from
+        run_dir = info_path.parent
+        config = (run_dir / "config.yaml").read_text()
+        train_dir = config_value(config, r"^elicitor:\n(?:  .*\n)*?  run_dir: (\S+)")
+        backbone = config_value((ROOT / train_dir / "config.yaml").read_text(), r"^backbone:\n  name: (\S+)")
+
+        # Implicit scores every candidate at the first step, which counts the candidates per trial
+        steps = pd.read_csv(run_dir / "metrics.csv")
+        first = steps[(steps.method == "model_ig") & (steps.n_selected == 0)]
+        table, game = costs.get("elicitor_setup") or {}, costs["game"]
+        return {
+            "run": f"{run_dir.parent.name}/{run_dir.name}", "elicitor": info["model"],
+            "model": MODEL_NAMES.get(backbone, backbone), "gpu": info.get("gpu"), "started": info["started"],
+            "trials": info["n_trials"], "trial_length": info["trial_length"],
+            "targets": int(config_value(config, r"^n_targets: (\d+)")),
+            "setup_s": costs["setup"]["seconds"], "game_s": game["seconds"], "game_passes": game["passes"],
+            "game_tokens": game["padded_tokens"], "table_passes": table.get("passes"),
+            "table_tokens": table.get("padded_tokens"), "table_s": table.get("seconds"),
+            "table_cached": table.get("cached"),
+            "first_candidates": first.select_passes.mean() if info["model"] == "implicit" else None,
+        }
+
+    runs = pd.DataFrame([row for path in sorted((ROOT / "outputs").rglob("run_info.json"))
+                         if (row := measured_run(path)) is not None])
+    if not runs.empty:
+        runs = runs.sort_values("started", ascending=False, ignore_index=True)
+    return ELICITORS, runs
+
+
+@app.cell
+def _(mo, runs):
+    mo.stop(runs.empty, mo.md("**No play runs with recorded costs under `outputs/` yet.** Run `make experiment` first."))
+    gpu = mo.ui.dropdown(["latest run of each", *sorted(runs.gpu.dropna().unique())], value="latest run of each",
+                         label="Calibrate from runs on")
+    mo.vstack([
+        mo.md(f"""
+    ## Measured runs
+
+    Every finished play run that recorded its costs ({len(runs)} found). The projection takes, for each model and
+    elicitor, the latest run on the GPU chosen here, so runs on faster GPUs don't mix with slower ones.
+    """),
+        gpu,
+        runs[["run", "model", "elicitor", "gpu", "started", "setup_s", "game_s", "game_passes", "game_tokens",
+              "table_passes", "table_s"]],
+    ])
+    return (gpu,)
+
+
+@app.cell
+def _(ELICITORS, gpu, pd, runs):
+    BASE_COUNTRIES = 195  # countries in the dataset
+    PLAY_METHODS = 3  # random, model IG, oracle IG: each records target predictions
+    MODELS = sorted(runs.model.unique())
+
+    def pick(model, elicitor):
+        """The latest run of this model and elicitor, on the chosen GPU when there is one."""
+        rows = runs[(runs.model == model) & (runs.elicitor == elicitor)]
+        on_gpu = rows[rows.gpu == gpu.value]
+        rows = on_gpu if len(on_gpu) else rows
+        return rows.iloc[0] if len(rows) else None
+
+    picked = {(m, e): pick(m, e) for m in MODELS for e in ELICITORS}
+    found = [run for run in picked.values() if run is not None]
+
+    # The game's settings, and the dataset's size, from the runs
+    BASE_TRIALS, BASE_TRIAL_LENGTH, BASE_TARGETS = (int(found[0][key]) for key in ("trials", "trial_length", "targets"))
+    tables = [run for run in found if run.elicitor == "explicit"]
+    BASE_QUESTIONS = round(tables[0].table_passes / BASE_COUNTRIES) if tables else 102
+    candidates = [run.first_candidates for run in found if run.elicitor == "implicit"]
+    KNOWN_FRACTION = (sum(candidates) / len(candidates) + BASE_TARGETS) / BASE_QUESTIONS if candidates else 0.99
     EXPLICIT_PASSES = BASE_COUNTRIES * BASE_QUESTIONS
 
-    # Padded tokens per second, from each run's token total and measured time
-    THROUGHPUT = {
-        "1B": {"explicit": 27e3, "implicit": 50e3, "sequence": 58e3},
-        "8B": {"explicit": 9.2e3, "implicit": 10.3e3, "sequence": 9.8e3},
-    }
-    MODEL_LOAD_S = {"1B": 4.0, "8B": 8.0}
-    BAYES_S_PER_TRIAL = 0.03  # explicit's game loop at the baseline size, for all 3 methods
+    # Padded tokens over a whole run: the table for explicit, the game (all 3 methods) for the others. Tokens
+    # don't depend on the model, so average over the runs found
+    MEASURED_TOKENS = {"explicit": tables[0].table_tokens if tables else None}
+    for _e in ("implicit", "sequence"):
+        _totals = [run.game_tokens for run in found if run.elicitor == _e]
+        MEASURED_TOKENS[_e] = sum(_totals) / len(_totals) if _totals else None
 
-    # Measured game-loop seconds, to check the projection against
-    MEASURED_SECONDS = {
-        ("explicit", "1B"): 26, ("explicit", "8B"): 66,
-        ("implicit", "1B"): 224, ("implicit", "8B"): 987,
-        ("sequence", "1B"): 1978, ("sequence", "8B"): 11760,
-    }
-    ELICITORS = ["explicit", "implicit", "sequence"]
+    # Model load: the setup time of implicit and sequence runs, which do nothing else in setup
+    MODEL_LOAD_S = {}
+    for _m in MODELS:
+        _loads = [picked[(_m, e)].setup_s for e in ("implicit", "sequence") if picked[(_m, e)] is not None]
+        MODEL_LOAD_S[_m] = sum(_loads) / len(_loads) if _loads else 0.0
+
+    # Padded tokens per second. Explicit's comes from its table (time less the model load); a missing run borrows
+    # another elicitor's throughput for the same model
+    THROUGHPUT, sources = {}, []
+    for _m in MODELS:
+        THROUGHPUT[_m] = {}
+        for _e in ELICITORS:
+            _run = picked[(_m, _e)]
+            if _run is None:
+                continue
+            if _e == "explicit":
+                if _run.table_s:
+                    THROUGHPUT[_m][_e] = _run.table_tokens / max(_run.table_s - MODEL_LOAD_S[_m], 1e-9)
+            else:
+                THROUGHPUT[_m][_e] = _run.game_tokens / _run.game_s
+        for _e in ELICITORS:
+            _note = "measured"
+            if _e not in THROUGHPUT[_m]:
+                _donor = next(e for e in ("implicit", "sequence", "explicit") if e in THROUGHPUT[_m])
+                THROUGHPUT[_m][_e], _note = THROUGHPUT[_m][_donor], f"no run: borrowed from {_donor}"
+            _run = picked[(_m, _e)]
+            sources.append({"model": _m, "elicitor": _e, "run": None if _run is None else _run.run,
+                            "gpu": None if _run is None else _run.gpu,
+                            "tokens/s": round(THROUGHPUT[_m][_e]), "throughput": _note})
+
+    # Explicit's game loop is Bayes and exact IG: its time per trial at the measured size
+    BAYES_S_PER_TRIAL = tables[0].game_s / tables[0].trials if tables else 0.03
+
+    # Whole-run seconds (setup + game), to check the projection against; a cached table's time is added back
+    MEASURED_SECONDS = {}
+    for (_m, _e), _run in picked.items():
+        if _run is not None:
+            _table = _run.table_s if _run.table_cached and _run.table_s else 0
+            MEASURED_SECONDS[(_e, _m)] = _run.setup_s + _run.game_s + _table
+    throughput_sources = pd.DataFrame(sources)
     COLORS = ["#2a78d6", "#eb6834", "#1baf7a"]  # fixed categorical order: blue, orange, aqua
     return (
         BASE_COUNTRIES,
@@ -79,14 +191,15 @@ def _():
         BASE_TRIAL_LENGTH,
         BAYES_S_PER_TRIAL,
         COLORS,
-        ELICITORS,
         EXPLICIT_PASSES,
         KNOWN_FRACTION,
         MEASURED_SECONDS,
         MEASURED_TOKENS,
+        MODELS,
         MODEL_LOAD_S,
         PLAY_METHODS,
         THROUGHPUT,
+        throughput_sources,
     )
 
 
@@ -126,16 +239,19 @@ def _(
     EXPLICIT_PASSES,
     KNOWN_FRACTION,
     MEASURED_TOKENS,
+    mo,
     np,
     trial_counts,
 ):
     # Fit tokens-per-pass a + b*h to the implicit and sequence token totals
     _n = round(BASE_QUESTIONS * KNOWN_FRACTION) - BASE_TARGETS
+    mo.stop(None in (MEASURED_TOKENS["implicit"], MEASURED_TOKENS["sequence"]),
+            mo.md("**The fit needs a finished implicit and sequence run with recorded costs.**"))
     _rows = [trial_counts(e, _n, BASE_TARGETS, BASE_TRIAL_LENGTH) for e in ("implicit", "sequence")]
     _y = [MEASURED_TOKENS["implicit"] / BASE_TRIALS, MEASURED_TOKENS["sequence"] / BASE_TRIALS]
     TOKENS_BASE, TOKENS_PER_TURN = np.linalg.solve(np.array(_rows, float), _y)
     # Explicit prompts hold one country and one question, with no history
-    EXPLICIT_TOKENS_PER_PASS = MEASURED_TOKENS["explicit"] / EXPLICIT_PASSES
+    EXPLICIT_TOKENS_PER_PASS = (MEASURED_TOKENS["explicit"] or 0.51e6) / EXPLICIT_PASSES
     return EXPLICIT_TOKENS_PER_PASS, TOKENS_BASE, TOKENS_PER_TURN
 
 
@@ -185,15 +301,33 @@ def _(
 
 
 @app.cell
-def _(EXPLICIT_TOKENS_PER_PASS, TOKENS_BASE, TOKENS_PER_TURN, mo):
-    mo.md(f"""
+def _(
+    BASE_QUESTIONS,
+    BASE_TARGETS,
+    BASE_TRIALS,
+    BASE_TRIAL_LENGTH,
+    EXPLICIT_TOKENS_PER_PASS,
+    KNOWN_FRACTION,
+    TOKENS_BASE,
+    TOKENS_PER_TURN,
+    mo,
+    throughput_sources,
+):
+    mo.vstack([
+        mo.md(f"""
     ## Calibration
 
+    From the runs: {BASE_QUESTIONS} test questions ({KNOWN_FRACTION:.0%} with a known answer per
+    country), k = {BASE_TARGETS}, {BASE_TRIAL_LENGTH} questions per trial, {BASE_TRIALS} trials.
     Fitted prompt length: **{TOKENS_BASE:.1f} + {TOKENS_PER_TURN:.1f} × h** padded tokens after
     h answered questions (each question and answer adds about {TOKENS_PER_TURN:.0f} tokens).
     Explicit prompts average **{EXPLICIT_TOKENS_PER_PASS:.1f}** tokens.
-    The table checks the projection at the baseline size against the measured runs.
-    """)
+
+    Throughput used for each model and elicitor, and the run it came from:
+    """),
+        throughput_sources,
+        mo.md("The table below checks the projection at the measured size against those runs."),
+    ])
     return
 
 
@@ -206,18 +340,19 @@ def _(
     BASE_TRIAL_LENGTH,
     ELICITORS,
     MEASURED_SECONDS,
+    MODELS,
     duration,
     pd,
     project,
 ):
     _rows = []
-    for _model in ("1B", "8B"):
+    for _model in MODELS:
         for _e in ELICITORS:
             _p = project(_e, _model, BASE_COUNTRIES, BASE_QUESTIONS, BASE_TARGETS, BASE_TRIAL_LENGTH, BASE_TRIALS)
-            _m = MEASURED_SECONDS[(_e, _model)]
+            _m = MEASURED_SECONDS.get((_e, _model))
             _rows.append({"model": _model, "elicitor": _e, "passes": f"{_p['passes']:,}",
-                          "projected": duration(_p["total_s"]), "measured": duration(_m),
-                          "projected ÷ measured": round(_p["total_s"] / _m, 2)})
+                          "projected": duration(_p["total_s"]), "measured": duration(_m) if _m else "no run",
+                          "projected ÷ measured": round(_p["total_s"] / _m, 2) if _m else None})
     pd.DataFrame(_rows)
     return
 
@@ -235,8 +370,8 @@ def _(mo):
 
 
 @app.cell
-def _(BASE_TARGETS, BASE_TRIALS, BASE_TRIAL_LENGTH, mo):
-    model = mo.ui.dropdown(["1B", "8B"], value="8B", label="Model")
+def _(BASE_TARGETS, BASE_TRIALS, BASE_TRIAL_LENGTH, MODELS, mo):
+    model = mo.ui.dropdown(MODELS, value="8B" if "8B" in MODELS else MODELS[-1], label="Model")
     countries = mo.ui.slider(steps=[50, 100, 195, 500, 1000, 2000, 5000, 10000], value=195,
                              label="Countries C", show_value=True)
     questions = mo.ui.slider(steps=[25, 50, 102, 250, 500, 1000, 2000, 5000], value=102,
@@ -389,9 +524,10 @@ def _(mo):
     - Longer trials make every prompt longer, so implicit and sequence grow slightly faster
       than linearly in the number of questions asked per trial.
 
-    The projection assumes throughput stays at the measured tokens per second. With 8B
-    that held across all three elicitors; with 1B short prompts run at lower throughput,
-    so very small batches may run slower than projected.
+    The projection assumes throughput stays at the measured tokens per second, which depends
+    on the GPU: compare GPUs with the selector above rather than mixing them. With 8B,
+    throughput is about the same for all three elicitors; with 1B, short prompts run at lower
+    throughput, so very small batches may run slower than projected.
     """)
     return
 

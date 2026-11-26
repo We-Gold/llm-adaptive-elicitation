@@ -13,6 +13,7 @@ from tqdm import trange
 
 from experiments.bank import CountryBank
 from experiments.common import RunContext, run_experiment
+from experiments.costs import METER, Cost
 from experiments.elicitors import Elicitor, OracleElicitor
 from experiments.elicitors.base import History
 from experiments.infogain import info_gain, posterior
@@ -20,6 +21,10 @@ from experiments.paper_metrics import paper_metrics
 
 # Clip predictions away from 0 and 1 before scoring, so one confident miss can't make the NLL infinite
 PROBABILITY_CLIP = 1e-6
+
+# Per-step cost columns of metrics.csv: the mean per trial of the LLM work and time spent choosing the question
+# (select_*) and predicting the targets (target_*) at that step
+COST_COLUMNS = [f"{part}_{measure}" for part in ("select", "target") for measure in ("passes", "padded_tokens", "s")]
 
 
 @dataclass
@@ -67,6 +72,12 @@ class StepRecord:
     p_yes: list | None = None        # the elicitor's P(yes) for each target
     asked: int | None = None         # the question chosen next
     oracle_ig: float | None = None   # its exact information gain: selection quality without the model's beliefs
+    select_passes: int = 0           # LLM work and time spent choosing that question
+    select_padded_tokens: int = 0
+    select_s: float = 0.0
+    target_passes: int = 0           # LLM work and time spent predicting the targets at this step
+    target_padded_tokens: int = 0
+    target_s: float = 0.0
 
 
 @dataclass
@@ -97,7 +108,9 @@ def record_step(game: Game, country: int, history: History, targets: list[int], 
 
     # Record the elicitor's predictions for the targets
     if game.elicitor.predicts_answers:
-        record.p_yes = game.elicitor.p_yes(history, targets).tolist()
+        with METER.measure() as cost:
+            record.p_yes = game.elicitor.p_yes(history, targets).tolist()
+        record.target_passes, record.target_padded_tokens, record.target_s = cost.passes, cost.padded_tokens, cost.seconds
     return record
 
 
@@ -114,7 +127,10 @@ def play_trial(game: Game, select: QuestionSelector, country: int, candidates: l
 
         # Ask the chosen question and add the hidden country's answer to the history
         state = SelectionState(game.elicitor, game.oracle, history, candidates, targets, rng)
-        question = candidates.pop(select(state))
+        with METER.measure() as cost:
+            choice = select(state)
+        record.select_passes, record.select_padded_tokens, record.select_s = cost.passes, cost.padded_tokens, cost.seconds
+        question = candidates.pop(choice)
         record.asked = question
         record.oracle_ig = float(info_gain(posterior(game.oracle.p_yes_matrix, history),
                                            game.oracle.p_yes_matrix[:, [question]])[0])
@@ -145,6 +161,9 @@ def summarize(records: list[dict]) -> pd.DataFrame:
             row.update(accuracy=metrics.accuracy(probs, labels), nll=metrics.nll(probs, labels),
                        brier=metrics.brier(probs, labels), ece=metrics.ece(probs, labels),
                        ece2=metrics.ece(probs, labels, p=2))
+
+        # Average the cost of this step per trial
+        row.update({column: group[column].mean() for column in COST_COLUMNS})
         rows.append(row)
     return pd.DataFrame(rows)
 
@@ -168,7 +187,8 @@ def evaluate(run: RunContext) -> pd.DataFrame:
     unknown = set(cfg.methods) - METHODS.keys()
     if unknown:
         raise ValueError(f"unknown methods {unknown}; choose from {list(METHODS)}")
-    game, questions = setup_game(cfg, run.device)
+    with METER.measure() as setup_cost:
+        game, questions = setup_game(cfg, run.device)
 
     # Visit the countries in a seeded order, one per trial
     rng = random.Random(cfg.seed)
@@ -176,7 +196,7 @@ def evaluate(run: RunContext) -> pd.DataFrame:
     rng.shuffle(countries)
 
     # Play each trial with every method, on the same targets and candidates
-    records = []
+    records, method_costs = [], {method: Cost() for method in cfg.methods}
     for trial in trange(cfg.n_trials):
         country = countries[trial % len(countries)]
         known = game.bank.known_questions(country, questions)
@@ -184,7 +204,9 @@ def evaluate(run: RunContext) -> pd.DataFrame:
         candidates = [question for question in known if question not in targets]
         trial_seed = rng.random()
         for method in cfg.methods:
-            steps = play_trial(game, METHODS[method], country, candidates, targets, random.Random(trial_seed))
+            with METER.measure() as cost:
+                steps = play_trial(game, METHODS[method], country, candidates, targets, random.Random(trial_seed))
+            method_costs[method] += cost
             iso3 = game.bank.countries.index[country]
             records += [{"trial": trial, "method": method, "country": iso3, **asdict(step)} for step in steps]
 
@@ -195,8 +217,31 @@ def evaluate(run: RunContext) -> pd.DataFrame:
     table = summarize(records)
     table.to_csv(run.run_dir / "metrics.csv", index=False)
     with pd.option_context("display.width", 200, "display.max_columns", None):
-        print(table.round(3).to_string(index=False))
+        print(table.drop(columns=COST_COLUMNS).round(3).to_string(index=False))
+
+    # Record what the run cost, and print it per method
+    costs = run_costs(records, setup_cost, method_costs, game.elicitor.setup_cost, cfg.n_trials)
+    if run.log is not None:
+        run.log.info["costs"] = costs
+    print(pd.DataFrame(costs["methods"]).T.to_string())
     return table
+
+
+def run_costs(records: list[dict], setup: Cost, methods: dict[str, Cost], elicitor_setup: dict | None,
+              n_trials: int) -> dict:
+    """Summarize a play run's cost for run_info.json: setup (model load, plus explicit's table), the whole game,
+    and each method's total, split into choosing questions (select_*) and predicting targets (target_*)."""
+    frame = pd.DataFrame(records)
+    by_method = {}
+    for method, cost in methods.items():
+        steps = frame[frame.method == method]
+        by_method[method] = {"passes": cost.passes, "padded_tokens": cost.padded_tokens,
+                             "seconds": round(cost.seconds, 3), "s_per_trial": round(cost.seconds / n_trials, 4),
+                             **{column: round(float(steps[column].sum()), 3) for column in COST_COLUMNS}}
+    costs = {"setup": setup.as_dict(), "game": sum(methods.values(), Cost()).as_dict(), "methods": by_method}
+    if elicitor_setup is not None:
+        costs["elicitor_setup"] = elicitor_setup
+    return costs
 
 
 @hydra.main(version_base=None, config_path="../conf", config_name="play")

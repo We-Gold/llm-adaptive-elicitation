@@ -15,6 +15,7 @@ class Elicitor(ABC):
     name: str
     predicts_answers: bool = False   # implements p_yes
     has_posterior: bool = False      # implements log_posterior
+    setup_cost: dict | None = None   # one-time LLM work done in setup (explicit's table), with "cached" if reused
 
     def setup(self, bank: CountryBank, questions: list[int]) -> None:
         """Prepare for a game over these questions (every question that may be asked or targeted)."""

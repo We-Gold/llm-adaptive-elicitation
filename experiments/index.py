@@ -8,6 +8,8 @@ from experiments.paths import ROOT
 INFO_COLUMNS = ["started", "status", "experiment", "kind", "model", "dataset", "proportion", "n_trials", "seed",
                 "duration_s", "host", "gpu", "git_commit", "git_dirty", "wandb_url", "error"]
 METRIC_COLUMNS = ["accuracy", "nll", "brier", "ece2", "n_consistent", "identified", "top1"]
+# Cost columns from run_info.json's "costs" (runs from before costs were recorded leave them empty)
+METHOD_COST_COLUMNS = ["passes", "padded_tokens", "seconds", "s_per_trial"]
 SHOWN_COLUMNS = ["started", "status", "experiment", "kind", "model", "dataset", "method", "n_trials", "seed",
                  "acc_start", "accuracy", "ece2", "identified", "best_val_loss", "run"]
 
@@ -17,10 +19,19 @@ def run_rows(run_dir: Path) -> list[dict]:
     info = json.loads((run_dir / "run_info.json").read_text())
     base = {key: info.get(key) for key in INFO_COLUMNS} | {"run": str(run_dir.relative_to(ROOT))}
     base["git_commit"] = (base["git_commit"] or "")[:7]
+    costs = info.get("costs") or {}
 
-    # Report a training run's best validation loss
+    # Report a training run's best validation loss and what training cost
     if info.get("kind") == "train":
-        return [base | {"best_val_loss": info.get("best_val_loss"), "best_step": info.get("best_step")}]
+        train_cost = costs.get("train") or {}
+        return [base | {"best_val_loss": info.get("best_val_loss"), "best_step": info.get("best_step"),
+                        "train_padded_tokens": train_cost.get("padded_tokens"), "train_s": train_cost.get("seconds")}]
+
+    # Add a play run's one-time costs: setup (model load and any table), and the elicitor's table even if cached
+    table = costs.get("elicitor_setup") or {}
+    base |= {"setup_s": (costs.get("setup") or {}).get("seconds"), "table_passes": table.get("passes"),
+             "table_padded_tokens": table.get("padded_tokens"), "table_s": table.get("seconds"),
+             "table_cached": table.get("cached")}
 
     # Report each evaluated method's metrics after the last question
     metrics = run_dir / "metrics.csv"
@@ -29,8 +40,10 @@ def run_rows(run_dir: Path) -> list[dict]:
     rows = []
     for method, steps in pd.read_csv(metrics).groupby("method", sort=False):
         first, last = steps.iloc[0], steps.iloc[-1]
+        method_cost = (costs.get("methods") or {}).get(method) or {}
         rows.append(base | {"method": method, "questions": int(last.n_selected), "acc_start": first.get("accuracy"),
-                            **{column: last.get(column) for column in METRIC_COLUMNS}})
+                            **{column: last.get(column) for column in METRIC_COLUMNS},
+                            **{f"cost_{column}": method_cost.get(column) for column in METHOD_COST_COLUMNS}})
     return rows
 
 

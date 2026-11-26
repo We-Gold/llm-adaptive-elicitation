@@ -10,6 +10,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer, PreTrainedModel, P
 from experiments.bank import ANSWER_TEXT
 from experiments.checkpoint import checkpoint_dir
 from experiments.common import load_run_config
+from experiments.costs import METER
 from experiments.infogain import LN2, binary_entropy
 from experiments.paths import resolve
 
@@ -98,7 +99,9 @@ class QAModel(nn.Module):
         """Compute one logit per prompt."""
         # Encode the prompts and run the decoder
         encoded = self.tokenizer(prompts, return_tensors="pt", padding=True, truncation=True,
-                                 max_length=self.max_length).to(self.device)
+                                 max_length=self.max_length)
+        METER.add_batch(len(prompts), encoded.input_ids.numel(), int(encoded.attention_mask.sum()))
+        encoded = encoded.to(self.device)
         with torch.autocast("cuda", dtype=self.amp_dtype, enabled=self.amp_dtype is not None):
             last_hidden = self.decoder(**encoded).last_hidden_state[:, -1].float()
 

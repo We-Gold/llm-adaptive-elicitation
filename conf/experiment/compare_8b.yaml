@@ -4,10 +4,6 @@ shared:
   train: {backbone: llama8b, optim: {max_steps: 1000}, eval_every: 100, save_every: 100}
   play: {n_trials: 100, trial_length: 10, methods: [random, model_ig, oracle_ig]}
 
-# Keep GPU jobs off the RTX PRO 6000 Blackwell nodes (our torch build has no kernels for them) and the V100s (no
-# bfloat16)
-slurm: {constraint: "L40S|A100|H100|H200"}
-
 steps:
   train_explicit: {run: train, task: explicit}
   train_implicit: {run: train, task: implicit}

@@ -14,6 +14,7 @@ from omegaconf import DictConfig, OmegaConf
 from experiments.bank import CountryBank
 from experiments.checkpoint import Checkpointer, TrainingState
 from experiments.common import RunContext, load_run_config, run_experiment
+from experiments.costs import METER, Cost
 from experiments.elicitors.qa_model import QAModel, explicit_prompt, implicit_prompt
 from experiments.histories import ExplicitExample, HistorySampler, ImplicitExample, explicit_examples
 from experiments.infogain import smooth_answers
@@ -191,6 +192,7 @@ class Trainer:
         self._build_optimizer()
         self.state, self.evals_without_improvement = self._restore(resuming), 0
         self.stream = self.task.train_stream(self.state.step)
+        self.train_cost, self.val_cost = Cost(), Cost()   # LLM work and time in this attempt (not before a resume)
 
     def _build_task(self) -> Task:
         """Build the configured task's data from the shared question split."""
@@ -227,7 +229,9 @@ class Trainer:
     def run(self) -> None:
         """Train until max_steps, or until validation stops improving for `patience` evals."""
         while self.state.step < self.optim_cfg.max_steps:
-            train_loss, grad_norm = self.train_step()
+            with METER.measure() as cost:
+                train_loss, grad_norm = self.train_step()
+            self.train_cost += cost
             step = self.state.step + 1
             self.state = self.state._replace(step=step)
             finished = step == self.optim_cfg.max_steps
@@ -235,7 +239,8 @@ class Trainer:
             # Log training progress
             if step % self.cfg.log_every == 0:
                 self.log.log({"train/loss": train_loss, "train/lr": self.scheduler.get_last_lr()[0],
-                              "train/grad_norm": grad_norm}, step=step)
+                              "train/grad_norm": grad_norm, "cost/train_padded_tokens": self.train_cost.padded_tokens,
+                              "cost/train_s": self.train_cost.seconds}, step=step)
 
             # Evaluate, keep the best model, and stop early if validation has stalled
             if step % self.cfg.eval_every == 0 or finished:
@@ -249,6 +254,7 @@ class Trainer:
             if step % self.cfg.save_every == 0 or finished:
                 self.save_last()
         self.log.info["steps"] = self.state.step
+        self.log.info["costs"] = {"train": self.train_cost.as_dict(), "val": self.val_cost.as_dict()}
 
     def train_step(self) -> tuple[float, float]:
         """Take one optimizer step over grad_accum batches, returning the loss and the gradient norm."""
@@ -266,7 +272,9 @@ class Trainer:
 
     def evaluate(self, train_loss: float) -> None:
         """Score the validation examples, log them, and save the model if it's the best so far."""
-        val_metrics = validation_metrics(self.model, self.task, self.optim_cfg.eval_batch_size)
+        with METER.measure() as cost:
+            val_metrics = validation_metrics(self.model, self.task, self.optim_cfg.eval_batch_size)
+        self.val_cost += cost
         self.log.log({f"val/{name}": value for name, value in val_metrics.items()}, step=self.state.step)
         print(f"step {self.state.step}: train {train_loss:.4f} "
               + " ".join(f"val/{name} {value:.4f}" for name, value in val_metrics.items()))

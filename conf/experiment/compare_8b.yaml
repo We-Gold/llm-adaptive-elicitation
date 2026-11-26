@@ -1,0 +1,18 @@
+# The compare experiment (compare.yaml) with Llama-3.1-8B, the paper's backbone, in place of Llama-3.2-1B: train
+# the explicit, implicit and sequence models on countries, then play the same 100 trials with each and the oracle.
+shared:
+  train: {backbone: llama8b, optim: {max_steps: 1000}, eval_every: 100, save_every: 100}
+  play: {n_trials: 100, trial_length: 10, methods: [random, model_ig, oracle_ig]}
+
+# Keep GPU jobs off the RTX PRO 6000 Blackwell nodes (our torch build has no kernels for them) and the V100s (no
+# bfloat16)
+slurm: {constraint: "L40S|A100|H100|H200"}
+
+steps:
+  train_explicit: {run: train, task: explicit}
+  train_implicit: {run: train, task: implicit}
+  train_sequence: {run: train, task: sequence}
+  play_explicit: {run: play, elicitor: explicit, model_from: train_explicit}
+  play_implicit: {run: play, elicitor: implicit, model_from: train_implicit}
+  play_sequence: {run: play, elicitor: sequence, model_from: train_sequence}
+  play_oracle: {run: play, elicitor: oracle, slurm: {gpus: 0}}

@@ -37,6 +37,19 @@ def test_sweep_runs_every_combination_in_its_own_folder():
     assert "model=b" in runs[2].settings and "seed=0" in runs[2].settings
 
 
+def test_model_from_a_swept_step_runs_once_per_trained_model():
+    experiment = OmegaConf.create({
+        "steps": {"train": {"run": "train", "sweep": {"optim.lr": [1, 2]}},
+                  "context": {"run": "context", "model_from": "train", "sweep": {"elicitor.eps": [0, 0.1]}}}})
+    runs = plan("demo", experiment)
+    trains, contexts = runs[:2], runs[2:]
+    assert [run.run_dir.name for run in contexts] == ["optim.lr-1_elicitor.eps-0", "optim.lr-1_elicitor.eps-0.1",
+                                                       "optim.lr-2_elicitor.eps-0", "optim.lr-2_elicitor.eps-0.1"]
+    assert contexts[3].after == [trains[1]]
+    assert "elicitor.run_dir=outputs/demo/train/optim.lr-2" in contexts[3].settings
+    assert "elicitor.eps=0.1" in contexts[3].settings
+
+
 def test_model_from_must_name_an_earlier_training_step():
     experiment = OmegaConf.create({"steps": {"play": {"run": "play", "elicitor": "explicit", "model_from": "later"}}})
     with pytest.raises(ValueError, match="earlier train step"):

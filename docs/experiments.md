@@ -31,7 +31,7 @@ steps:
 | Key | Meaning |
 |---|---|
 | `run` | `train`, `play`, `context` or `eval` |
-| `model_from` | an earlier train step whose model a play or context step uses; with Slurm, its job waits for that one |
+| `model_from` | an earlier train step whose model a play or context step uses; with Slurm, its job waits for that one. If that step is swept, this step runs once per trained model, in folders named after both sweep points |
 | `sweep` | run once per combination, in subfolders like `eval/model-base_seed-0/` |
 | `slurm` | this step's job resources |
 
@@ -146,6 +146,18 @@ share of the best question's IG the elicitor's choice gets (`random_ratio`: a ra
 minus chosen IG in nats; `top1`, how often it picks a best question (both left out once one country remains and no question gains); `spearman`, the rank correlation of its
 scores with the exact IG. `accuracy`, `nll`, `brier` score its target predictions given the context. The implicit
 and sequence models trained on histories of up to 10 questions, so longer contexts test extrapolation.
+
+## Tuning
+
+`conf/experiment/tune.yaml` trains each model on llama1b over a learning rate x label smoothing grid, and scores
+every trained model with a context run on the **val** split, so test stays untouched. Explicit also sweeps `eps`,
+the smoothing of its predictions inside the posterior, which needs no retraining. `make sweep EXP=tune` ranks the
+runs by mean `ig_ratio` over context lengths 0-10 and writes `outputs/tune/sweep.csv`.
+
+Label smoothing (`task.label_smoothing`) changes the training targets only: val loss is always against the true
+answers, so it compares across smoothing values and picks the `best` checkpoint the same way. `history.max_len` is
+not tuned: it decides which histories implicit and sequence learn from, so it is set to 15 to cover every context
+length scored.
 
 ## The trial-based eval
 

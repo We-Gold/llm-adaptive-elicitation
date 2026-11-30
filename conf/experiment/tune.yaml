@@ -1,0 +1,18 @@
+# Tune each model on llama1b: a learning rate x label smoothing grid per model, each trained model scored by
+# context runs on the val split (test stays untouched). Explicit also sweeps eps, the smoothing of its
+# predictions inside the posterior, which needs no retraining. Pick by mean ig_ratio over context lengths 0-10.
+shared:
+  train: {backbone: llama1b, optim: {max_steps: 1000}, eval_every: 100, save_every: 100}
+  context: {n_trials: 100, eval_split: val}
+
+steps:
+  train_explicit: {run: train, task: explicit,
+                   sweep: {optim.lr: [3.0e-5, 1.0e-4, 3.0e-4], task.label_smoothing: [0.0, 0.05, 0.1]}}
+  train_implicit: {run: train, task: implicit,
+                   sweep: {optim.lr: [3.0e-5, 1.0e-4, 3.0e-4], task.label_smoothing: [0.0, 0.05, 0.1]}}
+  train_sequence: {run: train, task: sequence,
+                   sweep: {optim.lr: [3.0e-5, 1.0e-4, 3.0e-4], task.label_smoothing: [0.0, 0.05, 0.1]}}
+  context_explicit: {run: context, elicitor: explicit, model_from: train_explicit,
+                     sweep: {elicitor.eps: [0.0, 0.1, 0.2, 0.3, 0.4]}}
+  context_implicit: {run: context, elicitor: implicit, model_from: train_implicit}
+  context_sequence: {run: context, elicitor: sequence, model_from: train_sequence}

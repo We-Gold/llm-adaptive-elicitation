@@ -43,6 +43,7 @@ class Task(Protocol):
     """What the Trainer needs from a training task: data, batching, a loss and validation metrics."""
 
     val_examples: list
+    label_smoothing: float   # applied to the targets in training only, so val loss is comparable across values
 
     def train_stream(self, step: int) -> Iterator:
         """Yield training examples endlessly, starting from this step of a (possibly resumed) run."""
@@ -58,7 +59,7 @@ class Task(Protocol):
 
 
 class ExplicitTask:
-    """Teach f(country, question) -> P(yes) with BCE on the label-smoothed answers of the training questions."""
+    """Teach f(country, question) -> P(yes) with BCE on the answers of the training questions."""
 
     def __init__(self, task_cfg: DictConfig, bank: CountryBank, split: dict[str, list[int]], seed: int):
         self.bank, self.label_smoothing = bank, task_cfg.label_smoothing
@@ -80,7 +81,7 @@ class ExplicitTask:
         prompts = [explicit_prompt(self.bank.country_name(example.country), self.bank.question_text(example.question))
                    for example in examples]
         answers = torch.tensor([example.answer for example in examples])
-        return Batch(prompts, smooth_answers(answers, self.label_smoothing))
+        return Batch(prompts, answers.float())
 
     def loss(self, model: QAModel, logits: torch.Tensor, batch: Batch) -> torch.Tensor:
         return F.binary_cross_entropy_with_logits(logits, batch.targets.to(logits.device))
@@ -100,6 +101,9 @@ class ImplicitTask:
 
     def __init__(self, task_cfg: DictConfig, bank: CountryBank, split: dict[str, list[int]], seed: int):
         self.bank, self.head, self.seed = bank, task_cfg.head, seed
+        self.label_smoothing = task_cfg.get("label_smoothing", 0.0)
+        if self.label_smoothing and self.head != "yes_prob":
+            raise ValueError("label_smoothing needs head=yes_prob")
         history_cfg = OmegaConf.to_container(task_cfg.history)
         self.sampler = HistorySampler(bank, split["train"], seed=seed, **history_cfg)
         val_sampler = HistorySampler(bank, split["val"], seed=seed + 1, **history_cfg)
@@ -262,6 +266,7 @@ class Trainer:
         total_loss = 0.0
         for _ in range(self.optim_cfg.grad_accum):
             batch = self.task.batch(list(itertools.islice(self.stream, self.optim_cfg.batch_size)))
+            batch.targets = smooth_answers(batch.targets, self.task.label_smoothing)
             loss = self.task.loss(self.model, self.model(batch.prompts), batch) / self.optim_cfg.grad_accum
             loss.backward()
             total_loss += float(loss)

@@ -17,3 +17,6 @@ steps:
   context_explicit: {run: context, elicitor: explicit, model_from: train_explicit}
   context_implicit: {run: context, elicitor: implicit, model_from: train_implicit}
   context_sequence: {run: context, elicitor: sequence, model_from: train_sequence}
+  # Tuning (scored on val, not test): smooth the explicit model's predictions inside its posterior
+  tune_explicit_eps: {run: context, elicitor: explicit, model_from: train_explicit, eval_split: val,
+                      sweep: {elicitor.eps: [0.0, 0.01, 0.03, 0.1, 0.2]}}

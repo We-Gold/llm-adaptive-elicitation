@@ -15,7 +15,9 @@ stopped.
       play_explicit: {run: play, elicitor: explicit, model_from: train_explicit}
       eval_baselines: {run: eval, sweep: {model: [base, metatrained], seed: [0, 1]}}
 
-model_from points a play step at an earlier training step's model; with --slurm its job waits for that one.
+model_from points a play or context step at an earlier training step's model; with --slurm its job waits for
+that one. If the training step is swept, the step runs once per trained model (and per point of its own sweep),
+in folders named after both points, e.g. context_explicit/optim.lr-0.0001_elicitor.eps-0.1.
 """
 import argparse
 import itertools
@@ -47,6 +49,7 @@ class Run:
     slurm: dict
     after: list["Run"] = field(default_factory=list)
     job_id: str | None = None
+    point: str = ""    # its sweep point's folder name, empty without a sweep
 
     def command(self) -> list[str]:
         """Return the command that runs it, writing into its folder."""
@@ -107,23 +110,23 @@ def plan(name: str, experiment: DictConfig, out_root=Path("outputs")) -> list[Ru
         step_settings = {key: value for key, value in settings.items() if key not in STEP_KEYS}
         base = [*hydra_settings(shared.get(program) or {}), *hydra_settings(step_settings), f"experiment_name={name}"]
 
-        # Point a play step at the model trained by an earlier step
-        after = []
+        # Point the step at the model(s) trained by an earlier step, or at no model
+        sources = [None]
         if "model_from" in settings:
-            source = runs_by_step.get(settings["model_from"])
-            if source is None or source[0].program != "train":
+            sources = runs_by_step.get(settings["model_from"])
+            if sources is None or sources[0].program != "train":
                 raise ValueError(f"step {step}: model_from must name an earlier train step")
-            if len(source) != 1:
-                raise ValueError(f"step {step}: model_from can't point at a swept step")
-            base.append(f"elicitor.run_dir={source[0].run_dir}")
-            after = source
 
-        # Make one run per sweep point, each in its own folder
-        points = sweep_points(settings.get("sweep") or {})
-        runs_by_step[step] = [
-            Run(step, program, out_root / name / step / point_name(point) if point else out_root / name / step,
-                base + hydra_settings(point), {**slurm, **(settings.get("slurm") or {})}, after)
-            for point in points]
+        # Make one run per trained model and sweep point, each in its own folder
+        runs_by_step[step] = []
+        for source in sources:
+            for point in sweep_points(settings.get("sweep") or {}):
+                folder = "_".join(part for part in [source.point if source else "", point_name(point)] if part)
+                model = [f"elicitor.run_dir={source.run_dir}"] if source else []
+                runs_by_step[step].append(
+                    Run(step, program, out_root / name / step / folder if folder else out_root / name / step,
+                        base + model + hydra_settings(point), {**slurm, **(settings.get("slurm") or {})},
+                        [source] if source else [], point=folder))
     return [run for runs in runs_by_step.values() for run in runs]
 
 

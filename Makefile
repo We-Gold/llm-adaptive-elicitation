@@ -86,6 +86,9 @@ plan: # print what make experiment would run, without running it: make plan EXP=
 runs: # rebuild runs.csv from every run folder and show the latest
 	@$(PY).index
 
+sweep: # rank an experiment's context runs by val ig_ratio, with their settings: make sweep EXP=tune
+	@$(PY).sweep $(EXP)
+
 play-live: # play the trained models in the browser, served from a Slurm GPU node: make play-live [HOURS=2]
 	@notebooks/serve.sh notebooks/play_live.py $(or $(HOURS),2) $(TURING)
 

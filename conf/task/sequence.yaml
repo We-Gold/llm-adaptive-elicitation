@@ -2,9 +2,10 @@
 # from Q/A transcripts. Play it with elicitor=sequence, which scores questions by target-directed EIG.
 name: sequence
 head: yes_prob          # the sequence elicitor needs P(yes)
+label_smoothing: 0.0    # training only: targets become eps / 1-eps
 n_val: 1000             # fixed val examples over val questions
 history:
-  max_len: 10           # history length ~ U{0..max_len}
+  max_len: 15           # history length ~ U{0..max_len}: covers the longest context the context runs score
   history_policy: mix   # like implicit: oracle-greedy steps mixed with random ones, so histories are informative
   temperature: 0.05     # softmax temperature over oracle IG for greedy steps (0 = argmax)
   random_frac: 0.5      # share of history steps chosen at random

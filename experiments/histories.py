@@ -35,11 +35,14 @@ class ImplicitExample:
     info_gain: float                 # IG*(question | history) in nats: target of the regression head
 
 
-def explicit_examples(bank: CountryBank, questions: list[int]) -> Iterator[ExplicitExample]:
-    """Yield an example for every (country, question) cell over these questions whose answer is known."""
-    answers = bank.answers[:, questions]
-    for country, column in (~answers.isnan()).nonzero().tolist():
-        yield ExplicitExample(country, questions[column], float(answers[country, column]))
+def explicit_examples(bank: CountryBank, questions: list[int],
+                      countries: list[int] | None = None) -> Iterator[ExplicitExample]:
+    """Yield an example for every (country, question) cell over these questions (and countries, default all)
+    whose answer is known."""
+    countries = list(range(bank.n_countries)) if countries is None else list(countries)
+    answers = bank.answers[countries][:, questions]
+    for row, column in (~answers.isnan()).nonzero().tolist():
+        yield ExplicitExample(countries[row], questions[column], float(answers[row, column]))
 
 
 class HistorySampler:
@@ -53,16 +56,21 @@ class HistorySampler:
 
     candidates picks the question after the history: "any" unasked question, or only those whose answer is
     known for the hidden country (needed when training on the country's actual answer).
+
+    countries (default all) are the ones hidden, and the only ones the exact targets' posterior considers, so a
+    held-out country's answers never reach training.
     """
 
     def __init__(self, bank: CountryBank, questions: list[int], max_len=10, history_policy="mix",
-                 temperature=0.05, random_frac=0.5, target_eps=0.0, candidates="any", seed=0):
+                 temperature=0.05, random_frac=0.5, target_eps=0.0, candidates="any", seed=0,
+                 countries: list[int] | None = None):
         if history_policy not in HISTORY_POLICIES:
             raise ValueError(f"unknown history_policy {history_policy!r}; choose from {HISTORY_POLICIES}")
         if candidates not in CANDIDATE_POOLS:
             raise ValueError(f"unknown candidates {candidates!r}; choose from {CANDIDATE_POOLS}")
         self.bank, self.questions = bank, list(questions)
-        self.p_yes = smooth_answers(bank.answers, target_eps)
+        self.countries = list(range(bank.n_countries)) if countries is None else list(countries)
+        self.p_yes = smooth_answers(bank.answers[self.countries], target_eps)   # rows: self.countries
         self.max_len, self.history_policy = max_len, history_policy
         self.temperature, self.random_frac, self.candidates = temperature, random_frac, candidates
         self.rng = random.Random(seed)
@@ -75,7 +83,7 @@ class HistorySampler:
     def sample(self) -> ImplicitExample:
         """Hide a random country, ask it a random number of questions, then pick a candidate and score it."""
         # Hide a country and ask it some of the questions it has answers to
-        country = self.rng.randrange(self.bank.n_countries)
+        country = self.rng.choice(self.countries)
         known = self.bank.known_questions(country, self.questions)
         length = self.rng.randint(0, min(self.max_len, len(known) - 1))
         history = self._ask(country, known, length)
@@ -86,7 +94,7 @@ class HistorySampler:
         pool = known if self.candidates == "known" else self.questions
         candidate = self.rng.choice([q for q in pool if q not in asked])
 
-        # Compute its exact targets from the posterior over all countries
+        # Compute its exact targets from the posterior over the sampler's countries
         country_probs = posterior(self.p_yes, history)
         column = self.p_yes[:, [candidate]]
         return ImplicitExample(country, history, candidate, float(predict_yes(country_probs, column)),

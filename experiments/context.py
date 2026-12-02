@@ -25,9 +25,8 @@ from experiments.elicitors.base import History
 from experiments.infogain import posterior
 from experiments.paper_metrics import paper_metrics
 from experiments.play import PROBABILITY_CLIP, Game, setup_game
+from experiments.results import MIN_BEST_IG, ig_ratio
 
-# A state whose best question gains less than this (nats) has nothing left to learn: leave it out of ig_ratio
-MIN_BEST_IG = 1e-6
 CONTEXT_POLICIES = ("random", "oracle")
 
 
@@ -85,9 +84,10 @@ def summarize(records: list[dict]) -> pd.DataFrame:
                "n_consistent": group.n_consistent.mean(),
                "chosen_ig": group.chosen_ig.mean(), "best_ig": group.best_ig.mean(), "random_ig": group.random_ig.mean(),
                "regret": (group.best_ig - group.chosen_ig).mean(),
-               # Share of the best question's IG the choice gets, and what a random choice would get
-               "ig_ratio": (informative.chosen_ig / informative.best_ig).mean(),
-               "random_ratio": (informative.random_ig / informative.best_ig).mean(),
+               # Share of the best question's IG the choice gets, and what a random choice would get, pooled over
+               # trials as experiments/results.py does
+               "ig_ratio": ig_ratio(informative.chosen_ig, informative.best_ig),
+               "random_ratio": ig_ratio(informative.random_ig, informative.best_ig),
                # Rank quality only where some question is better than another (spearman is NaN elsewhere)
                "top1": informative.top1.mean(), "spearman": group.spearman.mean(),
                "select_passes": group.select_passes.mean(), "select_s": group.select_s.mean()}
@@ -111,9 +111,9 @@ def evaluate(run: RunContext) -> pd.DataFrame:
     lengths = sorted(set(cfg.context_lengths))
     game, questions = setup_game(cfg, run.device)
 
-    # Visit the countries in a seeded order, one per trial
+    # Visit the eval split's countries (all of them unless the split holds out countries) in a seeded order
     rng = random.Random(cfg.seed)
-    countries = list(range(game.bank.n_countries))
+    countries = list(game.bank.split_countries(**cfg.split)[cfg.eval_split])
     rng.shuffle(countries)
 
     records = []

@@ -1,0 +1,7 @@
+# Hold out countries, as Wang et al. hold out entities: train on 70% of the countries with every question, and
+# play the held-out countries. val and test ask the same questions as by_group's, so the two splits are scored on
+# the same questions and differ only in what training never saw (the questions there, the countries here).
+unit: country
+fractions: [0.7, 0.15, 0.15]
+seed: 0
+split_groups_over: 40   # for the by_group val / test questions

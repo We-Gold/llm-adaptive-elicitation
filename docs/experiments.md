@@ -64,6 +64,31 @@ outputs/compare/play_explicit/
 `make runs` collects every folder under `outputs/` into `runs.csv`, with an `experiment` column; W&B groups
 runs by experiment too. A program run outside an experiment writes to `outputs/<date>/<time>_<run name>/`.
 
+## Results
+
+`make report EXP=<name>` (several: `EXP=compare,tune`; every experiment but smoke: `make report`) summarizes an
+experiment's run folders into `results/<name>/`, for sharing. `make experiment` writes it at the end, and with
+`SLURM=1` a last CPU job does once every other job has ended. Like `outputs/`, `results/` is not committed:
+rebuild it after `make turing-pull` (which does so).
+
+```
+results/README.md              index of the reports, and what every CSV column means
+results/compare/
+  REPORT.md                    tables for reading: a section per kind of run, and the planned runs not finished
+  runs.csv                     one row per run: kind, model, backbone, split, settings, host, timing
+  training.csv                 per training run: best val loss and the val metrics at that step
+  training_curves.csv          per training run and step: train/* and val/*
+  context.csv                  per context run and length: ig_ratio, spearman, ... with 95% intervals
+  context_summary.csv          per context run: the same averaged over lengths 0-10
+  play.csv                     per play run, method and question: countries left, identified, ... with intervals
+  costs.csv                    per play run and method: seconds per game, setup
+```
+
+Every number comes from `experiments/results.py`, which the presentation notebook uses too, so they agree. It
+recomputes from each run's `results.jsonl`, with 95% percentile-bootstrap intervals over trials (2000 resamples,
+seeded). The CSVs are long (one row per run and step) and join to `runs.csv` on `run`. A step that ran more than
+once (a sweep) gets a ranked table in the report instead of rows in the main context tables.
+
 ## Split
 
 Questions are held out, never countries: every model knows all 195, and the test is questions it never trained
@@ -142,7 +167,8 @@ python -m experiments.context elicitor=implicit elicitor.run_dir=outputs/compare
 ```
 
 `metrics.csv` has one row per `n_context`. Against the exact IG of the remaining candidates: `ig_ratio`, the
-share of the best question's IG the elicitor's choice gets (`random_ratio`: a random choice's); `regret`, best
+share of the best question's IG the elicitor's choice gets, pooled over trials (summed chosen IG over summed best
+IG; `random_ratio`: a random choice's); `regret`, best
 minus chosen IG in nats; `top1`, how often it picks a best question (both left out once one country remains and no question gains); `spearman`, the rank correlation of its
 scores with the exact IG. `accuracy`, `nll`, `brier` score its target predictions given the context. The implicit
 and sequence models trained on histories of up to 10 questions, so longer contexts test extrapolation.
@@ -151,8 +177,9 @@ and sequence models trained on histories of up to 10 questions, so longer contex
 
 `conf/experiment/tune.yaml` trains each model on llama1b over a learning rate x label smoothing grid, and scores
 every trained model with a context run on the **val** split, so test stays untouched. Explicit also sweeps `eps`,
-the smoothing of its predictions inside the posterior, which needs no retraining. `make sweep EXP=tune` ranks the
-runs by mean `ig_ratio` over context lengths 0-10 and writes `outputs/tune/sweep.csv`.
+the smoothing of its predictions inside the posterior, which needs no retraining. `make report EXP=tune` ranks the
+runs of each swept step by mean `ig_ratio` over context lengths 0-10, in `results/tune/REPORT.md` (every value in
+`results/tune/context_summary.csv`).
 
 Label smoothing (`task.label_smoothing`) changes the training targets only: val loss is always against the true
 answers, so it compares across smoothing values and picks the `best` checkpoint the same way. `history.max_len` is

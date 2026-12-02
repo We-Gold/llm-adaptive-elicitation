@@ -190,9 +190,9 @@ def evaluate(run: RunContext) -> pd.DataFrame:
     with METER.measure() as setup_cost:
         game, questions = setup_game(cfg, run.device)
 
-    # Visit the countries in a seeded order, one per trial
+    # Visit the eval split's countries (all of them unless the split holds out countries) in a seeded order
     rng = random.Random(cfg.seed)
-    countries = list(range(game.bank.n_countries))
+    countries = list(game.bank.split_countries(**cfg.split)[cfg.eval_split])
     rng.shuffle(countries)
 
     # Play each trial with every method, on the same targets and candidates

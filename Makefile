@@ -13,6 +13,7 @@ HF_MODEL ?= meta-llama/Llama-3.2-1B
 TURING_USER ?= $(USER)
 TURING_DIR ?= projects/dl-final-project
 TURING := $(TURING_USER)@turing.wpi.edu
+comma := ,
 
 UV := uv run --group experiments
 PY := $(UV) python -m experiments
@@ -24,7 +25,7 @@ SHOW_HF_CACHE := $(UV) python -c "from huggingface_hub import constants; \
 
 .DEFAULT_GOAL := help
 .PHONY: help uv setup login-hf login-wandb info download-model test smoke data fetch-countries build-countries \
-	sample-examples experiment plan runs play-live jobs wandb-sync turing-pull
+	sample-examples experiment plan runs report play-live jobs wandb-sync turing-pull
 
 help: # list targets
 	@grep -E '^[a-z-]+:.*# ' $(firstword $(MAKEFILE_LIST)) | awk -F':.*# ' '{printf "  make %-18s %s\n", $$1, $$2}'
@@ -86,8 +87,8 @@ plan: # print what make experiment would run, without running it: make plan EXP=
 runs: # rebuild runs.csv from every run folder and show the latest
 	@$(PY).index
 
-sweep: # rank an experiment's context runs by val ig_ratio, with their settings: make sweep EXP=tune
-	@$(PY).sweep $(EXP)
+report: # write results/<exp>/ (CSVs and REPORT.md) from the run folders: make report EXP=tune; all but smoke without EXP
+	@$(PY).report $(if $(filter command line environment,$(origin EXP)),$(subst $(comma), ,$(EXP)))
 
 play-live: # play the trained models in the browser, served from a Slurm GPU node: make play-live [HOURS=2]
 	@notebooks/serve.sh notebooks/play_live.py $(or $(HOURS),2) $(TURING)
@@ -103,3 +104,4 @@ wandb-sync: # upload W&B runs logged offline on compute nodes
 turing-pull: # copy run folders back from Turing (run on your own machine) and rebuild runs.csv
 	rsync -az $(TURING):$(TURING_DIR)/outputs ./
 	@$(MAKE) --no-print-directory runs
+	@$(MAKE) --no-print-directory report

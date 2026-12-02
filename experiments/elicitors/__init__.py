@@ -1,1 +1,1 @@
-from experiments.elicitors.base import Elicitor, MatrixElicitor, OracleElicitor
+from experiments.elicitors.base import Elicitor, MatrixElicitor, OracleElicitor, TargetOracleElicitor

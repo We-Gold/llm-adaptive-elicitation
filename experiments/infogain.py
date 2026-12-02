@@ -69,3 +69,24 @@ def info_gain(country_probs: torch.Tensor, p_yes_columns: torch.Tensor) -> torch
     weights = _known_weights(country_probs, p_yes_columns)
     known_p_yes = p_yes_columns.nan_to_num()
     return binary_entropy((weights * known_p_yes).sum(0)) - (weights * binary_entropy(known_p_yes)).sum(0)
+
+
+def target_info_gain(country_probs: torch.Tensor, candidate_columns: torch.Tensor,
+                     target_columns: torch.Tensor) -> torch.Tensor:
+    """Compute each candidate's expected drop in the mean entropy of the target predictions: the sequence
+    elicitor's target-directed rule, with exact Bayes over a P(yes | country, question) matrix in place of a model.
+
+    For each candidate, each answer updates the posterior (an unknown answer leaves a country's weight alone), the
+    targets are predicted under it, and the entropies are averaged, weighted by the predicted answer.
+    """
+    entropy_now = binary_entropy(predict_yes(country_probs, target_columns)).mean()
+    known, p_yes = ~candidate_columns.isnan(), candidate_columns.nan_to_num()
+    p_answer_yes = predict_yes(country_probs, candidate_columns)
+    expected_after = torch.zeros(candidate_columns.shape[1], dtype=country_probs.dtype)
+    for likelihood, weight in ((p_yes, p_answer_yes), (1 - p_yes, 1 - p_answer_yes)):
+        updated = country_probs[:, None] * torch.where(known, likelihood, 1.0)
+        updated = updated / updated.sum(0).clamp_min(MIN_WEIGHT)
+        entropy_after = torch.stack([binary_entropy(predict_yes(column, target_columns)).mean()
+                                     for column in updated.T])
+        expected_after += weight * entropy_after
+    return entropy_now - expected_after

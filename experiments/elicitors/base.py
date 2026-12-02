@@ -3,7 +3,7 @@ from abc import ABC, abstractmethod
 import torch
 
 from experiments.bank import CountryBank
-from experiments.infogain import info_gain, log_posterior, predict_yes, smooth_answers
+from experiments.infogain import info_gain, log_posterior, predict_yes, smooth_answers, target_info_gain
 
 History = list[tuple[int, int]]   # [(question, answer 1 / 0)], questions as positions in the bank
 
@@ -71,3 +71,16 @@ class OracleElicitor(MatrixElicitor):
 
     def setup(self, bank: CountryBank, questions: list[int]) -> None:
         self.set_matrix(bank.answers)
+
+
+class TargetOracleElicitor(OracleElicitor):
+    """The oracle's exact Bayes, choosing questions by the sequence elicitor's target-directed rule (expected drop in
+    the target predictions' entropy) instead of information about the country. A perfect model, so the rule has no
+    model errors to exploit: tests whether the rule itself helps predict the targets."""
+
+    def __init__(self, name="oracle_target", eps=0.0, device="cpu"):
+        super().__init__(name, eps, device)
+
+    def scores(self, history: History, candidates: list[int], targets: list[int]) -> torch.Tensor:
+        return target_info_gain(self.log_posterior(history).exp(), self.p_yes_matrix[:, candidates],
+                                self.p_yes_matrix[:, targets])

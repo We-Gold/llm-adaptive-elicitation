@@ -61,12 +61,14 @@ class Task(Protocol):
 class ExplicitTask:
     """Teach f(country, question) -> P(yes) with BCE on the answers of the training questions."""
 
-    def __init__(self, task_cfg: DictConfig, bank: CountryBank, split: dict[str, list[int]], seed: int):
+    def __init__(self, task_cfg: DictConfig, bank: CountryBank, split: dict[str, list[int]], seed: int,
+                 country_split: dict[str, list[int]] | None = None):
         self.bank, self.label_smoothing = bank, task_cfg.label_smoothing
-        self.train_examples = list(explicit_examples(bank, split["train"]))
+        country_split = country_split or {}
+        self.train_examples = list(explicit_examples(bank, split["train"], country_split.get("train")))
 
         # Score a fixed random subset of validation cells
-        val_examples = list(explicit_examples(bank, split["val"]))
+        val_examples = list(explicit_examples(bank, split["val"], country_split.get("val")))
         random.Random(seed).shuffle(val_examples)
         self.val_examples = val_examples[:task_cfg.n_val]
         self.rng = random.Random(seed)
@@ -99,14 +101,18 @@ class ImplicitTask:
     with MSE (Eq. 9).
     """
 
-    def __init__(self, task_cfg: DictConfig, bank: CountryBank, split: dict[str, list[int]], seed: int):
+    def __init__(self, task_cfg: DictConfig, bank: CountryBank, split: dict[str, list[int]], seed: int,
+                 country_split: dict[str, list[int]] | None = None):
         self.bank, self.head, self.seed = bank, task_cfg.head, seed
+        country_split = country_split or {}
         self.label_smoothing = task_cfg.get("label_smoothing", 0.0)
         if self.label_smoothing and self.head != "yes_prob":
             raise ValueError("label_smoothing needs head=yes_prob")
         history_cfg = OmegaConf.to_container(task_cfg.history)
-        self.sampler = HistorySampler(bank, split["train"], seed=seed, **history_cfg)
-        val_sampler = HistorySampler(bank, split["val"], seed=seed + 1, **history_cfg)
+        self.sampler = HistorySampler(bank, split["train"], seed=seed, countries=country_split.get("train"),
+                                      **history_cfg)
+        val_sampler = HistorySampler(bank, split["val"], seed=seed + 1, countries=country_split.get("val"),
+                                     **history_cfg)
         self.val_examples = list(itertools.islice(val_sampler, task_cfg.n_val))
 
     def train_stream(self, step: int) -> Iterator[ImplicitExample]:
@@ -145,10 +151,11 @@ class SequenceTask(ImplicitTask):
     Candidates are drawn from the country's known questions, so every example has an answer to learn.
     """
 
-    def __init__(self, task_cfg: DictConfig, bank: CountryBank, split: dict[str, list[int]], seed: int):
+    def __init__(self, task_cfg: DictConfig, bank: CountryBank, split: dict[str, list[int]], seed: int,
+                 country_split: dict[str, list[int]] | None = None):
         if task_cfg.head != "yes_prob" or task_cfg.history.candidates != "known":
             raise ValueError("the sequence task needs head=yes_prob and history.candidates=known")
-        super().__init__(task_cfg, bank, split, seed)
+        super().__init__(task_cfg, bank, split, seed, country_split)
 
     def batch(self, examples: list[ImplicitExample]) -> Batch:
         batch = super().batch(examples)
@@ -199,9 +206,10 @@ class Trainer:
         self.train_cost, self.val_cost = Cost(), Cost()   # LLM work and time in this attempt (not before a resume)
 
     def _build_task(self) -> Task:
-        """Build the configured task's data from the shared question split."""
+        """Build the configured task's data from the shared question and country split."""
         bank = CountryBank.load()
-        return TASKS[self.cfg.task.name](self.cfg.task, bank, bank.split(**self.cfg.split), self.cfg.seed)
+        return TASKS[self.cfg.task.name](self.cfg.task, bank, bank.split(**self.cfg.split), self.cfg.seed,
+                                         bank.split_countries(**self.cfg.split))
 
     def _build_model(self, device: str, resuming: bool) -> QAModel:
         """Load the model, from the last checkpoint if this run was stopped."""

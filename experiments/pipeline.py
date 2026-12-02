@@ -18,6 +18,9 @@ stopped.
 model_from points a play or context step at an earlier training step's model; with --slurm its job waits for
 that one. If the training step is swept, the step runs once per trained model (and per point of its own sweep),
 in folders named after both points, e.g. context_explicit/optim.lr-0.0001_elicitor.eps-0.1.
+
+After the runs, experiments/report.py writes results/<experiment>/ (CSVs and REPORT.md); with --slurm, as a last
+job that waits for every submitted one.
 """
 import argparse
 import itertools
@@ -130,11 +133,11 @@ def plan(name: str, experiment: DictConfig, out_root=Path("outputs")) -> list[Ru
     return [run for runs in runs_by_step.values() for run in runs]
 
 
-def sbatch_command(run: Run, name: str) -> list[str]:
-    """Build the sbatch call that runs it as a Slurm job, after the jobs it depends on succeed."""
-    resources = run.slurm
-    log = Path("logs") / name / run.run_dir.relative_to(Path("outputs") / name).as_posix().replace("/", "_")
-    options = [f"--job-name={name}-{run.step}", f"--output={log}-%j.out", f"--chdir={ROOT}",
+def sbatch(job_name: str, log: Path, resources: dict, command: list[str], waiting_on: list[str],
+           dependency="afterok") -> list[str]:
+    """Build an sbatch call running command (python ... without the interpreter) as a Slurm job, once the jobs
+    waiting_on end (afterok: succeed; afterany: end either way)."""
+    options = [f"--job-name={job_name}", f"--output={log}-%j.out", f"--chdir={ROOT}",
                f"--partition={resources['partition']}", f"--cpus-per-task={resources['cpus']}", f"--mem={resources['mem']}", f"--time={resources['time']}",
                f"--export=ALL,{resources['env']}"]
     if resources.get("account"):
@@ -143,11 +146,28 @@ def sbatch_command(run: Run, name: str) -> list[str]:
         options.append(f"--gres=gpu:{resources['gpus']}")
         if resources.get("constraint"):
             options.append(f"--constraint={resources['constraint']}")
-    waiting_on = [dependency.job_id for dependency in run.after if dependency.job_id]
     if waiting_on:
-        options.append(f"--dependency=afterok:{':'.join(waiting_on)}")
-    command = ["uv", "run", "--group", "experiments", "python", *run.command()[1:]]
+        options.append(f"--dependency={dependency}:{':'.join(waiting_on)}")
+    command = ["uv", "run", "--group", "experiments", "python", *command]
     return ["sbatch", "--parsable", *options, "--wrap", shlex.join(command)]
+
+
+def sbatch_command(run: Run, name: str) -> list[str]:
+    """Build the sbatch call that runs it as a Slurm job, after the jobs it depends on succeed."""
+    log = Path("logs") / name / run.run_dir.relative_to(Path("outputs") / name).as_posix().replace("/", "_")
+    waiting_on = [dependency.job_id for dependency in run.after if dependency.job_id]
+    return sbatch(f"{name}-{run.step}", log, run.slurm, run.command()[1:], waiting_on)
+
+
+def report_command(runs: list[Run], name: str, slurm: bool) -> list[str]:
+    """Build the command writing results/<name>/: as a small CPU job once every submitted job ends (so a report is
+    written even if some fail), or to run here."""
+    command = ["-m", "experiments.report", name]
+    if not slurm:
+        return [sys.executable, *command]
+    resources = {**runs[0].slurm, "gpus": 0, "cpus": 2, "mem": "8G", "time": "00:30:00"} if runs else {}
+    waiting_on = [run.job_id for run in runs if run.job_id]
+    return sbatch(f"{name}-report", Path("logs") / name / "report", resources, command, waiting_on, "afterany")
 
 
 def main():
@@ -184,11 +204,18 @@ def main():
             print(f"\n=== {label}", flush=True)
             subprocess.run(command, check=True, cwd=ROOT)
 
-    # Say how to follow submitted jobs, or summarize the finished runs
-    if args.slurm and not args.dry_run:
+    # Write the results report: here, or as a job after the submitted ones (here if none were needed)
+    submitted = args.slurm and any(run.job_id for run in runs)
+    report = report_command(runs, args.experiment, submitted)
+    if args.dry_run:
+        print(shlex.join(report))
+    elif submitted:
+        job_id = subprocess.run(report, check=True, capture_output=True, text=True).stdout.strip()
+        print(f"submitted the report (results/{args.experiment}/) as job {job_id}")
         print(f"\nlogs in logs/{args.experiment}/; `make jobs` shows progress, `scancel <job>` cancels one")
-    elif not args.dry_run:
+    else:
         subprocess.run([sys.executable, "-m", "experiments.index"], cwd=ROOT)
+        subprocess.run(report, check=True, cwd=ROOT)
 
 
 if __name__ == "__main__":

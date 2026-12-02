@@ -1,0 +1,20 @@
+# Is sequence close to random because of its question-choice rule or because of its model? Run the sequence
+# elicitor's target-directed EIG with the trained implicit models from compare and compare_8b, which predict
+# P*(yes | history, question) and so fit the rule. Same trials as compare (same seed and settings); compare it
+# with play_sequence / context_sequence there. Only reads those training folders.
+shared:
+  play: {n_trials: 100, trial_length: 10, methods: [random, model_ig, oracle_ig]}
+  context: {n_trials: 100}
+
+steps:
+  play_1b: {run: play, elicitor: sequence, elicitor.name: sequence_rule_implicit_model,
+            elicitor.run_dir: outputs/compare/train_implicit}
+  context_1b: {run: context, elicitor: sequence, elicitor.name: sequence_rule_implicit_model,
+               elicitor.run_dir: outputs/compare/train_implicit}
+  play_8b: {run: play, elicitor: sequence, elicitor.name: sequence_rule_implicit_model,
+            elicitor.run_dir: outputs/compare_8b/train_implicit}
+  context_8b: {run: context, elicitor: sequence, elicitor.name: sequence_rule_implicit_model,
+               elicitor.run_dir: outputs/compare_8b/train_implicit}
+  # The same rule with a perfect model (exact Bayes over the dataset's answers), so it has no errors to exploit
+  play_exact: {run: play, elicitor: oracle_target, slurm: {gpus: 0}}
+  context_exact: {run: context, elicitor: oracle_target, slurm: {gpus: 0}}

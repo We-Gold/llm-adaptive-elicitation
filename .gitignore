@@ -10,6 +10,7 @@ multirun/
 data/processed_data/countries/elicit/
 
 # experiment bookkeeping
+results/
 runs.csv
 GIT_COMMIT
 local.mk

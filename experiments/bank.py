@@ -52,13 +52,19 @@ class CountryBank:
 
     def split(self, unit="group", fractions=(0.7, 0.15, 0.15), seed=0,
               split_groups_over: int | None = None) -> dict[str, list[int]]:
-        """Divide the questions (never the countries) into train, val and test, each a sorted list.
+        """Divide the questions into train, val and test, each a sorted list (see split_countries for countries).
 
         unit="group" keeps each feature group in one split, so a held-out threshold can't be read off a
         neighbouring one. Groups over split_groups_over questions (land_border, one question per neighbour) are
         split by question, so one draw can't fill the test set. unit="question" splits questions independently.
+        unit="country" holds out countries instead, as Wang et al. hold out entities: training sees every question
+        (for the training countries), and val and test ask the same questions as the group split's val and test,
+        so the two splits are scored on the same questions.
         """
         assert abs(sum(fractions) - 1) < 1e-9
+        if unit == "country":
+            by_group = self.split("group", fractions, seed, split_groups_over)
+            return {"train": list(range(self.n_questions)), "val": by_group["val"], "test": by_group["test"]}
         units = self._split_units(unit, split_groups_over)
 
         # In random order, give each unit to the split furthest below its share of questions
@@ -69,6 +75,20 @@ class CountryBank:
                          for name, share in zip(SPLIT_NAMES, fractions)}
             splits[max(SPLIT_NAMES, key=shortfall.get)].extend(questions)
         return {name: sorted(questions) for name, questions in splits.items()}
+
+    def split_countries(self, unit="group", fractions=(0.7, 0.15, 0.15), seed=0,
+                        split_groups_over: int | None = None) -> dict[str, list[int]]:
+        """Divide the countries into train, val and test for unit="country", each a sorted list; any other unit
+        holds out questions only, so every part gets every country."""
+        assert abs(sum(fractions) - 1) < 1e-9
+        countries = list(range(self.n_countries))
+        if unit != "country":
+            return {name: countries for name in SPLIT_NAMES}
+        random.Random(seed).shuffle(countries)
+        n_train = round(fractions[0] * self.n_countries)
+        n_val = round(fractions[1] * self.n_countries)
+        parts = countries[:n_train], countries[n_train:n_train + n_val], countries[n_train + n_val:]
+        return {name: sorted(part) for name, part in zip(SPLIT_NAMES, parts)}
 
     def _split_units(self, unit: str, split_groups_over: int | None) -> list[list[int]]:
         """Group the questions into units that must land in the same split."""

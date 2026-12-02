@@ -27,6 +27,7 @@ evaluate, and their settings ([docs](docs/experiments.md#experiment-files)).
 make plan EXP=compare          # print the commands it would run
 make experiment EXP=compare    # run them here, in order; results in outputs/compare/<step>/
 make runs                      # every run so far, in runs.csv
+make report EXP=compare        # its results for sharing: CSVs and REPORT.md in results/compare/
 ```
 
 Rerunning an experiment skips finished steps and resumes unfinished training. For a one-off run, call a

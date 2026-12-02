@@ -1,0 +1,20 @@
+# compare_tuned_8b with countries held out instead of question groups (split: by_country), the setting of
+# Wang et al.: training sees every question for 70% of the countries, and play and context ask the held-out
+# countries the same test questions as compare_tuned_8b. Comparing the two shows what each method needs:
+# unseen questions (by_group) or unseen countries (by_country).
+shared:
+  train: {backbone: llama8b, split: by_country, optim: {lr: 1.0e-4, max_steps: 1000}, eval_every: 100, save_every: 100}
+  play: {split: by_country, n_trials: 100, trial_length: 10, methods: [random, model_ig, oracle_ig]}
+  context: {split: by_country, n_trials: 100}
+
+steps:
+  train_explicit: {run: train, task: explicit, task.label_smoothing: 0.1}
+  train_implicit: {run: train, task: implicit, task.label_smoothing: 0.0, task.history.max_len: 15}
+  train_sequence: {run: train, task: sequence, task.label_smoothing: 0.0, task.history.max_len: 15}
+  play_explicit: {run: play, elicitor: explicit, elicitor.eps: 0.0, model_from: train_explicit}
+  play_implicit: {run: play, elicitor: implicit, model_from: train_implicit}
+  play_sequence: {run: play, elicitor: sequence, model_from: train_sequence}
+  play_oracle: {run: play, elicitor: oracle, slurm: {gpus: 0}}
+  context_explicit: {run: context, elicitor: explicit, elicitor.eps: 0.0, model_from: train_explicit}
+  context_implicit: {run: context, elicitor: implicit, model_from: train_implicit}
+  context_sequence: {run: context, elicitor: sequence, model_from: train_sequence}

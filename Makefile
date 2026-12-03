@@ -25,7 +25,7 @@ SHOW_HF_CACHE := $(UV) python -c "from huggingface_hub import constants; \
 
 .DEFAULT_GOAL := help
 .PHONY: help uv setup login-hf login-wandb info download-model test smoke data fetch-countries build-countries \
-	sample-examples experiment plan runs report play-live jobs wandb-sync turing-pull
+	sample-examples experiment plan runs report play-live figures figures-export jobs wandb-sync turing-pull
 
 help: # list targets
 	@grep -E '^[a-z-]+:.*# ' $(firstword $(MAKEFILE_LIST)) | awk -F':.*# ' '{printf "  make %-18s %s\n", $$1, $$2}'
@@ -92,6 +92,14 @@ report: # write results/<exp>/ (CSVs and REPORT.md) from the run folders: make r
 
 play-live: # play the trained models in the browser, served from a Slurm GPU node: make play-live [HOURS=2]
 	@notebooks/serve.sh notebooks/play_live.py $(or $(HOURS),2) $(TURING)
+
+figures: # open the figures dashboard (figures/, agentfigs; installs it on first use)
+	@[ -d figures/node_modules ] || (cd figures && npm install --no-fund --no-audit && npm run --silent setup)
+	cd figures && npm run dashboard
+
+figures-export: # export every figure to figures/exports/
+	@[ -d figures/node_modules ] || (cd figures && npm install --no-fund --no-audit && npm run --silent setup)
+	cd figures && npm run export
 
 jobs: # your Slurm jobs, and the end of the newest log
 	@squeue -u $$USER

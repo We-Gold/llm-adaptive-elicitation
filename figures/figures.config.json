@@ -1,0 +1,50 @@
+{
+  "$schema": "./node_modules/agentfigs/schema.json",
+  "export": {
+    "formats": [
+      "png",
+      "pdf"
+    ],
+    "pngScale": 6,
+    "jpegQuality": 92,
+    "transparent": false,
+    "outDir": "exports"
+  },
+  "snapshot": {
+    "scale": 2
+  },
+  "new": {
+    "size": "paper-column"
+  },
+  "sizes": {
+    "paper-column": {
+      "width": 440,
+      "fontScale": 1
+    },
+    "paper-column-square": {
+      "width": 440,
+      "height": 440,
+      "fontScale": 1
+    },
+    "paper-full": {
+      "width": 912,
+      "fontScale": 1
+    },
+    "slide-16x9": {
+      "width": 1280,
+      "height": 720,
+      "fontScale": 1.25
+    }
+  },
+  "theme": "theme.css",
+  "figures": {
+    "example": {
+      "title": "Example pipeline",
+      "tags": [
+        "example"
+      ],
+      "status": "draft"
+    }
+  },
+  "ejected": {}
+}

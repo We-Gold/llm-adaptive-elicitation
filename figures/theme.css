@@ -1,0 +1,38 @@
+/*
+ * Theme: design tokens shared by every figure.
+ * Figures should use these variables instead of hard-coded colors and fonts, so a change here restyles everything.
+ * The dashboard's Theme panel edits the values below in place.
+ */
+:root {
+  --fig-accent: #cf222e;        /* emphasis: highlighted items, key paths */
+  --fig-accent-soft: #ffebe9;   /* tinted backgrounds behind accent items */
+  --fig-ink: #1f2328;           /* main text and strong lines */
+  --fig-muted: #57606a;         /* secondary text, labels */
+  --fig-line: #8c959f;          /* connectors, arrows, de-emphasized marks */
+  --fig-border: #d0d7de;        /* dividers, box outlines */
+  --fig-grid: #e6e6e6;          /* chart gridlines */
+  --fig-surface: #f6f8fa;       /* box and panel fills */
+  --fig-bg: #ffffff;            /* figure background */
+  --fig-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fig-font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --fig-font-size: 15px;        /* base text size; size presets multiply it by --fig-font-scale */
+  --fig-radius: 8px;
+
+  /* One color per method, the same in every chart and diagram */
+  --fig-explicit: #257de0;
+  --fig-implicit: #f47230;
+  --fig-wang: #00b894;          /* Wang et al. (2025) */
+  --fig-random: #8c8c8c;        /* reference line, dashed */
+  --fig-oracle: #191919;        /* reference line, dotted */
+}
+
+[data-figure] {
+  font-family: var(--fig-font);
+  font-size: calc(var(--fig-font-size) * var(--fig-font-scale, 1));
+  line-height: 1.4;
+  color: var(--fig-ink);
+  background: var(--fig-bg);
+  box-sizing: border-box;
+}
+[data-figure] *, [data-figure] *::before, [data-figure] *::after { box-sizing: inherit; }
+body { margin: 0; }

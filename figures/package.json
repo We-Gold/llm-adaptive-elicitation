@@ -1,0 +1,19 @@
+{
+  "name": "figures",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dashboard": "agentfigs dashboard",
+    "new": "agentfigs new",
+    "snapshot": "agentfigs snapshot",
+    "export": "agentfigs export",
+    "check": "agentfigs check",
+    "list": "agentfigs list",
+    "eject": "agentfigs eject",
+    "upgrade": "agentfigs upgrade",
+    "setup": "agentfigs setup"
+  },
+  "dependencies": {
+    "agentfigs": "^0.1.0"
+  }
+}

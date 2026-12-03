@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Example pipeline</title>
+<link rel="stylesheet" href="../../theme.css">
+<style>
+  /* Layout in HTML/CSS for boxes and text; inline SVG for the chart. Colors come from theme tokens. */
+  [data-figure] {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    gap: 2.4em;
+    padding: 3em 3.5em;
+  }
+
+  .pipeline { display: flex; align-items: center; }
+  .step {
+    flex: 1;
+    padding: 0.9em 1em;
+    background: var(--fig-surface);
+    border-radius: var(--fig-radius);
+    text-align: center;
+    font-weight: 600;
+  }
+  .step.key { background: var(--fig-accent-soft); color: var(--fig-accent); }
+  .arrow { flex: 0 0 3em; height: 2px; margin: 0 0.4em; background: var(--fig-line); position: relative; }
+  .arrow::after {
+    content: "";
+    position: absolute;
+    right: -1px;
+    top: -5px;
+    border: 6px solid transparent;
+    border-left-color: var(--fig-line);
+    border-right: 0;
+  }
+
+  .chart { width: 100%; height: 100%; }
+  .chart text { font-size: 15px; }
+  .chart .label { fill: var(--fig-muted); }
+  .chart .bar { fill: var(--fig-line); fill-opacity: 0.55; }
+  .chart .bar.key { fill: var(--fig-accent); fill-opacity: 1; }
+  .chart .value { font-family: var(--fig-font-mono); fill: var(--fig-ink); }
+  .chart .value.key { fill: var(--fig-accent); font-weight: 700; }
+  .chart .axis { stroke: var(--fig-border); }
+</style>
+</head>
+<body>
+<main data-figure data-size="slide-16x9">
+  <div class="pipeline">
+    <div class="step">Raw data</div><div class="arrow"></div>
+    <div class="step">Clean</div><div class="arrow"></div>
+    <div class="step key">Model</div><div class="arrow"></div>
+    <div class="step">Figure</div>
+  </div>
+
+  <svg class="chart" viewBox="0 0 900 250" preserveAspectRatio="xMidYMid meet">
+    <line class="axis" x1="160" y1="5" x2="160" y2="245"/>
+    <g transform="translate(0 0)">
+      <text class="label" x="145" y="34" text-anchor="end">Baseline</text>
+      <rect class="bar" x="160" y="10" width="330" height="36" rx="4"/>
+      <text class="value" x="505" y="34">0.41</text>
+    </g>
+    <g transform="translate(0 80)">
+      <text class="label" x="145" y="34" text-anchor="end">Dense</text>
+      <rect class="bar" x="160" y="10" width="450" height="36" rx="4"/>
+      <text class="value" x="625" y="34">0.56</text>
+    </g>
+    <g transform="translate(0 160)">
+      <text class="label" x="145" y="34" text-anchor="end">Model</text>
+      <rect class="bar key" x="160" y="10" width="580" height="36" rx="4"/>
+      <text class="value key" x="755" y="34">0.72</text>
+    </g>
+  </svg>
+</main>
+</body>
+</html>

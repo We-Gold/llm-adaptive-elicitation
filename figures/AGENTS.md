@@ -20,6 +20,28 @@ Chromium and exported as PNG, JPEG, PDF, SVG or standalone HTML. Run every comma
   before the page's load event. If a figure draws asynchronously, put `data-pending` on the root and remove it
   when drawing is done.
 
+## House style
+
+The default look for diagrams is the one in `src/scoring-a-candidate`: flat, slide-like, a few large shapes. Start
+new diagrams from it, unless the figure asks for something else (then see "Overriding" below).
+
+- **Build:** one `<svg viewBox>` drawn with `shared/diagram.js` (`box`, `arrow`, `fork`, `rows`, `head`, `note`,
+  `small`), styled by `shared/diagram.css`. Link both after `theme.css`; usage is at the top of each file.
+- **Color carries meaning:** solid accent red for the item in focus and the main steps (the chosen question, the
+  model); the faded red (`variant: "faded"`) for its alternatives; light grey rows for lists; red text marks the
+  key row. Nothing else is colored.
+- **Shapes:** square corners, no outlines, no shadows, no tinted panels behind groups. Connectors are thin
+  dark-grey lines with open arrowheads, routed at right angles.
+- **Text:** short labels, not sentences. Column headers in grey, Title Case, above each stage. A short note or
+  caption ("22% likely", "... 20 candidates in total") instead of a legend.
+- **Title:** no title drawn in the figure; put it in the figure's `title` in `figures.config.json` and `<title>`.
+- **Detail:** show a few representative items and say how many there are in total, rather than everything.
+
+**Overriding.** All sizes and colors in `diagram.css` are `--dg-*` variables. For one figure, set them on its root
+(`main[data-figure] { --dg-label-size: 16px; }`), add classes in the figure's own `<style>` (pass
+`{ cls: "mine" }` to a helper), or leave `diagram.css` out for a different look. Change `diagram.css` or
+`theme.css` only when the default itself should change for every figure.
+
 ## Commands
 
 | Command | Use |

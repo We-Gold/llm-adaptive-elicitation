@@ -1,0 +1,58 @@
+/*
+ * Diagram style: flat, slide-like diagrams drawn in one SVG (see src/scoring-a-candidate).
+ * Link it after theme.css:  <link rel="stylesheet" href="../../shared/diagram.css">
+ * Draw with shared/diagram.js, or write the same classes by hand.
+ *
+ * Every size and color below is a --dg-* variable, so a figure can change the defaults without editing this file:
+ *   - for the whole figure, set variables on its root:  main[data-figure] { --dg-label-size: 16px; }
+ *   - for one element, add a class in the figure's own <style>, which comes after this file and wins
+ *   - for a different look altogether, don't link this file
+ * Sizes are in SVG user units (px in the viewBox), so they scale with the drawing.
+ */
+:root {
+  /* Fills */
+  --dg-box: var(--fig-accent);              /* the item in focus: chosen question, model, answers */
+  --dg-box-faded: var(--fig-accent-soft);   /* alternatives to it, kept in view but pushed back */
+  --dg-box-neutral: var(--fig-surface);     /* plain list rows */
+  --dg-box-text: var(--fig-bg);             /* text on a filled box */
+  --dg-faded-text-opacity: 0.45;
+
+  /* Text */
+  --dg-head-size: 14.3px;   --dg-head-weight: 600;    /* column headers, in --fig-muted */
+  --dg-label-size: 14px;    --dg-label-weight: 600;   /* text in boxes */
+  --dg-strong-size: 16.5px; --dg-strong-weight: 600;  /* text in the main boxes ("Model") */
+  --dg-row-size: 13px;      --dg-row-weight: 400;     /* list rows */
+  --dg-value-weight: 500;                             /* right-aligned row values */
+  --dg-note-size: 13px;                               /* notes under a column */
+  --dg-small-size: 10.5px;                            /* captions under a box ("22% likely") */
+
+  /* Connectors */
+  --dg-wire: var(--fig-line);
+  --dg-wire-width: 1.3;
+}
+
+.dg { font-family: var(--fig-font); }
+svg.dg { display: block; width: 100%; height: auto; }
+
+.dg-head { font-size: var(--dg-head-size); font-weight: var(--dg-head-weight); fill: var(--fig-muted); }
+.dg-note { font-size: var(--dg-note-size); fill: var(--fig-muted); }
+.dg-small { font-size: var(--dg-small-size); fill: var(--fig-muted); }
+
+.dg-box { fill: var(--dg-box); }
+.dg-box.faded { fill: var(--dg-box-faded); }
+.dg-box.neutral { fill: var(--dg-box-neutral); }
+.dg-box.outline { fill: var(--fig-bg); stroke: var(--dg-box); stroke-width: 1.5; }
+
+.dg-label { font-size: var(--dg-label-size); font-weight: var(--dg-label-weight); fill: var(--dg-box-text); }
+.dg-label.strong { font-size: var(--dg-strong-size); font-weight: var(--dg-strong-weight); }
+.dg-label.faded { opacity: var(--dg-faded-text-opacity); }
+.dg-label.neutral, .dg-label.outline { fill: var(--fig-ink); }
+
+.dg-row { fill: var(--dg-box-neutral); }
+.dg-row-text { font-size: var(--dg-row-size); font-weight: var(--dg-row-weight); fill: var(--fig-ink); }
+.dg-row-value { font-size: var(--dg-row-size); font-weight: var(--dg-value-weight); fill: var(--fig-ink); }
+.dg-row-text.key, .dg-row-value.key { fill: var(--dg-box); font-weight: 600; }
+
+.dg-wire, .dg-tip { fill: none; stroke: var(--dg-wire); stroke-width: var(--dg-wire-width); }
+.dg-wire { stroke-linejoin: miter; }
+.dg-tip { stroke-linecap: round; stroke-linejoin: round; }

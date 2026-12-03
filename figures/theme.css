@@ -3,20 +3,26 @@
  * Figures should use these variables instead of hard-coded colors and fonts, so a change here restyles everything.
  * The dashboard's Theme panel edits the values below in place.
  */
+@font-face {
+  font-family: "Inter";
+  src: url("shared/fonts/Inter-Variable.ttf") format("truetype");
+  font-weight: 100 900;
+}
+
 :root {
-  --fig-accent: #cf222e;        /* emphasis: highlighted items, key paths */
-  --fig-accent-soft: #ffebe9;   /* tinted backgrounds behind accent items */
-  --fig-ink: #1f2328;           /* main text and strong lines */
-  --fig-muted: #57606a;         /* secondary text, labels */
-  --fig-line: #8c959f;          /* connectors, arrows, de-emphasized marks */
+  --fig-accent: #ac2b37;        /* emphasis: filled boxes, highlighted items */
+  --fig-accent-soft: #e6bfc3;   /* de-emphasized accent boxes (the accent faded to ~30%) */
+  --fig-ink: #272626;           /* main text and strong lines */
+  --fig-muted: #555555;         /* secondary text, labels */
+  --fig-line: #555555;          /* connectors, arrows, de-emphasized marks */
   --fig-border: #d0d7de;        /* dividers, box outlines */
   --fig-grid: #e6e6e6;          /* chart gridlines */
-  --fig-surface: #f6f8fa;       /* box and panel fills */
+  --fig-surface: #f2f2f2;       /* row and panel fills */
   --fig-bg: #ffffff;            /* figure background */
-  --fig-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fig-font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --fig-font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --fig-font-size: 15px;        /* base text size; size presets multiply it by --fig-font-scale */
-  --fig-radius: 8px;
+  --fig-radius: 0px;
 
   /* One color per method, the same in every chart and diagram */
   --fig-explicit: #257de0;

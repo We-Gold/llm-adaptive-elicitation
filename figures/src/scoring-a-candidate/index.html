@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scoring a candidate requires multiple LLM calls</title>
+<!--
+  How the sequence model scores one candidate question: imagine each answer, and for each, run the model to
+  re-predict the target questions. The numbers are illustrative. Drawn with shared/diagram.js in an 830 x 370 SVG.
+-->
+<link rel="stylesheet" href="../../theme.css">
+<link rel="stylesheet" href="../../shared/diagram.css">
+<script src="../../shared/diagram.js"></script>
+</head>
+<body>
+<main data-figure data-width="830" data-height="370">
+<svg viewBox="0 0 830 370" xmlns="http://www.w3.org/2000/svg"></svg>
+</main>
+<script>
+const d = Diagram.on(document.querySelector("svg"));
+const YES = 108, NO = 280;   // the centers of the two branches
+
+d.head(41, 27, "Candidate Questions");
+d.head(326, 27, "Predict");
+d.head(537, 26, "Re-Predict the 5 Targets");
+
+// Candidate questions: the one being scored, and some of the others
+[["Is it in Africa?", "faded"], ["Is it a monarchy?", "faded"], ["Is it in Europe?"], ["Pop > 100M?", "faded"]]
+  .forEach(([question, variant], i) => d.box(41, 71 + 52 * i, 216, 38, question, { variant }));
+d.note(156, 297, "... 20 candidates in total");
+
+// Imagine each answer, and run the model on each
+d.fork(257, 194, 282, [[306, YES], [306, NO]]);
+d.box(308, YES - 18, 69, 37, "Yes", { caption: "22% likely" });
+d.box(308, NO - 19, 69, 37, "No", { caption: "78% likely" });
+for (const y of [YES, NO]) {
+  d.arrow([[377, y], [408, y]]);
+  d.box(410, y - 25, 88, 50, "Model", { strong: true });
+  d.arrow([[498, y], [534, y]]);
+}
+
+// The targets re-predicted after each answer; the first is highlighted
+const TARGETS = ["Uses the euro?", "Pop > 50M?", "Landlocked?", "Island nation?", "Drives on the left?"];
+const rows = values => TARGETS.map((label, i) => ({ label, value: `${values[i]}%`, key: i === 0 }));
+d.rows(537, 38, 279, rows([45, 11, 36, 10, 9]));
+d.rows(537, 209, 279, rows([1, 17, 19, 25, 30]));
+</script>
+</body>
+</html>

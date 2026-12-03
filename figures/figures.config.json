@@ -38,11 +38,9 @@
   },
   "theme": "theme.css",
   "figures": {
-    "example": {
-      "title": "Example pipeline",
-      "tags": [
-        "example"
-      ],
+    "scoring-a-candidate": {
+      "title": "Scoring a candidate requires multiple LLM calls",
+      "tags": [],
       "status": "draft"
     }
   },

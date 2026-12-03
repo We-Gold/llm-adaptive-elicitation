@@ -124,7 +124,7 @@ def _(experiment, max_candidates, mo, opponent, secret, target_seed):
 def _(EXPERIMENTS, OmegaConf, bank, experiment, random, target_seed):
     # Every play run of an experiment uses the same split and number of targets; read them from any of them
     play_cfg = OmegaConf.load(next(iter(EXPERIMENTS[experiment.value].values())))
-    questions = bank.split(**play_cfg.split)[play_cfg.eval_split]
+    questions = bank.split(**play_cfg.split)[play_cfg.get("eval_questions", play_cfg.eval_split)]
 
     # Targets: questions never asked, whose answers the models predict (the sequence model aims its questions at them)
     targets = sorted(random.Random(target_seed.value).sample(questions, play_cfg.n_targets))

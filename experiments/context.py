@@ -113,7 +113,7 @@ def evaluate(run: RunContext) -> pd.DataFrame:
 
     # Visit the eval split's countries (all of them unless the split holds out countries) in a seeded order
     rng = random.Random(cfg.seed)
-    countries = list(game.bank.split_countries(**cfg.split)[cfg.eval_split])
+    countries = list(game.bank.split_countries(**cfg.split)[cfg.eval_countries])
     rng.shuffle(countries)
 
     records = []
@@ -157,7 +157,8 @@ def resummarize(run_dir: str) -> pd.DataFrame:
 def main(cfg: DictConfig) -> None:
     fields = {"model": cfg.elicitor.name, "dataset": "countries", "n_trials": cfg.n_trials, "seed": cfg.seed,
               "context_lengths": list(cfg.context_lengths), "context_policy": cfg.context_policy,
-              "split": OmegaConf.to_container(cfg.split), "eval_split": cfg.eval_split}
+              "split": OmegaConf.to_container(cfg.split), "eval_split": cfg.eval_split,
+              "eval_countries": cfg.eval_countries, "eval_questions": cfg.eval_questions}
     run_experiment(cfg, "context", fields, [cfg.elicitor.name, cfg.context_policy], evaluate,
                    step_col="n_context")
 

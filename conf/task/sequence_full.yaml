@@ -1,0 +1,20 @@
+# The sequence task trained as Wang et al. (2025) meta-train: each example is a transcript of one training
+# country's answers, with a loss on every answer given the ones before it (one pass scores them all). Validation
+# is the sequence task's single-answer examples, so val metrics compare with task=sequence. Play it with
+# elicitor=sequence.
+name: sequence_full
+head: yes_prob
+prompt: sequence        # transcript format: a prompt is the start of a training transcript
+label_smoothing: 0.0    # training only: targets become eps / 1-eps
+n_val: 1000             # fixed val examples over val questions (as task=sequence)
+transcript:
+  order: random         # random: shuffled questions (Wang et al.) | mix: first mix_len by the mix policy, then shuffled
+  max_pairs: 64         # questions per transcript before cutting to backbone.max_length tokens (~16 tokens each)
+  mix_len: 15
+history:                # the validation examples, as task=sequence
+  max_len: 15
+  history_policy: mix
+  temperature: 0.05
+  random_frac: 0.5
+  target_eps: 0.0
+  candidates: known

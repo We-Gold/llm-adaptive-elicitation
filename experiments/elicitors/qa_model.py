@@ -30,6 +30,52 @@ def implicit_prompt(history_text: list[tuple[str, int]], question: str) -> str:
     return "\n".join(lines)
 
 
+SEQUENCE_HEADER = "Guess the hidden country. Answers so far:"
+
+
+def sequence_prompt(history_text: list[tuple[str, int]], question: str) -> str:
+    """Write the prompt asking the sequence model about a question, in the transcript format it trains on: the
+    question is one more "Q:" line and the answer follows "A:", so this prompt is the start of a training transcript
+    (sequence_transcript) up to that answer."""
+    return sequence_transcript(history_text + [(question, None)])[0]
+
+
+def sequence_transcript(pairs_text: list[tuple[str, int | None]]) -> tuple[str, list[int]]:
+    """Write questions and answers as one transcript, and give the character offset where each answer is predicted
+    (just after its "A:"). A None answer ends the transcript there, as a prompt."""
+    text, answer_ends = SEQUENCE_HEADER, []
+    for question, answer in pairs_text:
+        text += f"\nQ: {question}\nA:"
+        answer_ends.append(len(text))
+        if answer is None:
+            break
+        text += f" {ANSWER_TEXT[answer]}"
+    return text, answer_ends
+
+
+PROMPTS = {"implicit": implicit_prompt, "sequence": sequence_prompt}
+
+
+def encode_transcripts(tokenizer: PreTrainedTokenizerBase, texts: list[str], answer_ends: list[list[int]],
+                       max_length: int) -> tuple[list[list[int]], list[list[int]], list[list[bool]]]:
+    """Tokenize transcripts, keeping each one's first max_length tokens, and find the token at which each answer is
+    predicted (the one ending at its offset). Returns the token ids, the positions of the answers kept, and which
+    answers were kept (those inside the first max_length tokens)."""
+    encoded = tokenizer(texts, return_offsets_mapping=True)
+    all_ids, all_positions, all_kept = [], [], []
+    for ids, offsets, ends in zip(encoded.input_ids, encoded.offset_mapping, answer_ends):
+        position_of = {end: i for i, (start, end) in enumerate(offsets) if end > start}
+        missing = [end for end in ends if end not in position_of]
+        if missing:
+            raise ValueError(f"no token ends at answer offset {missing[0]}: the tokenizer merged across \"A:\"")
+        positions = [position_of[end] for end in ends]
+        kept = [position < max_length for position in positions]
+        all_ids.append(ids[:max_length])
+        all_positions.append([position for position, keep in zip(positions, kept) if keep])
+        all_kept.append(kept)
+    return all_ids, all_positions, all_kept
+
+
 def load_tokenizer(base: str) -> PreTrainedTokenizerBase:
     """Load the base model's tokenizer, padding on the left so the last position is always the prompt's end."""
     tokenizer = AutoTokenizer.from_pretrained(base)
@@ -104,12 +150,32 @@ class QAModel(nn.Module):
         encoded = encoded.to(self.device)
         with torch.autocast("cuda", dtype=self.amp_dtype, enabled=self.amp_dtype is not None):
             last_hidden = self.decoder(**encoded).last_hidden_state[:, -1].float()
+        return self._apply_head(last_hidden)
 
-        # Apply the head to the last token
+    def forward_positions(self, token_ids: list[list[int]], positions: list[list[int]]) -> torch.Tensor:
+        """Compute a logit at every listed position of every tokenized sequence (as encode_transcripts gives them),
+        flattened in order: one pass scores every answer of a transcript."""
+        # Pad on the right, so positions count from each sequence's start
+        length = max(len(ids) for ids in token_ids)
+        pad = self.tokenizer.pad_token_id
+        input_ids = torch.tensor([ids + [pad] * (length - len(ids)) for ids in token_ids])
+        attention_mask = torch.tensor([[1] * len(ids) + [0] * (length - len(ids)) for ids in token_ids])
+        METER.add_batch(len(token_ids), input_ids.numel(), int(attention_mask.sum()))
+        with torch.autocast("cuda", dtype=self.amp_dtype, enabled=self.amp_dtype is not None):
+            hidden = self.decoder(input_ids=input_ids.to(self.device),
+                                  attention_mask=attention_mask.to(self.device)).last_hidden_state
+
+        # Apply the head at each answer position
+        rows = torch.tensor([row for row, row_positions in enumerate(positions) for _ in row_positions])
+        columns = torch.tensor([position for row_positions in positions for position in row_positions])
+        return self._apply_head(hidden[rows.to(self.device), columns.to(self.device)].float())
+
+    def _apply_head(self, hidden: torch.Tensor) -> torch.Tensor:
+        """Map hidden states to logits: logit(Yes) - logit(No), or the regression layer."""
         if self.head == "yes_prob":
-            yes_logit, no_logit = (last_hidden @ self.yes_no_rows.T).unbind(-1)
+            yes_logit, no_logit = (hidden @ self.yes_no_rows.T).unbind(-1)
             return yes_logit - no_logit
-        return self.regression(last_hidden).squeeze(-1)
+        return self.regression(hidden).squeeze(-1)
 
     def info_gain_from_logits(self, logits: torch.Tensor) -> torch.Tensor:
         """Convert the head's logits to estimated information gain in nats."""

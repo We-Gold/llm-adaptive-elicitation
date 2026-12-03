@@ -44,6 +44,8 @@ misspelled setting fails there rather than in a job.
 |---|---|
 | `smoke.yaml` | every program on gpt2, a few steps and trials (`make smoke`) |
 | `compare.yaml` | explicit, implicit and sequence models on Llama-3.2-1B, then the game with each and the oracle, and each by context length |
+| `final_tune_1b.yaml` | the final comparison's tuning on llama1b, split both: lr x label smoothing per model in its final format, selected per setting by val loss (`smoke_final.yaml` checks the pieces on gpt2) |
+| `sequence_full.yaml` | the sequence model trained on whole transcripts (`task=sequence_full`) vs the prompt change alone, on the by-country split (`smoke_sequence_full.yaml` checks it on gpt2) |
 | `fig4.yaml`, `fig5.yaml` | the replication's Twenty Questions evals |
 | `countries_transfer.yaml` | the Twenty Questions baseline models on countries |
 
@@ -91,9 +93,25 @@ once (a sweep) gets a ranked table in the report instead of rows in the main con
 
 ## Split
 
-Questions are held out, never countries: every model knows all 195, and the test is questions it never trained
-on. `split/by_group.yaml` keeps each feature group in one split (all `population_*` thresholds together), except
-groups over 40 questions (`land_border`), which are split by question.
+`split/by_group.yaml` holds out questions: every model knows all 195 countries, and the test is questions it
+never trained on. It keeps each feature group in one split (all `population_*` thresholds together), except groups
+over 40 questions (`land_border`), which are split by question. `split/by_country.yaml` holds out countries instead,
+as Wang et al. hold out entities.
+
+`split/both.yaml` holds out both at once (each 70 / 15 / 15). Training sees only training countries x training
+questions, and one trained model is scored in three settings, picked in play and context with `eval_countries` and
+`eval_questions` (both default to `eval_split`):
+
+|  | training questions | held-out questions |
+|---|---|---|
+| **training countries** | (training data) | **A**: new questions about known countries (`eval_countries=train eval_questions=test`) |
+| **held-out countries** | **B**: new countries, known questions (`eval_countries=test eval_questions=train`) | **C**: both new (`eval_countries=test eval_questions=test`) |
+
+Every game still uses all 195 countries as the hypothesis space; a setting only decides which countries can be
+hidden and which questions are asked and used as targets. Training validates on each setting's val block (A-val,
+B-val, C-val; `bank.eval_blocks`), logs `val/loss_A` etc. and their mean `val/loss`, and keeps a checkpoint per
+setting (`best_A`, `best_B`, `best_C`) next to `best`, each with every val example's loss (`val_losses.json`).
+Play and context pick one with `elicitor.checkpoint=best_A`.
 
 ```python
 bank = CountryBank.load()
@@ -107,7 +125,9 @@ bank.answers[:, split["test"]]                                   # [195, ~100]: 
 |---|---|---|---|
 | explicit | `Country: Japan / Question: ... / Answer:` | `yes_prob` | each known (country, train question) cell |
 | implicit | the history's Q/A pairs, then the candidate | `yes_prob` or `regression` | `HistorySampler` examples (`experiments/histories.py`) |
-| sequence | same as implicit | `yes_prob` | the hidden country's actual answer, after a random history |
+| sequence | same as implicit (`task.prompt=sequence`: the transcript format below) | `yes_prob` | the hidden country's actual answer, after a random history |
+| sequence_full | transcript: `Q: ... / A: Yes` lines, the candidate as the last `Q:` with `A:` open | `yes_prob` | whole transcripts of a training country's answers, a loss on every answer |
+| implicit_full | transcript, as sequence_full | `yes_prob` | whole transcripts, the exact soft P\*(yes \| answers before, question) at every answer |
 
 - `yes_prob` reads the Yes/No logits: P(yes) = sigmoid(logit Yes − logit No). For the implicit model it learns
   P\*(yes | history, question), and IG = H_b(P(yes)), which is exact for 0/1 answers (Eq. 8).
@@ -119,6 +139,16 @@ bank.answers[:, split["test"]]                                   # [195, ~100]: 
   transcripts, and its elicitor (`elicitors/sequence.py`) scores a candidate by how much its simulated answers
   reduce the entropy of the target predictions. That costs n_targets + n_candidates · (1 + 2 · n_targets)
   forward passes per question asked, about 1,000 on the test split, against about 100 for the implicit model.
+- `sequence_full` trains the same model as Wang et al. meta-train theirs: one example is a training country's
+  answers to up to 64 shuffled known questions (`TranscriptSampler`), cut to `backbone.max_length` tokens, and
+  one pass scores every answer given the ones before it (about 40 per transcript, against 1 for `sequence`).
+  A prompt is the start of a transcript, so inference sees the training format; elicitors read the format from
+  the run's `task.prompt`. Validation is the `sequence` task's single-answer examples, so val metrics compare.
+- `implicit_full` is the implicit model trained the same way, on soft labels: one pass teaches every history
+  length of the transcript.
+- Every model predicts P(yes), so each can choose questions by either rule: country IG (`elicitor=explicit`,
+  `elicitor=implicit`) or the target-directed rule (`elicitor=explicit_target`, `elicitor=sequence`). The
+  implicit and sequence elicitors take either kind of trained run.
 - Backbones: `gpt2` (smoke tests), `llama1b` (iteration), `llama8b` (the baseline's LoRA settings).
 
 Training examples are generated with exact targets, so there is no dataset file. To freeze a sample:
@@ -185,6 +215,13 @@ Label smoothing (`task.label_smoothing`) changes the training targets only: val 
 answers, so it compares across smoothing values and picks the `best` checkpoint the same way. `history.max_len` is
 not tuned: it decides which histories implicit and sequence learn from, so it is set to 15 to cover every context
 length scored.
+
+For the final comparison, `final_tune_1b.yaml` tunes each model in its final format on split `both`, and selects
+**per setting by val loss**, not by a game metric: each setting (A, B, C) picks its config and checkpoint on its
+own val block. The shared config has the lowest val loss averaged over the settings; a setting uses another config
+only if it is better there by more than noise (the 95% paired bootstrap interval of the difference in val loss over
+the setting's val examples excludes 0). `make report` writes the choice to `selection.csv` and to the report's
+"Model selection per setting" section (`results.select_per_setting`).
 
 ## The trial-based eval
 

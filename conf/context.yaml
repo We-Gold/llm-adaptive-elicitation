@@ -9,6 +9,8 @@ defaults:
 
 run_name: context_${elicitor.name}
 eval_split: test         # held-out questions used as context, candidates and targets
+eval_countries: ${eval_split}    # the countries that can be hidden (split=both: train for setting A)
+eval_questions: ${eval_split}    # the questions asked and used as targets (split=both: train for setting B)
 n_trials: 100            # one hidden country per trial, cycling through all 195
 n_targets: 5             # target questions per trial, never in the context
 context_lengths: [0, 1, 2, 3, 4, 6, 8, 10, 12, 15]   # the implicit and sequence models trained on histories up to 10

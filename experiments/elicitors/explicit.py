@@ -6,7 +6,7 @@ import torch
 from experiments.bank import CountryBank
 from experiments.checkpoint import checkpoint_dir
 from experiments.costs import METER
-from experiments.elicitors.base import MatrixElicitor
+from experiments.elicitors.base import MatrixElicitor, TargetDirected
 from experiments.elicitors.qa_model import explicit_prompt, load_trained
 
 # Hex digits of the hash naming a cached matrix: plenty to tell question sets apart
@@ -53,3 +53,8 @@ class ExplicitElicitor(MatrixElicitor):
                    for country in range(bank.n_countries) for question in questions]
         logits = model.predict(prompts, self.batch_size)
         return torch.sigmoid(logits).double().view(bank.n_countries, len(questions))
+
+
+class ExplicitTargetElicitor(TargetDirected, ExplicitElicitor):
+    """The explicit model's table and exact Bayes, choosing questions by the sequence elicitor's target-directed
+    rule: the explicit model under the other approach's selection rule."""

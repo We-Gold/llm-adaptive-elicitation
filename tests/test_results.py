@@ -91,3 +91,32 @@ def test_report_writes_csvs_and_markdown(outputs):
     before = {path.name: path.read_text() for path in out.iterdir()}
     report.build("demo")
     assert before == {path.name: path.read_text() for path in out.iterdir()}
+
+
+def write_tuned_run(outputs_dir, name, block_losses):
+    """A training run with a best checkpoint per setting, each with its val examples' losses."""
+    run_dir = outputs_dir / "tune" / name
+    info = {}
+    for setting, losses in block_losses.items():
+        info |= {f"best_val_loss_{setting}": float(np.mean(losses)), f"best_step_{setting}": 100}
+        (run_dir / "checkpoints" / f"best_{setting}").mkdir(parents=True)
+        (run_dir / "checkpoints" / f"best_{setting}" / "val_losses.json").write_text(json.dumps({setting: losses}))
+    write_run(run_dir, "train", None, task="implicit", **info)
+    return results.Run.load(run_dir)
+
+
+def test_select_per_setting_switches_only_when_clearly_better(tmp_path, monkeypatch):
+    monkeypatch.setattr(results, "OUTPUTS", tmp_path)
+    rng = np.random.default_rng(0)
+    base = rng.uniform(0.2, 0.4, 500)
+    shared = write_tuned_run(tmp_path, "lr1", {"A": list(base), "B": list(base), "C": list(base)})
+    # Better on A by a clear margin, about equal on B (noise), worse on C; worse on average
+    noise = rng.normal(0, 0.05, 500)
+    other = write_tuned_run(tmp_path, "lr2", {"A": list(base - 0.05), "B": list(base + noise - noise.mean() - 0.0005),
+                                              "C": list(base + 0.2)})
+    table = results.select_per_setting([shared, other]).set_index("setting")
+    assert (table.shared_run == "lr1").all()
+    assert table.loc["A", "chosen_run"] == "lr2" and table.loc["A", "difference_lo"] > 0
+    assert table.loc["B", "best_run"] == "lr2" and table.loc["B", "chosen_run"] == "lr1"   # within noise
+    assert table.loc["C", "chosen_run"] == "lr1" and np.isnan(table.loc["C", "difference"])
+    assert (table.checkpoint == ["best_A", "best_B", "best_C"]).all()

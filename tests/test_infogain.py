@@ -163,3 +163,38 @@ def test_sampler_without_countries_is_unchanged(bank):
     default = list(itertools.islice(HistorySampler(bank, questions, seed=3), 20))
     explicit = list(itertools.islice(HistorySampler(bank, questions, seed=3, countries=range(bank.n_countries)), 20))
     assert default == explicit
+
+
+def test_both_split_holds_out_countries_and_question_groups(bank, split):
+    both = OmegaConf.load(ROOT / "conf" / "split" / "both.yaml")
+    assert bank.split(**both) == split   # questions: the group split
+    countries = bank.split_countries(**both)
+    assert countries == bank.split_countries(**{**both, "unit": "country"})
+    for part in ("val", "test"):
+        blocks = bank.eval_blocks(part, **both)
+        assert blocks["A"] == (countries["train"], split[part])
+        assert blocks["B"] == (countries[part], split["train"])
+        assert blocks["C"] == (countries[part], split[part])
+    # Without "both", one block: the part's countries and questions
+    assert bank.eval_blocks("val", **{**both, "unit": "group"}) == {"": (list(range(bank.n_countries)), split["val"])}
+
+
+def test_both_split_training_never_sees_held_out_countries_or_questions(bank):
+    both = OmegaConf.load(ROOT / "conf" / "split" / "both.yaml")
+    split, countries = bank.split(**both), bank.split_countries(**both)
+    sampler = HistorySampler(bank, split["train"], max_len=15, seed=0, countries=countries["train"])
+    for example in itertools.islice(sampler, 200):
+        assert example.country in countries["train"]
+        assert {question for question, _ in example.history} | {example.question} <= set(split["train"])
+
+
+def test_explicit_target_elicitor_scores_its_table_by_target_information():
+    from experiments.elicitors.explicit import ExplicitElicitor, ExplicitTargetElicitor
+    table = torch.tensor([[0.9, 0.8, 0.1], [0.8, 0.2, 0.2], [0.1, 0.9, 0.7], [0.2, 0.1, 0.9]], dtype=torch.float64)
+    target, country = ExplicitTargetElicitor("explicit_target", "unused"), ExplicitElicitor("explicit", "unused")
+    for elicitor in (target, country):
+        elicitor.set_matrix(table)
+    history = [(1, 1)]
+    probs = posterior(table, history)
+    assert torch.allclose(target.scores(history, [0, 2], [1]), target_info_gain(probs, table[:, [0, 2]], table[:, [1]]))
+    assert torch.allclose(country.scores(history, [0, 2], [1]), info_gain(probs, table[:, [0, 2]]))

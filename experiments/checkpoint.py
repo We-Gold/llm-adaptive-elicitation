@@ -1,3 +1,4 @@
+import json
 import random
 from pathlib import Path
 from typing import NamedTuple
@@ -10,17 +11,19 @@ from experiments.paths import resolve
 class TrainingState(NamedTuple):
     step: int
     best_val_loss: float
+    best_block_losses: dict = {}   # best val loss per val block, when there are several (best_<block>/)
 
 
 def checkpoint_dir(run_dir: str | Path, name: str) -> Path:
-    """Return the folder of a training run's checkpoint: best or last."""
+    """Return the folder of a training run's checkpoint: best, best_<val block> or last."""
     return Path(resolve(run_dir)) / "checkpoints" / name
 
 
 class Checkpointer:
     """A training run's checkpoints.
 
-    best/ holds the model at the best validation loss. last/ also holds the optimizer, scheduler, RNG state and
+    best/ holds the model at the best validation loss (the mean over val blocks), and best_<block>/ the model at
+    each block's best loss when there are several (split unit "both": best_A, best_B, best_C). last/ also holds the optimizer, scheduler, RNG state and
     step, so a stopped run continues exactly where it left off.
     """
 
@@ -31,15 +34,19 @@ class Checkpointer:
         """Check whether last/ holds a full training state."""
         return (self.last / "state.pt").exists()
 
-    def save_best(self, model) -> None:
-        """Save the model as the best so far."""
-        model.save(self.best)
+    def save_best(self, model, name="best", example_losses: dict[str, list] | None = None) -> None:
+        """Save the model as the best so far (by the mean val loss, or by one block's as best_<block>), with every
+        val example's loss at this step (val_losses.json, per block) for paired comparisons between runs."""
+        path = self.best.parent / name
+        model.save(path)
+        if example_losses is not None:
+            (path / "val_losses.json").write_text(json.dumps(example_losses))
 
     def save_last(self, model, optimizer, scheduler, state: TrainingState) -> None:
         """Save the model and everything needed to resume training from this step."""
         model.save(self.last)
         torch.save({"optimizer": optimizer.state_dict(), "scheduler": scheduler.state_dict(), "step": state.step,
-                    "best_val_loss": state.best_val_loss,
+                    "best_val_loss": state.best_val_loss, "best_block_losses": state.best_block_losses,
                     "rng": {"torch": torch.get_rng_state(), "python": random.getstate()}}, self.last / "state.pt")
 
     def restore(self, optimizer, scheduler) -> TrainingState:
@@ -49,4 +56,4 @@ class Checkpointer:
         scheduler.load_state_dict(saved["scheduler"])
         torch.set_rng_state(saved["rng"]["torch"])
         random.setstate(saved["rng"]["python"])
-        return TrainingState(saved["step"], saved["best_val_loss"])
+        return TrainingState(saved["step"], saved["best_val_loss"], saved.get("best_block_losses", {}))

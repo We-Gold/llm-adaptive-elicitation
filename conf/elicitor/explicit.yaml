@@ -2,6 +2,6 @@
 _target_: experiments.elicitors.explicit.ExplicitElicitor
 name: explicit
 run_dir: ???        # training run folder: outputs/<date>/<time>_train_explicit_...
-checkpoint: best    # best | last | none (the untrained backbone, as a baseline)
+checkpoint: best    # best | best_<setting> (split=both) | last | none (the untrained backbone, as a baseline)
 eps: 0.0            # extra label smoothing of its predictions in the posterior
 batch_size: 64

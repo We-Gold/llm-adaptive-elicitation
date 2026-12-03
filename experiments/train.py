@@ -15,8 +15,10 @@ from experiments.bank import CountryBank
 from experiments.checkpoint import Checkpointer, TrainingState
 from experiments.common import RunContext, load_run_config, run_experiment
 from experiments.costs import METER, Cost
-from experiments.elicitors.qa_model import QAModel, explicit_prompt, implicit_prompt
-from experiments.histories import ExplicitExample, HistorySampler, ImplicitExample, explicit_examples
+from experiments.elicitors.qa_model import (PROMPTS, QAModel, encode_transcripts, explicit_prompt,
+                                            load_tokenizer, sequence_transcript)
+from experiments.histories import (ExplicitExample, HistorySampler, ImplicitExample, TranscriptExample,
+                                  TranscriptSampler, explicit_examples)
 from experiments.infogain import smooth_answers
 
 # The learning rate decays to this fraction of its peak, so late steps still learn
@@ -25,10 +27,22 @@ MIN_LR_FRACTION = 0.1
 
 @dataclass
 class Batch:
-    """Prompts and their training targets; info_gains (implicit task only) are for metrics."""
+    """Prompts and their training targets; info_gains (implicit task only) are for metrics.
+
+    A batch of transcripts (sequence_full) has token_ids and positions instead: a target for every answer
+    position, flattened in order, and prompts only for reference.
+    """
     prompts: list[str]
     targets: torch.Tensor
     info_gains: torch.Tensor | None = None
+    token_ids: list[list[int]] | None = None
+    positions: list[list[int]] | None = None
+
+    def logits(self, model: QAModel) -> torch.Tensor:
+        """Run the model on the batch: one logit per prompt, or per answer position of each transcript."""
+        if self.positions is None:
+            return model(self.prompts)
+        return model.forward_positions(self.token_ids, self.positions)
 
     @staticmethod
     def concat(batches: list["Batch"]) -> "Batch":
@@ -39,10 +53,24 @@ class Batch:
         return Batch(prompts, targets, info_gains)
 
 
-class Task(Protocol):
-    """What the Trainer needs from a training task: data, batching, a loss and validation metrics."""
+# The val data of a task: (countries, questions) per block (bank.eval_blocks); one block named "" unless the split
+# holds out countries and questions at once
+ValBlocks = dict[str, tuple[list[int] | None, list[int]]]
 
-    val_examples: list
+
+def default_val_blocks(split: dict[str, list[int]], country_split: dict[str, list[int]] | None) -> ValBlocks:
+    """One val block: the split's val questions and val countries (all countries without a country split)."""
+    return {"": ((country_split or {}).get("val"), split["val"])}
+
+
+class Task(Protocol):
+    """What the Trainer needs from a training task: data, batching, a loss and validation metrics.
+
+    val_sets holds fixed val examples per val block; each block's loss is logged, and their mean picks the best
+    checkpoint (each block's own picks best_<block> when there are several).
+    """
+
+    val_sets: dict[str, list]
     label_smoothing: float   # applied to the targets in training only, so val loss is comparable across values
 
     def train_stream(self, step: int) -> Iterator:
@@ -51,8 +79,8 @@ class Task(Protocol):
     def batch(self, examples: list) -> Batch:
         """Turn examples into prompts and targets."""
 
-    def loss(self, model: QAModel, logits: torch.Tensor, batch: Batch) -> torch.Tensor:
-        """Compute the mean training loss of a batch."""
+    def loss(self, model: QAModel, logits: torch.Tensor, batch: Batch, reduction="mean") -> torch.Tensor:
+        """Compute the training loss of a batch: its mean, or (reduction="none") one per example."""
 
     def metrics(self, model: QAModel, logits: torch.Tensor, batch: Batch) -> dict[str, float]:
         """Compute the task's validation metrics, besides the loss."""
@@ -62,15 +90,16 @@ class ExplicitTask:
     """Teach f(country, question) -> P(yes) with BCE on the answers of the training questions."""
 
     def __init__(self, task_cfg: DictConfig, bank: CountryBank, split: dict[str, list[int]], seed: int,
-                 country_split: dict[str, list[int]] | None = None):
+                 country_split: dict[str, list[int]] | None = None, val_blocks: ValBlocks | None = None):
         self.bank, self.label_smoothing = bank, task_cfg.label_smoothing
-        country_split = country_split or {}
-        self.train_examples = list(explicit_examples(bank, split["train"], country_split.get("train")))
+        self.train_examples = list(explicit_examples(bank, split["train"], (country_split or {}).get("train")))
 
-        # Score a fixed random subset of validation cells
-        val_examples = list(explicit_examples(bank, split["val"], country_split.get("val")))
-        random.Random(seed).shuffle(val_examples)
-        self.val_examples = val_examples[:task_cfg.n_val]
+        # Score a fixed random subset of each val block's cells
+        self.val_sets = {}
+        for name, (countries, questions) in (val_blocks or default_val_blocks(split, country_split)).items():
+            val_examples = list(explicit_examples(bank, questions, countries))
+            random.Random(seed).shuffle(val_examples)
+            self.val_sets[name] = val_examples[:task_cfg.n_val]
         self.rng = random.Random(seed)
 
     def train_stream(self, step: int) -> Iterator[ExplicitExample]:
@@ -85,8 +114,8 @@ class ExplicitTask:
         answers = torch.tensor([example.answer for example in examples])
         return Batch(prompts, answers.float())
 
-    def loss(self, model: QAModel, logits: torch.Tensor, batch: Batch) -> torch.Tensor:
-        return F.binary_cross_entropy_with_logits(logits, batch.targets.to(logits.device))
+    def loss(self, model: QAModel, logits: torch.Tensor, batch: Batch, reduction="mean") -> torch.Tensor:
+        return F.binary_cross_entropy_with_logits(logits, batch.targets.to(logits.device), reduction=reduction)
 
     def metrics(self, model: QAModel, logits: torch.Tensor, batch: Batch) -> dict[str, float]:
         p_yes, answers = torch.sigmoid(logits).cpu(), batch.targets
@@ -102,18 +131,21 @@ class ImplicitTask:
     """
 
     def __init__(self, task_cfg: DictConfig, bank: CountryBank, split: dict[str, list[int]], seed: int,
-                 country_split: dict[str, list[int]] | None = None):
+                 country_split: dict[str, list[int]] | None = None, val_blocks: ValBlocks | None = None):
         self.bank, self.head, self.seed = bank, task_cfg.head, seed
-        country_split = country_split or {}
+        self.prompt = PROMPTS[task_cfg.get("prompt", "implicit")]
         self.label_smoothing = task_cfg.get("label_smoothing", 0.0)
         if self.label_smoothing and self.head != "yes_prob":
             raise ValueError("label_smoothing needs head=yes_prob")
         history_cfg = OmegaConf.to_container(task_cfg.history)
-        self.sampler = HistorySampler(bank, split["train"], seed=seed, countries=country_split.get("train"),
+        self.sampler = HistorySampler(bank, split["train"], seed=seed, countries=(country_split or {}).get("train"),
                                       **history_cfg)
-        val_sampler = HistorySampler(bank, split["val"], seed=seed + 1, countries=country_split.get("val"),
-                                     **history_cfg)
-        self.val_examples = list(itertools.islice(val_sampler, task_cfg.n_val))
+
+        # Fixed val examples per block; the exact targets' posterior covers only the block's countries
+        self.val_sets = {}
+        for name, (countries, questions) in (val_blocks or default_val_blocks(split, country_split)).items():
+            val_sampler = HistorySampler(bank, questions, seed=seed + 1, countries=countries, **history_cfg)
+            self.val_sets[name] = list(itertools.islice(val_sampler, task_cfg.n_val))
 
     def train_stream(self, step: int) -> Iterator[ImplicitExample]:
         """Yield training examples endlessly; a resumed run reseeds by step instead of replaying the stream."""
@@ -125,16 +157,16 @@ class ImplicitTask:
         prompts = []
         for example in examples:
             history_text = [(self.bank.question_text(question), answer) for question, answer in example.history]
-            prompts.append(implicit_prompt(history_text, self.bank.question_text(example.question)))
+            prompts.append(self.prompt(history_text, self.bank.question_text(example.question)))
         info_gains = torch.tensor([example.info_gain for example in examples])
         targets = torch.tensor([example.p_yes for example in examples]) if self.head == "yes_prob" else info_gains
         return Batch(prompts, targets, info_gains)
 
-    def loss(self, model: QAModel, logits: torch.Tensor, batch: Batch) -> torch.Tensor:
+    def loss(self, model: QAModel, logits: torch.Tensor, batch: Batch, reduction="mean") -> torch.Tensor:
         targets = batch.targets.to(logits.device)
         if self.head == "yes_prob":
-            return F.binary_cross_entropy_with_logits(logits, targets)
-        return F.mse_loss(model.info_gain_from_logits(logits), targets)
+            return F.binary_cross_entropy_with_logits(logits, targets, reduction=reduction)
+        return F.mse_loss(model.info_gain_from_logits(logits), targets, reduction=reduction)
 
     def metrics(self, model: QAModel, logits: torch.Tensor, batch: Batch) -> dict[str, float]:
         predicted, actual = model.info_gain_from_logits(logits).cpu(), batch.info_gains
@@ -152,10 +184,10 @@ class SequenceTask(ImplicitTask):
     """
 
     def __init__(self, task_cfg: DictConfig, bank: CountryBank, split: dict[str, list[int]], seed: int,
-                 country_split: dict[str, list[int]] | None = None):
+                 country_split: dict[str, list[int]] | None = None, val_blocks: ValBlocks | None = None):
         if task_cfg.head != "yes_prob" or task_cfg.history.candidates != "known":
             raise ValueError("the sequence task needs head=yes_prob and history.candidates=known")
-        super().__init__(task_cfg, bank, split, seed, country_split)
+        super().__init__(task_cfg, bank, split, seed, country_split, val_blocks)
 
     def batch(self, examples: list[ImplicitExample]) -> Batch:
         batch = super().batch(examples)
@@ -170,7 +202,70 @@ class SequenceTask(ImplicitTask):
         return metrics
 
 
-TASKS: dict[str, type[Task]] = {"explicit": ExplicitTask, "implicit": ImplicitTask, "sequence": SequenceTask}
+class TranscriptTraining:
+    """Training on whole transcripts (TranscriptSampler), as Wang et al. (2025) meta-train: each example is one
+    training country's answers in a row, with a loss on every answer given the ones before it, in one pass.
+
+    Mixed into a single-answer task, whose val examples stay as they are, so val metrics compare with it. Needs the
+    sequence prompt, the start of a transcript, so the model is asked at inference in the format it trained on.
+    soft_labels: train on the exact P*(yes) at each answer (implicit) instead of the country's 0/1 answer (sequence).
+    """
+
+    needs_tokenizer = True
+    soft_labels = False
+
+    def _setup_transcripts(self, task_cfg: DictConfig, bank: CountryBank, split: dict[str, list[int]], seed: int,
+                           country_split: dict[str, list[int]] | None, tokenizer, max_length: int | None) -> None:
+        if task_cfg.get("prompt") != "sequence" or task_cfg.head != "yes_prob":
+            raise ValueError(f"the {task_cfg.name} task needs prompt=sequence and head=yes_prob")
+        self.tokenizer, self.max_length = tokenizer, max_length
+        history = task_cfg.history
+        self.sampler = TranscriptSampler(bank, split["train"], seed=seed, countries=(country_split or {}).get("train"),
+                                         soft_labels=self.soft_labels, temperature=history.temperature,
+                                         random_frac=history.random_frac, target_eps=history.target_eps,
+                                         **OmegaConf.to_container(task_cfg.transcript))
+
+    def batch(self, examples: list) -> Batch:
+        if not isinstance(examples[0], TranscriptExample):
+            return super().batch(examples)
+        texts, answer_ends = zip(*[sequence_transcript([(self.bank.question_text(question), answer)
+                                                         for question, answer in example.pairs])
+                                   for example in examples])
+        token_ids, positions, kept = encode_transcripts(self.tokenizer, list(texts), list(answer_ends),
+                                                        self.max_length)
+        targets = []
+        for example, example_kept in zip(examples, kept):
+            labels = example.p_yes if self.soft_labels else [float(answer) for _, answer in example.pairs]
+            targets += [label for label, keep in zip(labels, example_kept) if keep]
+        return Batch(list(texts), torch.tensor(targets, dtype=torch.float32), token_ids=token_ids,
+                     positions=positions)
+
+
+class SequenceFullTask(TranscriptTraining, SequenceTask):
+    """The sequence task trained on whole transcripts: the country's 0/1 answer at every position."""
+
+    def __init__(self, task_cfg: DictConfig, bank: CountryBank, split: dict[str, list[int]], seed: int,
+                 country_split: dict[str, list[int]] | None = None, val_blocks: ValBlocks | None = None,
+                 tokenizer=None, max_length: int | None = None):
+        SequenceTask.__init__(self, task_cfg, bank, split, seed, country_split, val_blocks)
+        self._setup_transcripts(task_cfg, bank, split, seed, country_split, tokenizer, max_length)
+
+
+class ImplicitFullTask(TranscriptTraining, ImplicitTask):
+    """The implicit task trained on whole transcripts: the exact P*(yes | answers before, question) at every
+    position, so one pass teaches every history length of the transcript."""
+
+    soft_labels = True
+
+    def __init__(self, task_cfg: DictConfig, bank: CountryBank, split: dict[str, list[int]], seed: int,
+                 country_split: dict[str, list[int]] | None = None, val_blocks: ValBlocks | None = None,
+                 tokenizer=None, max_length: int | None = None):
+        ImplicitTask.__init__(self, task_cfg, bank, split, seed, country_split, val_blocks)
+        self._setup_transcripts(task_cfg, bank, split, seed, country_split, tokenizer, max_length)
+
+
+TASKS: dict[str, type[Task]] = {"explicit": ExplicitTask, "implicit": ImplicitTask, "sequence": SequenceTask,
+                                "sequence_full": SequenceFullTask, "implicit_full": ImplicitFullTask}
 
 
 def spearman(predicted: torch.Tensor, actual: torch.Tensor) -> float:
@@ -208,8 +303,12 @@ class Trainer:
     def _build_task(self) -> Task:
         """Build the configured task's data from the shared question and country split."""
         bank = CountryBank.load()
-        return TASKS[self.cfg.task.name](self.cfg.task, bank, bank.split(**self.cfg.split), self.cfg.seed,
-                                         bank.split_countries(**self.cfg.split))
+        task_class = TASKS[self.cfg.task.name]
+        extra = {}
+        if getattr(task_class, "needs_tokenizer", False):
+            extra = {"tokenizer": load_tokenizer(self.cfg.backbone.base), "max_length": self.cfg.backbone.max_length}
+        return task_class(self.cfg.task, bank, bank.split(**self.cfg.split), self.cfg.seed,
+                          bank.split_countries(**self.cfg.split), bank.eval_blocks("val", **self.cfg.split), **extra)
 
     def _build_model(self, device: str, resuming: bool) -> QAModel:
         """Load the model, from the last checkpoint if this run was stopped."""
@@ -275,7 +374,7 @@ class Trainer:
         for _ in range(self.optim_cfg.grad_accum):
             batch = self.task.batch(list(itertools.islice(self.stream, self.optim_cfg.batch_size)))
             batch.targets = smooth_answers(batch.targets, self.task.label_smoothing)
-            loss = self.task.loss(self.model, self.model(batch.prompts), batch) / self.optim_cfg.grad_accum
+            loss = self.task.loss(self.model, batch.logits(self.model), batch) / self.optim_cfg.grad_accum
             loss.backward()
             total_loss += float(loss)
         grad_norm = float(torch.nn.utils.clip_grad_norm_(self.params, self.optim_cfg.max_grad_norm))
@@ -286,21 +385,31 @@ class Trainer:
     def evaluate(self, train_loss: float) -> None:
         """Score the validation examples, log them, and save the model if it's the best so far."""
         with METER.measure() as cost:
-            val_metrics = validation_metrics(self.model, self.task, self.optim_cfg.eval_batch_size)
+            val_metrics, example_losses = validation_metrics(self.model, self.task, self.optim_cfg.eval_batch_size)
         self.val_cost += cost
         self.log.log({f"val/{name}": value for name, value in val_metrics.items()}, step=self.state.step)
         print(f"step {self.state.step}: train {train_loss:.4f} "
               + " ".join(f"val/{name} {value:.4f}" for name, value in val_metrics.items()))
 
-        # Keep the best model
+        # Keep the best model by the mean val loss, and, with several val blocks, by each block's own loss
+        improved = False
         if val_metrics["loss"] < self.state.best_val_loss:
             self.state = self.state._replace(best_val_loss=val_metrics["loss"])
-            self.evals_without_improvement = 0
-            self.checkpointer.save_best(self.model)
+            self.checkpointer.save_best(self.model, example_losses=example_losses)
             self.log.info.update(best_step=self.state.step, best_val_loss=self.state.best_val_loss)
+            improved = True
+        for block in self.task.val_sets:
+            loss = val_metrics.get(f"loss_{block}")
+            if block and loss < self.state.best_block_losses.get(block, float("inf")):
+                self.state = self.state._replace(best_block_losses={**self.state.best_block_losses, block: loss})
+                self.checkpointer.save_best(self.model, f"best_{block}", example_losses)
+                self.log.info.update({f"best_step_{block}": self.state.step, f"best_val_loss_{block}": loss})
+                improved = True
+        if improved:
             self.log.write()
-        else:
-            self.evals_without_improvement += 1
+
+        # Stop early only once no checkpoint is improving
+        self.evals_without_improvement = 0 if improved else self.evals_without_improvement + 1
 
     def save_last(self) -> None:
         """Save the resume point."""
@@ -308,20 +417,29 @@ class Trainer:
 
 
 @torch.no_grad()
-def validation_metrics(model: QAModel, task: Task, batch_size: int) -> dict[str, float]:
-    """Score the task's validation examples: their mean loss and the task's metrics."""
+def validation_metrics(model: QAModel, task: Task, batch_size: int) -> tuple[dict[str, float], dict[str, list]]:
+    """Score the task's validation examples: each block's mean loss and the task's metrics (named <metric>_<block>
+    when there are several blocks), and "loss", the mean of the block losses. Also returns every example's loss per
+    block, for paired comparisons between models scored on the same examples."""
     model.eval()
-    examples = task.val_examples
-    batches, logits, weighted_losses = [], [], []
-    for start in range(0, len(examples), batch_size):
-        batch = task.batch(examples[start:start + batch_size])
-        batch_logits = model(batch.prompts)
-        weighted_losses.append(float(task.loss(model, batch_logits, batch)) * len(batch.prompts))
-        batches.append(batch)
-        logits.append(batch_logits.cpu())
+    results, example_losses = {}, {}
+    for block, examples in task.val_sets.items():
+        batches, logits, losses = [], [], []
+        for start in range(0, len(examples), batch_size):
+            batch = task.batch(examples[start:start + batch_size])
+            batch_logits = batch.logits(model)
+            losses.append(task.loss(model, batch_logits, batch, reduction="none").float().cpu())
+            batches.append(batch)
+            logits.append(batch_logits.cpu())
+        losses = torch.cat(losses)
+        metrics = task.metrics(model, torch.cat(logits), Batch.concat(batches))
+        metrics = {"loss": float(losses.mean()), **metrics}
+        results.update({f"{name}_{block}" if block else name: value for name, value in metrics.items()})
+        example_losses[block] = losses.tolist()
     model.train()
-    metrics = task.metrics(model, torch.cat(logits), Batch.concat(batches))
-    return {"loss": sum(weighted_losses) / len(examples), **metrics}
+    if "loss" not in results:
+        results = {"loss": sum(results[f"loss_{block}"] for block in task.val_sets) / len(task.val_sets), **results}
+    return results, example_losses
 
 
 def with_resumed_config(cfg: DictConfig) -> DictConfig:

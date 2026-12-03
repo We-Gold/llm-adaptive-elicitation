@@ -1,0 +1,8 @@
+# The explicit model's table with exact Bayes, choosing by the sequence elicitor's target-directed rule (expected
+# drop in the target predictions' entropy) instead of country IG: the explicit model under the other rule.
+_target_: experiments.elicitors.explicit.ExplicitTargetElicitor
+name: explicit_target
+run_dir: ???        # training run folder of an explicit model
+checkpoint: best    # best | best_<setting> | last | none
+eps: 0.0            # extra label smoothing of its predictions in the posterior
+batch_size: 64

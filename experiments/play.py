@@ -171,7 +171,7 @@ def summarize(records: list[dict]) -> pd.DataFrame:
 def setup_game(cfg: DictConfig, device: str) -> tuple[Game, list[int]]:
     """Build the game over the eval split's questions, returning it and those questions."""
     bank = CountryBank.load()
-    questions = bank.split(**cfg.split)[cfg.eval_split]
+    questions = bank.split(**cfg.split)[cfg.eval_questions]
 
     # Prepare the elicitor under test, and the oracle that scores every method's choices
     elicitor = instantiate(cfg.elicitor, device=device)
@@ -192,7 +192,7 @@ def evaluate(run: RunContext) -> pd.DataFrame:
 
     # Visit the eval split's countries (all of them unless the split holds out countries) in a seeded order
     rng = random.Random(cfg.seed)
-    countries = list(game.bank.split_countries(**cfg.split)[cfg.eval_split])
+    countries = list(game.bank.split_countries(**cfg.split)[cfg.eval_countries])
     rng.shuffle(countries)
 
     # Play each trial with every method, on the same targets and candidates
@@ -248,7 +248,8 @@ def run_costs(records: list[dict], setup: Cost, methods: dict[str, Cost], elicit
 def main(cfg: DictConfig) -> None:
     fields = {"model": cfg.elicitor.name, "dataset": "countries", "methods": list(cfg.methods),
               "n_trials": cfg.n_trials, "seed": cfg.seed, "trial_length": cfg.trial_length,
-              "split": OmegaConf.to_container(cfg.split), "eval_split": cfg.eval_split}
+              "split": OmegaConf.to_container(cfg.split), "eval_split": cfg.eval_split,
+              "eval_countries": cfg.eval_countries, "eval_questions": cfg.eval_questions}
     run_experiment(cfg, "play", fields, [cfg.elicitor.name, *cfg.methods], evaluate)
 
 

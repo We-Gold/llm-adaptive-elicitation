@@ -1,0 +1,30 @@
+# Does the sequence model need full-sequence training, as Wang et al. (2025) meta-train it? task=sequence_full
+# trains on whole transcripts of a country's answers, with a loss on every answer (~40 per pass instead of 1).
+# train_format_8b changes only the prompt to the transcript format, to separate the two changes. Same split and
+# settings as compare_country_8b, whose train/play/context_sequence runs are the baseline (see
+# tmp/full_sequence_plan.md).
+shared:
+  train: {backbone: llama8b, split: by_country, optim: {lr: 1.0e-4, max_steps: 1000}, eval_every: 100,
+          save_every: 100}
+  play: {split: by_country, n_trials: 100, trial_length: 10, methods: [random, model_ig, oracle_ig]}
+  context: {split: by_country, n_trials: 100}
+
+steps:
+  # Same training as compare_country_8b's sequence model, in the transcript prompt format
+  train_format_8b: {run: train, task: sequence, task.prompt: sequence}
+  # Full-sequence training: the same steps, and about the paper's token budget (3000 x 16 x 768 ~ 37M tokens)
+  train_full_8b_1k: {run: train, task: sequence_full, optim.batch_size: 8, optim.grad_accum: 2}
+  train_full_8b_3k: {run: train, task: sequence_full, optim.batch_size: 8, optim.grad_accum: 2,
+                     optim.max_steps: 3000, eval_every: 250, save_every: 250}
+  # Does size still cap it? (paper Table 3: 1B well below 8B)
+  train_full_1b_3k: {run: train, task: sequence_full, backbone: llama1b, optim.max_steps: 3000, eval_every: 250,
+                     save_every: 250}
+
+  play_format_8b: {run: play, elicitor: sequence, model_from: train_format_8b}
+  play_full_8b_1k: {run: play, elicitor: sequence, model_from: train_full_8b_1k}
+  play_full_8b_3k: {run: play, elicitor: sequence, model_from: train_full_8b_3k}
+  play_full_1b_3k: {run: play, elicitor: sequence, model_from: train_full_1b_3k}
+  context_format_8b: {run: context, elicitor: sequence, model_from: train_format_8b}
+  context_full_8b_1k: {run: context, elicitor: sequence, model_from: train_full_8b_1k}
+  context_full_8b_3k: {run: context, elicitor: sequence, model_from: train_full_8b_3k}
+  context_full_1b_3k: {run: context, elicitor: sequence, model_from: train_full_1b_3k}

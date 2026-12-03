@@ -1,0 +1,10 @@
+# Hold out question groups (as by_group) and countries (as by_country) at once. Training sees only training
+# countries x training questions; one trained model is scored in three settings (bank.SETTINGS), each picked
+# with eval_countries / eval_questions in play and context:
+#   A  training countries x held-out questions   new questions about known countries (our premise)
+#   B  held-out countries x training questions   new countries, known questions (Wang et al.'s)
+#   C  held-out countries x held-out questions   both new
+unit: both
+fractions: [0.7, 0.15, 0.15]
+seed: 0
+split_groups_over: 40

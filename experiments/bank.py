@@ -6,6 +6,7 @@ import pandas as pd
 import torch
 
 from experiments.paths import ROOT
+from experiments.settings import SETTINGS, setting_parts
 
 SRC = ROOT / "data" / "processed_data" / "countries"
 ANSWER_TEXT = {1: "Yes", 0: "No"}
@@ -60,8 +61,12 @@ class CountryBank:
         unit="country" holds out countries instead, as Wang et al. hold out entities: training sees every question
         (for the training countries), and val and test ask the same questions as the group split's val and test,
         so the two splits are scored on the same questions.
+        unit="both" holds out question groups (as "group") and countries (as split_countries) at once: training
+        sees only training countries x training questions, and the model can be scored in each SETTINGS block.
         """
         assert abs(sum(fractions) - 1) < 1e-9
+        if unit == "both":
+            return self.split("group", fractions, seed, split_groups_over)
         if unit == "country":
             by_group = self.split("group", fractions, seed, split_groups_over)
             return {"train": list(range(self.n_questions)), "val": by_group["val"], "test": by_group["test"]}
@@ -78,17 +83,28 @@ class CountryBank:
 
     def split_countries(self, unit="group", fractions=(0.7, 0.15, 0.15), seed=0,
                         split_groups_over: int | None = None) -> dict[str, list[int]]:
-        """Divide the countries into train, val and test for unit="country", each a sorted list; any other unit
-        holds out questions only, so every part gets every country."""
+        """Divide the countries into train, val and test for unit="country" or "both", each a sorted list; any other
+        unit holds out questions only, so every part gets every country."""
         assert abs(sum(fractions) - 1) < 1e-9
         countries = list(range(self.n_countries))
-        if unit != "country":
+        if unit not in ("country", "both"):
             return {name: countries for name in SPLIT_NAMES}
         random.Random(seed).shuffle(countries)
         n_train = round(fractions[0] * self.n_countries)
         n_val = round(fractions[1] * self.n_countries)
         parts = countries[:n_train], countries[n_train:n_train + n_val], countries[n_train + n_val:]
         return {name: sorted(part) for name, part in zip(SPLIT_NAMES, parts)}
+
+    def eval_blocks(self, part: str, unit="group", fractions=(0.7, 0.15, 0.15), seed=0,
+                    split_groups_over: int | None = None) -> dict[str, tuple[list[int], list[int]]]:
+        """The (countries, questions) blocks a model is scored on for a part (val or test): for unit="both" one per
+        setting (A, B, C), otherwise one block named "" (the part's countries and questions)."""
+        split = self.split(unit, fractions, seed, split_groups_over)
+        countries = self.split_countries(unit, fractions, seed, split_groups_over)
+        if unit != "both":
+            return {"": (countries[part], split[part])}
+        return {name: (countries[setting_parts(name, part)[0]], split[setting_parts(name, part)[1]])
+                for name in SETTINGS}
 
     def _split_units(self, unit: str, split_groups_over: int | None) -> list[list[int]]:
         """Group the questions into units that must land in the same split."""

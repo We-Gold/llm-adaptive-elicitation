@@ -10,11 +10,12 @@ import torch
 from omegaconf import OmegaConf
 
 from experiments.bank import CountryBank
-from experiments.infogain import info_gain, posterior, predict_yes, smooth_answers
+from experiments.infogain import MIN_WEIGHT, info_gain, posterior, predict_yes, smooth_answers
 from experiments.paths import ROOT
 
 HISTORY_POLICIES = ("random", "oracle_greedy", "mix")
 CANDIDATE_POOLS = ("any", "known")
+TRANSCRIPT_ORDERS = ("random", "mix")
 
 
 @dataclass
@@ -33,6 +34,35 @@ class ImplicitExample:
     question: int
     p_yes: float                     # P*(yes | history, question): target of the yes_prob head
     info_gain: float                 # IG*(question | history) in nats: target of the regression head
+
+
+@dataclass
+class TranscriptExample:
+    """One hidden country's answers to a sequence of its known questions, all trained on at once."""
+    country: int
+    pairs: list[tuple[int, int]]     # [(question, answer 1 / 0)], in the order written
+    p_yes: list[float] | None = None   # with soft labels: P*(yes | the pairs before, question), per pair
+
+
+def transcript_p_yes(p_yes: torch.Tensor, pairs: list[tuple[int, int]]) -> list[float]:
+    """The exact P*(yes | answers before it, question) for every pair of a transcript (Eqs. 6-8), from the
+    sampler's [countries, questions] answer matrix: the soft label the implicit model learns at each answer.
+    Same as predict_yes(posterior(p_yes, pairs[:t]), column) for each t, in one pass."""
+    questions = [question for question, _ in pairs]
+    answers = torch.tensor([answer for _, answer in pairs], dtype=p_yes.dtype)
+    columns = p_yes[:, questions]                                     # [countries, pairs]
+
+    # Log-likelihood of each answer per country (unknown answers are neutral), summed over the pairs before it
+    likelihood = torch.where(answers.bool(), columns, 1 - columns)
+    log_likelihood = torch.where(columns.isnan(), 0.0, likelihood.log())
+    before = torch.cat([torch.zeros_like(log_likelihood[:, :1]),          # exclusive prefix sums (shifted, since
+                        torch.cumsum(log_likelihood, 1)[:, :-1]], 1)      # -inf - -inf would be NaN)
+    log_posterior = before - torch.logsumexp(before, 0)
+
+    # Average each question's answers over the posterior, among countries whose answer is known
+    weights = log_posterior.exp() * ~columns.isnan()
+    weights = weights / weights.sum(0).clamp_min(MIN_WEIGHT)
+    return (weights * columns.nan_to_num()).sum(0).tolist()
 
 
 def explicit_examples(bank: CountryBank, questions: list[int],
@@ -121,6 +151,49 @@ class HistorySampler:
             return unasked[int(gains.argmax())]
         weights = torch.softmax(gains / self.temperature, 0)
         return unasked[int(torch.multinomial(weights, 1, generator=self.torch_rng))]
+
+
+class TranscriptSampler:
+    """An endless stream of TranscriptExamples, as Wang et al. (2025) meta-train: a training country's known
+    questions in some order, with its answers. The model is trained on every answer at once (each given the ones
+    before it), so a transcript holds as many training examples as it has answers.
+
+    order: "random" shuffles the questions (as Wang et al.); "mix" picks the first mix_len by HistorySampler's mix
+    policy, so the early answers follow histories like those a good selector builds, and shuffles the rest.
+    max_pairs caps the questions per transcript; the trainer keeps only those that fit in the model's max_length.
+    soft_labels adds the exact P*(yes) at every pair (over the sampler's countries), for the implicit model.
+    """
+
+    def __init__(self, bank: CountryBank, questions: list[int], order="random", max_pairs=64, mix_len=15,
+                 seed=0, countries: list[int] | None = None, soft_labels=False, **history_kwargs):
+        if order not in TRANSCRIPT_ORDERS:
+            raise ValueError(f"unknown order {order!r}; choose from {TRANSCRIPT_ORDERS}")
+        self.bank, self.questions, self.order = bank, list(questions), order
+        self.max_pairs, self.mix_len, self.soft_labels = max_pairs, mix_len, soft_labels
+        self.rng = random.Random(seed)
+        self.history = HistorySampler(bank, questions, history_policy="mix", seed=seed + 1, countries=countries,
+                                      **history_kwargs)
+        self.countries = self.history.countries
+
+    def __iter__(self) -> Iterator[TranscriptExample]:
+        while True:
+            yield self.sample()
+
+    def sample(self) -> TranscriptExample:
+        """Hide a random country and write its answers to up to max_pairs of its known questions."""
+        country = self.rng.choice(self.countries)
+        known = self.bank.known_questions(country, self.questions)
+        n_pairs = min(self.max_pairs, len(known))
+        if self.order == "mix":
+            first = self.history._ask(country, known, min(self.mix_len, n_pairs))
+            asked = {question for question, _ in first}
+            rest = [question for question in known if question not in asked]
+            questions = [question for question, _ in first] + self.rng.sample(rest, n_pairs - len(first))
+        else:
+            questions = self.rng.sample(known, n_pairs)
+        pairs = [(question, int(self.bank.answers[country, question])) for question in questions]
+        return TranscriptExample(country, pairs, transcript_p_yes(self.history.p_yes, pairs) if self.soft_labels
+                                 else None)
 
 
 def write_jsonl(path: Path, examples) -> None:

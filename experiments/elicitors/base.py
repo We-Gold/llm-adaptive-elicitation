@@ -73,14 +73,18 @@ class OracleElicitor(MatrixElicitor):
         self.set_matrix(bank.answers)
 
 
-class TargetOracleElicitor(OracleElicitor):
-    """The oracle's exact Bayes, choosing questions by the sequence elicitor's target-directed rule (expected drop in
-    the target predictions' entropy) instead of information about the country. A perfect model, so the rule has no
-    model errors to exploit: tests whether the rule itself helps predict the targets."""
-
-    def __init__(self, name="oracle_target", eps=0.0, device="cpu"):
-        super().__init__(name, eps, device)
+class TargetDirected:
+    """Mixed into a MatrixElicitor: choose questions by the sequence elicitor's target-directed rule (the expected
+    drop in the target predictions' entropy, exactly over the matrix) instead of information about the country."""
 
     def scores(self, history: History, candidates: list[int], targets: list[int]) -> torch.Tensor:
         return target_info_gain(self.log_posterior(history).exp(), self.p_yes_matrix[:, candidates],
                                 self.p_yes_matrix[:, targets])
+
+
+class TargetOracleElicitor(TargetDirected, OracleElicitor):
+    """The oracle's exact Bayes with the target-directed rule. A perfect model, so the rule has no model errors to
+    exploit: tests whether the rule itself helps predict the targets."""
+
+    def __init__(self, name="oracle_target", eps=0.0, device="cpu"):
+        super().__init__(name, eps, device)

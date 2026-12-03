@@ -20,6 +20,7 @@ import pandas as pd
 import yaml
 
 from experiments.paths import ROOT
+from experiments.settings import SETTINGS, setting_parts
 
 OUTPUTS = ROOT / "outputs"
 N_BOOT = 2000
@@ -93,6 +94,31 @@ class Run:
     def eval_split(self) -> str | None:
         """The question split scored, from the config for runs that predate recording it."""
         return self.info.get("eval_split") or (self.cfg.get("eval_split") if self.kind in ("play", "context") else None)
+
+    @property
+    def eval_countries(self) -> str | None:
+        """The countries part hidden in play / context (the eval split for runs from before it could differ)."""
+        return self.info.get("eval_countries") or self.cfg.get("eval_countries") or self.eval_split
+
+    @property
+    def eval_questions(self) -> str | None:
+        """The questions part asked and used as targets (the eval split for runs from before it could differ)."""
+        return self.info.get("eval_questions") or self.cfg.get("eval_questions") or self.eval_split
+
+    @property
+    def setting(self) -> str | None:
+        """For a play / context run on split unit "both": A, B or C (bank.SETTINGS), by its countries and questions
+        part; None otherwise."""
+        if self.kind not in ("play", "context") or (self.cfg.get("split") or {}).get("unit") != "both":
+            return None
+        parts = (self.eval_countries, self.eval_questions)
+        return next((name for name in SETTINGS for part in ("val", "test") if setting_parts(name, part) == parts),
+                    None)
+
+    @property
+    def checkpoint(self) -> str | None:
+        """The checkpoint of its model it used (best, best_A, ...), for play / context runs."""
+        return (self.cfg.get("elicitor") or {}).get("checkpoint") if self.kind in ("play", "context") else None
 
     @property
     def backbone(self) -> str | None:
@@ -287,7 +313,56 @@ def train_summary(run: Run) -> dict:
     return {"best_val_loss": run.info.get("best_val_loss"), "best_step": best_step, "steps": run.info.get("steps"),
             **{key.replace("/", "_"): at_best[key] for key in getattr(at_best, "index", [])
                if key.startswith("val/") and key != "val/loss"},
+            **{key: value for key, value in run.info.items() if key.startswith(("best_step_", "best_val_loss_"))},
             "train_s": train_cost.get("seconds", run.info.get("duration_s"))}
+
+
+# --- Choosing a model per setting (split unit "both") ---
+
+def example_losses(run: Run, setting: str) -> np.ndarray | None:
+    """Every val example's loss in a setting's val block, at the run's checkpoint for that setting (best_<setting>)."""
+    path = run.path / "checkpoints" / f"best_{setting}" / "val_losses.json"
+    return np.array(json.loads(path.read_text())[setting]) if path.exists() else None
+
+
+def paired_difference(first: np.ndarray, second: np.ndarray) -> tuple[float, float, float]:
+    """Mean of first - second over the same examples, with a 95% bootstrap interval resampling examples."""
+    difference = first - second
+    samples = difference[_resample(len(difference))].mean(1)
+    low, high = _interval(samples)
+    return float(difference.mean()), float(low), float(high)
+
+
+def select_per_setting(runs: list[Run], settings=tuple(SETTINGS)) -> pd.DataFrame:
+    """Choose a training run (config) and checkpoint per setting among runs of one model trained on split "both".
+
+    The shared config has the lowest mean over the settings of its best val loss in each. A setting uses another
+    config only if that config's val loss in the setting is lower than the shared one's by more than noise: the
+    95% interval of the paired difference over the setting's val examples (same examples for every run) excludes
+    0. Each setting uses its own checkpoint (best_<setting>) of the chosen run. One row per setting.
+    """
+    runs = [run for run in runs if all(f"best_val_loss_{s}" in run.info for s in settings)]
+    if not runs:
+        return pd.DataFrame()
+    loss = {run.name: {s: run.info[f"best_val_loss_{s}"] for s in settings} for run in runs}
+    shared = min(runs, key=lambda run: np.mean(list(loss[run.name].values())))
+    rows = []
+    for setting in settings:
+        best = min(runs, key=lambda run: loss[run.name][setting])
+        row = {"setting": setting, "shared_run": shared.name, "best_run": best.name, "chosen_run": shared.name,
+               "difference": np.nan, "difference_lo": np.nan, "difference_hi": np.nan}
+        if best is not shared:
+            shared_losses, best_losses = example_losses(shared, setting), example_losses(best, setting)
+            if shared_losses is not None and best_losses is not None and len(shared_losses) == len(best_losses):
+                difference, low, high = paired_difference(shared_losses, best_losses)
+                row.update(difference=difference, difference_lo=low, difference_hi=high)
+                if low > 0:
+                    row["chosen_run"] = best.name
+        chosen = shared if row["chosen_run"] == shared.name else best
+        row.update(checkpoint=f"best_{setting}", best_step=chosen.info.get(f"best_step_{setting}"),
+                   val_loss=loss[chosen.name][setting], shared_val_loss=loss[shared.name][setting])
+        rows.append(row)
+    return pd.DataFrame(rows)
 
 
 def eval_summary(run: Run) -> pd.DataFrame:

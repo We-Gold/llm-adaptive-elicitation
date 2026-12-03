@@ -2,6 +2,7 @@
 # from Q/A transcripts. Play it with elicitor=sequence, which scores questions by target-directed EIG.
 name: sequence
 head: yes_prob          # the sequence elicitor needs P(yes)
+prompt: implicit        # implicit: "Next question: ... Answer:" | sequence: one more Q:/A: line (sequence_prompt)
 label_smoothing: 0.0    # training only: targets become eps / 1-eps
 n_val: 1000             # fixed val examples over val questions
 history:

@@ -30,6 +30,9 @@ COLUMNS = {
     "runs.csv": {
         "step": "the experiment file's step that made the run", "status": "done, running or failed",
         "backbone": "LLM the model was trained on", "eval_split": "question split scored (val or test)",
+        "eval_countries, eval_questions": "countries hidden and questions asked (split parts; differ for split "
+        "unit both)", "setting": "split unit both: A (known countries, new questions), B (new countries, known "
+        "questions) or C (both new)", "checkpoint": "checkpoint of its model it used (best, best_A, ...)",
         "n_trials": "trials (games or histories) scored", "seed": "seed of the trials",
         "model_run": "training run whose model a play or context run uses",
         "settings": "the run's Hydra overrides after its model's training overrides, minus folder paths; the "
@@ -41,6 +44,15 @@ COLUMNS = {
         "steps": "training steps run", "val_*": "every other validation metric the task logs (accuracy, brier; "
         "implicit: ig_mae, ig_spearman), at best_step", "train_s": "training time (s)"},
     "training_curves.csv": {"step": "training step", "train/*, val/*": "metrics logged at that step"},
+    "selection.csv": {
+        "step": "training step whose runs (configs) are compared", "setting": "A, B or C",
+        "shared_run": "the config with the lowest mean over settings of its best val loss in each",
+        "best_run": "the config with the lowest val loss in this setting", "chosen_run": "the config used for this "
+        "setting: best_run if it beats shared_run by more than noise, else shared_run",
+        "difference, difference_lo, difference_hi": "shared_run's minus best_run's val loss over the setting's val "
+        "examples, with a 95% paired bootstrap interval", "checkpoint": "the chosen run's checkpoint for the "
+        "setting", "best_step": "its step", "val_loss, shared_val_loss": "the chosen and the shared config's val "
+        "loss in the setting"},
     "context.csv": {
         "n_context": "answered questions every elicitor is given (the same histories for every run)",
         "n_trials": "trials at this length",
@@ -152,7 +164,9 @@ def collect(experiment: str) -> dict[str, pd.DataFrame]:
         info, settings = run.info, run.settings
         run_rows.append({"experiment": run.experiment, "run": run.name, "kind": run.kind, "model": run.model,
                          "step": run.step, "status": info.get("status"), "backbone": run.backbone,
-                         "eval_split": run.eval_split, "n_trials": info.get("n_trials"),
+                         "eval_split": run.eval_split, "eval_countries": run.eval_countries,
+                         "eval_questions": run.eval_questions, "setting": run.setting,
+                         "checkpoint": run.checkpoint, "n_trials": info.get("n_trials"),
                          "seed": info.get("seed"), "model_run": run.model_run and run.model_run.path.relative_to(
                              ROOT).as_posix(),
                          "settings": "; ".join(f"{k}={v}" for k, v in settings.items()),
@@ -170,6 +184,10 @@ def collect(experiment: str) -> dict[str, pd.DataFrame]:
 
     tables["training.csv"] = gather("train", lambda run: pd.DataFrame([results.train_summary(run)]))
     tables["training_curves.csv"] = gather("train", results.train_curve)
+    selections = [results.select_per_setting(step_runs).assign(experiment=experiment, step=step)
+                  for step, step_runs in group_by_step(by_kind["train"]).items()]
+    selections = [table for table in selections if not table.empty]
+    tables["selection.csv"] = pd.concat(selections, ignore_index=True) if selections else pd.DataFrame()
     context = {run.name: results.context_summary(run) for run in by_kind["context"]}
     tables["context.csv"] = gather("context", lambda run: context[run.name][0])
     tables["context_summary.csv"] = gather("context", lambda run: pd.DataFrame([context[run.name][1]]))
@@ -178,6 +196,14 @@ def collect(experiment: str) -> dict[str, pd.DataFrame]:
     tables["eval.csv"] = gather("eval", lambda run: results.eval_summary(run).assign(
         proportion=run.info.get("proportion"), seed=run.info.get("seed")))
     return tables
+
+
+def group_by_step(runs: list[Run]) -> dict[str, list[Run]]:
+    """Runs by the experiment step that made them (a swept step's runs together)."""
+    steps = {}
+    for run in runs:
+        steps.setdefault(run.step, []).append(run)
+    return steps
 
 
 # --- The report's sections ---
@@ -201,6 +227,37 @@ def reference_rows(table: pd.DataFrame, value_columns: list[str]) -> pd.DataFram
         same = rows[value_columns].astype(str).drop_duplicates()
         keep.append(rows.iloc[:1].assign(Run="(every run)") if len(same) == 1 else rows)
     return pd.concat(keep) if keep else table
+
+
+def setting_columns(runs: pd.DataFrame, run: str) -> dict:
+    """The Setting and Checkpoint cells of a play / context run, for experiments on split unit both only."""
+    if "setting" not in runs or runs.setting.isna().all():
+        return {}
+    return {"Setting": fmt(runs.loc[run, "setting"]), "Checkpoint": fmt(runs.loc[run, "checkpoint"])}
+
+
+def section_selection(tables, order) -> list[str]:
+    selection = tables.get("selection.csv")
+    if selection is None or selection.empty:
+        return []
+    lines = ["## Model selection per setting", "",
+             "Each setting picks its own config and checkpoint on its own val data. The **shared** config has the "
+             "lowest val loss averaged over the settings; a setting uses another config only if that one's val loss "
+             "there is lower by more than noise (the 95% paired bootstrap interval of the difference, over the "
+             "setting's val examples, excludes 0).", ""]
+    for step, rows in selection.groupby("step", sort=False):
+        step_runs = [run for run in results.find_runs(rows.experiment.iloc[0]) if run.step == step]
+        varying = results.varying_settings(step_runs)   # the swept settings
+        settings = {run.name: run.settings for run in step_runs}
+        table = [{"Setting": row.setting, "Chosen run": row.chosen_run,
+                  **{key: fmt(settings[row.chosen_run].get(key)) for key in varying},
+                  "Checkpoint": row.checkpoint, "Best step": fmt(row.best_step), "Val loss": fmt(row.val_loss, 4),
+                  "Best other run": "–" if row.best_run == row.shared_run else row.best_run,
+                  "Shared − best [95%]": "–" if np.isnan(row.difference) else
+                  f"{row.difference:+.4f} [{row.difference_lo:+.4f}, {row.difference_hi:+.4f}]"}
+                 for _, row in rows.iterrows()]
+        lines += [f"### {step} (shared: {rows.shared_run.iloc[0]})", "", markdown_table(pd.DataFrame(table)), ""]
+    return lines
 
 
 def section_training(tables, order) -> list[str]:
@@ -240,7 +297,8 @@ def section_context(tables, order) -> list[str]:
              "**Spearman** compares its ranking of all candidates with the exact IG.", "",
              f"### Mean over 0–{max_context} answered questions", ""]
     rows = [{"Run": row.run, "Model": row.model, "Backbone": fmt(runs.loc[row.run, "backbone"]),
-             "Split": fmt(runs.loc[row.run, "eval_split"]), "IG ratio": with_interval(row, "ig_ratio"),
+             "Split": fmt(runs.loc[row.run, "eval_split"]),
+             **setting_columns(runs, row.run), "IG ratio": with_interval(row, "ig_ratio"),
              "Random choice": fmt(row.random_ratio), "Spearman": with_interval(row, "spearman"),
              "Top-1": fmt(row.top1), "Accuracy": fmt(row.get("accuracy")), "NLL": fmt(row.get("nll"))}
             for _, row in single.iterrows()]
@@ -316,7 +374,8 @@ def section_play(tables, order) -> list[str]:
 
     # Everything after the last question
     final = play[play.n_selected == last]
-    rows = [{"Run": row.run, "Model": row.model, "Method": row.method,
+    runs = tables["runs.csv"].set_index("run")
+    rows = [{"Run": row.run, "Model": row.model, **setting_columns(runs, row.run), "Method": row.method,
              "Countries left": with_interval(row, "n_consistent", digits=1),
              "Identified": with_interval(row, "identified", percent=True), "Top-1": fmt(row.get("top1")),
              "Accuracy": fmt(row.get("accuracy")), "NLL": fmt(row.get("nll")), "ECE²": fmt(row.get("ece2"))}
@@ -376,7 +435,7 @@ def report(experiment: str, tables: dict[str, pd.DataFrame], description: str, p
         lines += [f"All {len(planned_runs)} planned runs finished.", ""]
     lines += [f"Brackets are 95% bootstrap intervals over trials ({results.N_BOOT} resamples). These tables are "
               "rounded views of the CSVs in this folder; [the README](../README.md) describes their columns.", ""]
-    for section in (section_training, section_context, section_sweeps, section_play, section_costs, section_eval):
+    for section in (section_training, section_selection, section_context, section_sweeps, section_play, section_costs, section_eval):
         lines += section(tables, order)
     return "\n".join(lines)
 

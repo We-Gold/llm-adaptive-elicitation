@@ -266,14 +266,14 @@ def plan_grid(name: str, spec: dict, out_root=Path("outputs"), slurm: dict | Non
 
 
 def training_runs(name: str) -> tuple[list[dict], list[str]]:
-    """An experiment's finished training runs (its own and those it reuses), each {"factors", "info"}, and the
-    factors its training varies: what its decision rules choose among."""
+    """An experiment's training runs (its own and those it reuses), each {"factors", "info"} with info None until
+    it finishes, and the factors its training varies: what its decision rules choose among."""
     spec = OmegaConf.to_container(decisions.load_experiment(name), resolve=True)
     _, varied = expand(spec.get("train") or {})
     trained = []
     for run in plan(name, OmegaConf.create(spec)):
-        if run.program == "train" and run.is_done():
-            info = json.loads((ROOT / run.run_dir / "run_info.json").read_text())
+        if run.program == "train":
+            info = json.loads((ROOT / run.run_dir / "run_info.json").read_text()) if run.is_done() else None
             trained.append({"factors": run.factors, "info": info})
     return trained, varied
 

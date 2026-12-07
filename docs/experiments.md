@@ -172,7 +172,8 @@ lr: ${decision:tune_lr,${backbone.name},implicit,lr}
 ```
 
 It comes from `tune_lr`'s `conclusion`, or else from `results/tune_lr/decisions.yaml`, which the report writes by
-applying `tune_lr`'s `decide` rule. A run may only read decisions of experiments its own experiment depends on, and an
+applying `tune_lr`'s `decide` rule to each group of runs once all of the group's runs are finished: llama1b's lrs
+are decided while llama8b still trains, so `make report EXP=tune_lr` mid-way lets llama1b experiments start. A run may only read decisions of experiments its own experiment depends on, and an
 experiment that decides something must evaluate on val. Every run records the decisions it read in
 `run_info.json`, with where each was written. An experiment whose upstream decisions don't exist yet can't be planned,
 and says which is missing. `make graph` lists every experiment after those it depends on, with its runs done, the

@@ -57,3 +57,12 @@ def test_written_decisions_are_read_back(experiments):
     trained = [{"factors": {"approach.lr": lr}, "info": {"best_val_loss": loss}} for lr, loss in ((1e-4, 2), (1e-3, 1))]
     assert decisions.write_decisions("b", trained, ["approach.lr"]) == {"lr": 1e-3}
     assert resolve("${decision:b,lr}", "c") == 1e-3
+
+
+def test_a_group_with_an_unfinished_run_is_not_decided_yet():
+    def run(backbone, lr, loss):
+        return {"factors": {"backbone": backbone, "approach.lr": lr}, "info": None if loss is None else
+                {"best_val_loss": loss}}
+    trained = [run("llama1b", 1e-4, 0.3), run("llama1b", 3e-4, 0.2), run("llama8b", 1e-4, 0.1), run("llama8b", 3e-4, None)]
+    assert decisions.decide(trained, ["backbone", "approach.lr"], "approach.lr", "lowest_val_loss") == \
+        {"llama1b": {"lr": 3e-4}}

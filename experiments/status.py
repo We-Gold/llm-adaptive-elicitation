@@ -228,16 +228,17 @@ def jobs() -> None:
             shown = f"{bar(progress['done'], progress['total'], 12)} {progress['done']}/{progress['total']}" \
                 if progress else "starting"
             remaining = estimates[id(run)]
-            bound = " at most" if run.program == "train" else ""   # early stopping may end training sooner
+            bound = "at most " if run.program == "train" else ""   # early stopping may end training sooner
             print(f"  {str(run.run_dir.relative_to('outputs')):<58} {shown}  "
-                  + (f"{hours(remaining)}{bound} left" if remaining is not None else ""))
+                  + (f"{bound}{hours(remaining)} left" if remaining is not None else ""))
         for run in queued:
             if estimates[id(run)] is not None:
                 left["gpu" if run.slurm.get("gpus") else "cpu"].append(estimates[id(run)])
         missing = sum(value is None for value in estimates.values())
         unknown += missing
         known = sum(value for value in estimates.values() if value is not None)
-        print(f"  queued runs need {hours(known)}" + (f", plus {missing} runs like no finished run" if missing else ""))
+        print(f"  queued runs need {hours(known)} of compute in all"
+              + (f", plus {missing} without an estimate yet" if missing else ""))
         print()
 
     if not shown:
@@ -251,7 +252,8 @@ def jobs() -> None:
         else "GPU cap unknown"
     at_least = "at least " if unknown else ""
     print(f"left: {at_least}{hours(gpu_s)} of GPU time ({at_least}{wall}), {at_least}{hours(sum(left['cpu']))} of "
-          f"CPU jobs" + (f"; {unknown} runs like no finished run aren't counted" if unknown else "")
+          f"CPU jobs" + (f". {unknown} runs have no estimate yet (none like them has finished), so they're left "
+                         f"out" if unknown else "")
           + ". Excludes waiting behind other users' jobs.")
 
 

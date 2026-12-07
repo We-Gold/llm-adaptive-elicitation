@@ -113,8 +113,10 @@ def short_name(key: str) -> str:
 def decide(trained: list[dict], varied: list[str], key: str, rule: str) -> dict:
     """Apply a rule to choose a value of the varied factor `key` among training runs that differ only in it.
 
-    trained: one dict per run, {"factors": {factor: value}, "info": its run_info.json}. Returns the choices nested
-    by the other varied factors' values, in order, e.g. {llama1b: {explicit: {lr: 0.0003}}}.
+    trained: one dict per run, {"factors": {factor: value}, "info": its run_info.json, or None if unfinished}.
+    Returns the choices nested by the other varied factors' values, in order, e.g. {llama1b: {explicit: {lr:
+    0.0003}}}. A group with an unfinished run is left out, so its choice isn't made before all its runs are in, while
+    complete groups can be used already (llama1b's lrs while llama8b still trains).
     """
     if rule not in RULES:
         raise ValueError(f"unknown decision rule {rule!r}; choose from {list(RULES)}")
@@ -124,6 +126,8 @@ def decide(trained: list[dict], varied: list[str], key: str, rule: str) -> dict:
         groups.setdefault(tuple(run["factors"][factor] for factor in others), []).append(run)
     result: dict = {}
     for group_key, runs in groups.items():
+        if any(run["info"] is None for run in runs):
+            continue
         node = result
         for value in group_key:
             node = node.setdefault(value, {})
@@ -132,7 +136,8 @@ def decide(trained: list[dict], varied: list[str], key: str, rule: str) -> dict:
 
 
 def write_decisions(name: str, trained: list[dict], varied: list[str]) -> dict | None:
-    """Apply the experiment's `decide` rules to its finished training runs, writing results/<name>/decisions.yaml."""
+    """Apply the experiment's `decide` rules to its training runs' complete groups, writing
+    results/<name>/decisions.yaml."""
     rules = OmegaConf.to_container(load_experiment(name).get("decide") or OmegaConf.create({}))
     if not rules:
         return None

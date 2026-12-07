@@ -21,7 +21,7 @@ def test_every_decision_a_config_reads_is_found_with_its_key():
 def test_graph_says_why_an_experiment_cant_be_planned_yet(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(decisions, "RESULTS", tmp_path / "results")   # no decisions written
     graph()
-    assert "can't plan yet: no decision training_format.implicit.format" in capsys.readouterr().out
+    assert "can't plan yet: no decision tune_lr." in capsys.readouterr().out   # decided by rule, into results/
 
 
 def test_resolve_shows_each_decided_value_and_where_it_is_written(upstream_decisions, capsys):

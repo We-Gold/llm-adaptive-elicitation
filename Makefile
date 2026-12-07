@@ -54,12 +54,20 @@ download-model: # cache a Hugging Face model, on the login node: make download-m
 	$(UV) huggingface-cli download $(HF_MODEL)
 	@$(SHOW_HF_CACHE)
 
-test: # run the tests
-	$(UV) pytest tests reproduce/tests -q
+TESTS := $(UV) pytest tests reproduce/tests -q
 
-smoke: # run conf/experiment/smoke.yaml from scratch: every program end to end on CPU in a few minutes
+test: # run the tests here, or with SLURM=1 on a compute node (waits and prints the result)
+ifdef SLURM
+	@mkdir -p logs; job=$$(sbatch --parsable --wait --job-name=tests --partition=short --time=00:30:00 --mem=16G \
+		--cpus-per-task=4 --output=logs/tests-%j.out --wrap '$(TESTS)'); status=$$?; \
+		tail -n 25 logs/tests-$$job.out; exit $$status
+else
+	$(TESTS)
+endif
+
+smoke: # run conf/experiment/smoke.yaml from scratch: every program end to end on gpt2 in a few minutes (SLURM=1 on Turing)
 	rm -rf outputs/smoke
-	$(PY).pipeline smoke
+	$(PY).pipeline smoke $(if $(SLURM),--slurm)
 
 # --- Data (on the login node: compute nodes have no internet) ---
 

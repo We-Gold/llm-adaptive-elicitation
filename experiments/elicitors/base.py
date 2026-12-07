@@ -3,7 +3,7 @@ from abc import ABC, abstractmethod
 import torch
 
 from experiments.bank import CountryBank
-from experiments.infogain import info_gain, log_posterior, predict_yes, smooth_answers, target_info_gain
+from experiments.infogain import info_gain, log_posterior, predict_yes, target_info_gain
 
 History = list[tuple[int, int]]   # [(question, answer 1 / 0)], questions as positions in the bank
 
@@ -12,7 +12,6 @@ class Elicitor(ABC):
     """A model the countries game can ask: it scores candidate questions, and may also predict answers and keep
     a posterior over countries. Subclasses declare those optional abilities with the two flags below."""
 
-    name: str
     predicts_answers: bool = False   # implements p_yes
     has_posterior: bool = False      # implements log_posterior
     setup_cost: dict | None = None   # one-time LLM work done in setup (explicit's table), with "cached" if reused
@@ -43,12 +42,12 @@ class MatrixElicitor(Elicitor):
     predicts_answers = True
     has_posterior = True
 
-    def __init__(self, name: str, eps=0.0):
-        self.name, self.eps, self.p_yes_matrix = name, eps, None
+    def __init__(self):
+        self.p_yes_matrix = None
 
     def set_matrix(self, p_yes_matrix: torch.Tensor) -> None:
-        """Use this matrix, label-smoothed by eps, for every later question."""
-        self.p_yes_matrix = smooth_answers(p_yes_matrix, self.eps)
+        """Use this matrix for every later question."""
+        self.p_yes_matrix = p_yes_matrix
 
     def log_posterior(self, history: History) -> torch.Tensor:
         return log_posterior(self.p_yes_matrix, history)
@@ -61,13 +60,7 @@ class MatrixElicitor(Elicitor):
 
 
 class OracleElicitor(MatrixElicitor):
-    """Knows every country's answers (not which country is hidden): the upper bound for greedy selection.
-
-    device is accepted, unused, so every elicitor can be built the same way from its config.
-    """
-
-    def __init__(self, name="oracle", eps=0.0, device="cpu"):
-        super().__init__(name, eps)
+    """Knows every country's answers (not which country is hidden): exact Bayes over the dataset, the reference."""
 
     def setup(self, bank: CountryBank, questions: list[int]) -> None:
         self.set_matrix(bank.answers)
@@ -85,6 +78,3 @@ class TargetDirected:
 class TargetOracleElicitor(TargetDirected, OracleElicitor):
     """The oracle's exact Bayes with the target-directed rule. A perfect model, so the rule has no model errors to
     exploit: tests whether the rule itself helps predict the targets."""
-
-    def __init__(self, name="oracle_target", eps=0.0, device="cpu"):
-        super().__init__(name, eps, device)

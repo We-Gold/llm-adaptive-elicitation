@@ -1,0 +1,16 @@
+name: sequence
+format: ${decision:training_format,sequence,format}
+lr: ${decision:tune_lr,${backbone.name},sequence,lr}
+label_smoothing: ${decision:label_smoothing,sequence,label_smoothing}
+n_val: 1000
+max_steps: 3000
+eval_every: 250
+history:
+  max_len: 15
+  history_policy: mix
+  temperature: 0.05
+  random_frac: 0.5
+  target_eps: 0.0
+  candidates: known
+transcript:
+  max_pairs: 64

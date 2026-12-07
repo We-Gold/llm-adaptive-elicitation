@@ -1,4 +1,4 @@
-"""Full-sequence (transcript) training of the sequence model: the transcript format, finding the answer positions,
+"""Transcript-format training of the implicit and sequence approaches: the transcript format, finding the answer positions,
 scoring them in one pass, and sampling transcripts."""
 import pytest
 import torch
@@ -22,7 +22,18 @@ def bank():
 
 @pytest.fixture(scope="module")
 def split_cfg():
-    return OmegaConf.load(ROOT / "conf" / "split" / "by_country.yaml")
+    return OmegaConf.merge(OmegaConf.load(ROOT / "conf" / "split" / "countries_and_questions.yaml"), {"seed": 0})
+
+
+def transcript_task(bank, approach, *overrides, max_length):
+    """A transcript-format task as training builds it, on the default split."""
+    with initialize(version_base=None, config_path="../conf"):
+        cfg = compose("train", overrides=[f"approach={approach}", "approach.format=transcript", "backbone=gpt2",
+                                          "approach.lr=1e-4", "approach.label_smoothing=0", *overrides])
+    return TASKS[(approach, "transcript")](cfg.approach, bank, bank.split(**cfg.split), 0,
+                                           bank.split_countries(**cfg.split),
+                                           bank.eval_blocks("val", ["new_questions"], **cfg.split),
+                                           tokenizer=load_tokenizer("gpt2"), max_length=max_length)
 
 
 def test_prompt_is_the_transcript_up_to_each_answer():
@@ -55,7 +66,7 @@ def test_answers_past_max_length_are_dropped():
 def test_one_pass_scores_every_answer_as_its_prompt_does():
     with initialize(version_base=None, config_path="../conf"):
         backbone = compose("train", overrides=["backbone=gpt2"]).backbone
-    model = QAModel(backbone, "yes_prob").eval()
+    model = QAModel(backbone).eval()
     texts_ends = [sequence_transcript(PAIRS), sequence_transcript(PAIRS[1:])]
     texts, ends = zip(*texts_ends)
     ids, positions, _ = encode_transcripts(model.tokenizer, list(texts), list(ends), backbone.max_length)
@@ -66,11 +77,10 @@ def test_one_pass_scores_every_answer_as_its_prompt_does():
     assert torch.allclose(packed, one_by_one, atol=1e-4)
 
 
-@pytest.mark.parametrize("order", ["random", "mix"])
-def test_transcripts_use_only_training_countries_and_questions(bank, split_cfg, order):
+def test_transcripts_use_only_training_countries_and_questions(bank, split_cfg):
     questions = bank.split(**split_cfg)["train"][:200]
     countries = bank.split_countries(**split_cfg)["train"]
-    samples = [TranscriptSampler(bank, questions, order=order, max_pairs=30, seed=3, countries=countries)
+    samples = [TranscriptSampler(bank, questions, max_pairs=30, seed=3, countries=countries)
                for _ in range(2)]
     for _ in range(20):
         first, second = samples[0].sample(), samples[1].sample()
@@ -81,20 +91,15 @@ def test_transcripts_use_only_training_countries_and_questions(bank, split_cfg, 
         assert all(answer == bank.answers[first.country, question] for question, answer in first.pairs)
 
 
-def test_task_trains_on_every_answer_and_validates_on_single_answers(bank, split_cfg):
-    with initialize(version_base=None, config_path="../conf"):
-        cfg = compose("train", overrides=["task=sequence_full", "backbone=gpt2", "task.n_val=20",
-                                          "task.transcript.max_pairs=50"])
-    tokenizer = load_tokenizer("gpt2")
-    task = TASKS["sequence_full"](cfg.task, bank, bank.split(**cfg.split), 0, bank.split_countries(**split_cfg),
-                                  tokenizer=tokenizer, max_length=200)
+def test_task_trains_on_every_answer_and_validates_on_single_answers(bank):
+    task = transcript_task(bank, "sequence", "approach.n_val=20", "approach.transcript.max_pairs=50", max_length=200)
     examples = [next(iter(task.train_stream(0))) for _ in range(3)]
     batch = task.batch(examples)
     assert len(batch.targets) == sum(len(positions) for positions in batch.positions)
     assert all(len(ids) <= 200 for ids in batch.token_ids)
     assert 3 < len(batch.targets) < 3 * 50   # several answers each, cut to fit max_length
 
-    val = task.batch(task.val_sets[""])
+    val = task.batch(task.val_sets["new_questions"])
     assert val.positions is None and len(val.targets) == 20
     assert all(prompt.endswith("\nA:") for prompt in val.prompts)
 
@@ -107,17 +112,13 @@ def test_transcript_soft_labels_are_the_exact_prefix_posterior(bank, split_cfg):
     for _ in range(3):
         example = sampler.sample()
         for t, (question, _) in enumerate(example.pairs):
-            expected = predict_yes(posterior(sampler.history.p_yes, example.pairs[:t]),
-                                   sampler.history.p_yes[:, [question]])
+            expected = predict_yes(posterior(sampler.p_yes, example.pairs[:t]),
+                                   sampler.p_yes[:, [question]])
             assert example.p_yes[t] == pytest.approx(float(expected), abs=1e-9)
 
 
-def test_implicit_full_trains_on_soft_labels(bank, split_cfg):
-    with initialize(version_base=None, config_path="../conf"):
-        cfg = compose("train", overrides=["task=implicit_full", "backbone=gpt2", "task.n_val=10",
-                                          "task.transcript.max_pairs=30"])
-    task = TASKS["implicit_full"](cfg.task, bank, bank.split(**cfg.split), 0, bank.split_countries(**split_cfg),
-                                  tokenizer=load_tokenizer("gpt2"), max_length=300)
+def test_implicit_transcripts_train_on_soft_labels(bank):
+    task = transcript_task(bank, "implicit", "approach.n_val=10", "approach.transcript.max_pairs=30", max_length=300)
     examples = [task.sampler.sample() for _ in range(2)]
     batch = task.batch(examples)
     assert len(batch.targets) == sum(len(positions) for positions in batch.positions)

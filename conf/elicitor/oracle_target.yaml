@@ -1,5 +1,0 @@
-# The dataset's own answers with exact Bayes, choosing by the sequence elicitor's target-directed rule: the
-# sequence rule with a perfect model (experiments.elicitors.base.TargetOracleElicitor).
-_target_: experiments.elicitors.TargetOracleElicitor
-name: oracle_target
-eps: 0.0

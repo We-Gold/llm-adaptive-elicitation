@@ -4,18 +4,19 @@ from pathlib import Path
 import pandas as pd
 
 from experiments.paths import ROOT
+from experiments.tracking import group_column
 
-INFO_COLUMNS = ["started", "status", "experiment", "kind", "model", "dataset", "proportion", "n_trials", "seed",
-                "duration_s", "host", "gpu", "git_commit", "git_dirty", "wandb_url", "error"]
+INFO_COLUMNS = ["started", "status", "experiment", "kind", "approach", "setting", "rule", "model", "dataset",
+                "proportion", "n_trials", "seed", "duration_s", "host", "gpu", "git_commit", "git_dirty", "wandb_url", "error"]
 METRIC_COLUMNS = ["accuracy", "nll", "brier", "ece2", "n_consistent", "identified", "top1"]
 # Cost columns from run_info.json's "costs" (runs from before costs were recorded leave them empty)
-METHOD_COST_COLUMNS = ["passes", "padded_tokens", "seconds", "s_per_trial"]
-SHOWN_COLUMNS = ["started", "status", "experiment", "kind", "model", "dataset", "method", "n_trials", "seed",
+CHOOSER_COST_COLUMNS = ["passes", "padded_tokens", "seconds", "s_per_trial"]
+SHOWN_COLUMNS = ["started", "status", "experiment", "kind", "approach", "setting", "rule", "chooser", "n_trials", "seed",
                  "acc_start", "accuracy", "ece2", "identified", "best_val_loss", "run"]
 
 
 def run_rows(run_dir: Path) -> list[dict]:
-    """Summarize one run folder as runs.csv rows: one per method for evaluations, one for training."""
+    """Summarize one run folder as runs.csv rows: one per chooser (or method) for evaluations, one otherwise."""
     info = json.loads((run_dir / "run_info.json").read_text())
     base = {key: info.get(key) for key in INFO_COLUMNS} | {"run": str(run_dir.relative_to(ROOT))}
     base["git_commit"] = (base["git_commit"] or "")[:7]
@@ -33,18 +34,22 @@ def run_rows(run_dir: Path) -> list[dict]:
              "table_padded_tokens": table.get("padded_tokens"), "table_s": table.get("seconds"),
              "table_cached": table.get("cached")}
 
-    # Report each evaluated method's metrics after the last question
+    # Report each chooser's metrics after the last question (the paper eval's methods count as choosers)
     metrics = run_dir / "metrics.csv"
     if not metrics.exists():
         return [base]
+    table = pd.read_csv(metrics)
+    group_col = group_column(table)
+    groups = table.groupby(group_col, sort=False) if group_col else [(None, table)]
+    choosers_costs = costs.get("choosers") or {}
     rows = []
-    for method, steps in pd.read_csv(metrics).groupby("method", sort=False):
+    for chooser, steps in groups:
         first, last = steps.iloc[0], steps.iloc[-1]
-        method_cost = (costs.get("methods") or {}).get(method) or {}
+        chooser_cost = choosers_costs.get(chooser) or {}
         questions = last.get("n_selected", last.get("n_context"))   # context runs step by context length
-        rows.append(base | {"method": method, "questions": int(questions), "acc_start": first.get("accuracy"),
+        rows.append(base | {"chooser": chooser, "questions": int(questions), "acc_start": first.get("accuracy"),
                             **{column: last.get(column) for column in METRIC_COLUMNS},
-                            **{f"cost_{column}": method_cost.get(column) for column in METHOD_COST_COLUMNS}})
+                            **{f"cost_{column}": chooser_cost.get(column) for column in CHOOSER_COST_COLUMNS}})
     return rows
 
 

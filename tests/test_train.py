@@ -5,37 +5,51 @@ from experiments.bank import CountryBank
 from experiments.train import TASKS, Batch
 
 
+ALL_SETTINGS = ["new_questions", "new_countries", "new_both"]
+
+
+def build_task(bank, approach, format, *overrides, settings=("new_questions",)):
+    """A task as training builds it, on the default split, with every value it reads set here."""
+    with initialize(version_base=None, config_path="../conf"):
+        cfg = compose("train", overrides=[f"approach={approach}", f"approach.format={format}", "approach.lr=1e-4",
+                                          "approach.label_smoothing=0", "approach.n_val=30", *overrides])
+    split, countries = bank.split(**cfg.split), bank.split_countries(**cfg.split)
+    return TASKS[(approach, format)](cfg.approach, bank, split, 0, countries,
+                                     bank.eval_blocks("val", list(settings), **cfg.split)), cfg
+
+
 def test_label_smoothing_leaves_val_targets_hard():
     # Smoothing is applied in the training step, so every task's val targets stay the true answers
     bank = CountryBank.load()
-    split = bank.split(unit="group", seed=0, split_groups_over=40)
-    for name in ["explicit", "sequence"]:
-        with initialize(version_base=None, config_path="../conf"):
-            cfg = compose("train", overrides=[f"task={name}", "task.label_smoothing=0.2", "task.n_val=50"])
-        task = TASKS[name](cfg.task, bank, split, seed=0)
+    for approach, format in [("explicit", "cells"), ("sequence", "single")]:
+        task, _ = build_task(bank, approach, format, "approach.label_smoothing=0.2")
         assert task.label_smoothing == 0.2
-        targets = task.batch(task.val_sets[""]).targets
+        targets = task.batch(task.val_sets["new_questions"]).targets
         assert set(targets.tolist()) <= {0.0, 1.0}
 
 
-def test_both_split_validates_each_setting_separately():
-    # With countries and questions held out at once, every task has a val set per setting (A, B, C), each drawn
-    # from that setting's countries and questions
+def test_every_approach_validates_each_setting_separately():
+    # Every task has a val set per setting, each drawn from that setting's countries and questions
     bank = CountryBank.load()
-    with initialize(version_base=None, config_path="../conf"):
-        cfg = compose("train", overrides=["split=both"])
-    split, countries = bank.split(**cfg.split), bank.split_countries(**cfg.split)
-    blocks = bank.eval_blocks("val", **cfg.split)
-    for name in ["explicit", "implicit", "sequence"]:
-        with initialize(version_base=None, config_path="../conf"):
-            task_cfg = compose("train", overrides=[f"task={name}", "task.n_val=30"]).task
-        task = TASKS[name](task_cfg, bank, split, 0, countries, blocks)
-        assert list(task.val_sets) == ["A", "B", "C"]
+    for approach, format in [("explicit", "cells"), ("implicit", "single"), ("sequence", "single")]:
+        task, cfg = build_task(bank, approach, format, settings=ALL_SETTINGS)
+        blocks = bank.eval_blocks("val", ALL_SETTINGS, **cfg.split)
+        assert list(task.val_sets) == ALL_SETTINGS
         for block, examples in task.val_sets.items():
             block_countries, block_questions = blocks[block]
             assert len(examples) == 30
             assert all(example.country in block_countries and example.question in block_questions
                        for example in examples)
+
+
+def test_micro_batch_splits_a_batch_only_where_the_backbone_needs_it():
+    from omegaconf import OmegaConf
+
+    from experiments.train import micro_batch
+    llama8b = OmegaConf.create({"name": "llama8b", "micro_batch": {"transcript": 8}})
+    assert micro_batch(llama8b, "transcript", 16) == 8
+    assert micro_batch(llama8b, "cells", 16) == 16
+    assert micro_batch(OmegaConf.create({"name": "gpt2"}), "transcript", 16) == 16
 
 
 def test_validation_logs_each_block_and_their_mean():

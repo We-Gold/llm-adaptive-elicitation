@@ -1,23 +1,35 @@
-"""Run an experiment file from conf/experiment/: its steps in order here, or as dependent Slurm jobs.
+"""Run an experiment file from conf/experiment/: its runs in order here, or as dependent Slurm jobs.
 
-    uv run --group experiments python -m experiments.pipeline compare [--slurm] [--dry-run]
+    uv run --group experiments python -m experiments.pipeline main [--slurm] [--dry-run]
 
-An experiment file lists steps. Each step runs one program (train, play, context or eval) with Hydra settings, in its own
-folder outputs/<experiment>/<step>; a step with a sweep runs once per combination, in subfolders. Steps that
-already finished are skipped and unfinished training resumes, so rerunning an experiment picks up where it
-stopped.
+An experiment states its question, the experiments it depends on, and grids of what it trains and evaluates:
 
-    shared:                  # settings for every step of a program
-      train: {backbone: llama1b, optim: {max_steps: 1000}}
-    slurm: {time: "08:00:00"}   # resources for every job (defaults in conf/slurm.yaml)
+    question: Which approach elicits best?
+    depends_on: [tune_lr]
+    train:                                   # lists vary, scalars are fixed; a mapping gives the values per value
+      backbone: [llama1b, llama8b]           # of an earlier factor
+      approach: [explicit, implicit]
+      seed: {llama1b: [0, 1], llama8b: [0]}
+    evaluate:                                # every trained model, and each reference, in every combination
+      references: [exact]
+      eval_split: test
+      setting: [new_questions, new_countries]
+      rule: [country_ig]
+      play: {choosers: [model, random, exact]}
+      context: {}
+
+A training run identical (same resolved config) to a finished one of an experiment it depends on reuses that model
+instead of training again.
+
+Finished runs are skipped and unfinished training resumes, so rerunning an experiment picks up where it stopped.
+
+The paper's harness (conf/experiment/paper/) uses an older format: steps, each one program with Hydra settings, run
+once or once per point of its sweep, in outputs/<experiment>/<step>/<point>:
+
+    shared:
+      eval: {dataset: countries}
     steps:
-      train_explicit: {run: train, task: explicit}
-      play_explicit: {run: play, elicitor: explicit, model_from: train_explicit}
-      eval_baselines: {run: eval, sweep: {model: [base, metatrained], seed: [0, 1]}}
-
-model_from points a play or context step at an earlier training step's model; with --slurm its job waits for
-that one. If the training step is swept, the step runs once per trained model (and per point of its own sweep),
-in folders named after both points, e.g. context_explicit/optim.lr-0.0001_elicitor.eps-0.1.
+      eval: {run: eval, sweep: {model: [base, metatrained], seed: [0, 1]}}
 
 After the runs, experiments/report.py writes results/<experiment>/ (CSVs and REPORT.md); with --slurm, as a last
 job that waits for every submitted one.
@@ -29,17 +41,22 @@ import shlex
 import subprocess
 import sys
 from dataclasses import dataclass, field
+from functools import cache
 from pathlib import Path
 
+from hydra import compose, initialize_config_dir
 from omegaconf import DictConfig, OmegaConf
+from omegaconf.errors import InterpolationResolutionError
 
+from experiments import decisions
 from experiments.paths import ROOT
+from experiments.tracking import git_commit
 
-EXPERIMENTS = ROOT / "conf" / "experiment"
+EXPERIMENTS = decisions.EXPERIMENTS
 SLURM_DEFAULTS = ROOT / "conf" / "slurm.yaml"
 PROGRAMS = {"train": "experiments.train", "play": "experiments.play", "context": "experiments.context",
             "eval": "experiments.paper.run"}
-STEP_KEYS = ("run", "model_from", "sweep", "slurm")   # step keys for the runner; the rest are Hydra settings
+STEP_KEYS = ("run", "sweep", "slurm")   # step keys for the runner; the rest are Hydra settings
 JOB_FILE = "slurm_job"   # in a run folder: the id of the Slurm job submitted for it
 # sbatch's error when the user's queue is full (a QOS limit on submitted jobs per user)
 SUBMIT_LIMIT_ERROR = "QOSMaxSubmitJobPerUserLimit"
@@ -56,6 +73,8 @@ class Run:
     after: list["Run"] = field(default_factory=list)
     job_id: str | None = None
     point: str = ""    # its sweep point's folder name, empty without a sweep
+    factors: dict = field(default_factory=dict)   # its values of the experiment's grid factors
+    reused: bool = False                          # a finished run of an upstream experiment, not run again
 
     def command(self) -> list[str]:
         """Return the command that runs it, writing into its folder."""
@@ -119,11 +138,18 @@ def point_name(point: dict) -> str:
 
 
 def plan(name: str, experiment: DictConfig, out_root=Path("outputs")) -> list[Run]:
-    """Turn an experiment file into runs, in step order, each knowing the runs it depends on."""
+    """Turn an experiment file into runs, in order, each knowing the runs it depends on."""
     spec = OmegaConf.to_container(experiment, resolve=True)
-    shared, slurm = spec.get("shared") or {}, {**OmegaConf.to_container(OmegaConf.load(SLURM_DEFAULTS)),
-                                                **(spec.get("slurm") or {})}
-    runs_by_step: dict[str, list[Run]] = {}
+    slurm = {**OmegaConf.to_container(OmegaConf.load(SLURM_DEFAULTS)), **(spec.get("slurm") or {})}
+    if "steps" not in spec:
+        return plan_grid(name, spec, out_root, slurm)
+    return plan_steps(name, spec, out_root, slurm)
+
+
+def plan_steps(name: str, spec: dict, out_root: Path, slurm: dict) -> list[Run]:
+    """Turn an experiment in the older steps format (the paper's harness) into runs: each step once, or once per
+    point of its sweep."""
+    shared, runs = spec.get("shared") or {}, []
     for step, settings in spec["steps"].items():
         program = settings.get("run")
         if program not in PROGRAMS:
@@ -132,25 +158,136 @@ def plan(name: str, experiment: DictConfig, out_root=Path("outputs")) -> list[Ru
         # Combine the program's shared settings with the step's own, tagging every run with the experiment
         step_settings = {key: value for key, value in settings.items() if key not in STEP_KEYS}
         base = [*hydra_settings(shared.get(program) or {}), *hydra_settings(step_settings), f"experiment_name={name}"]
+        for point in sweep_points(settings.get("sweep") or {}):
+            folder = point_name(point)
+            runs.append(Run(step, program, out_root / name / step / folder if folder else out_root / name / step,
+                            base + hydra_settings(point), {**slurm, **(settings.get("slurm") or {})}, point=folder,
+                            factors={"step": step, **point}))
+    return runs
 
-        # Point the step at the model(s) trained by an earlier step, or at no model
-        sources = [None]
-        if "model_from" in settings:
-            sources = runs_by_step.get(settings["model_from"])
-            if sources is None or sources[0].program != "train":
-                raise ValueError(f"step {step}: model_from must name an earlier train step")
 
-        # Make one run per trained model and sweep point, each in its own folder
-        runs_by_step[step] = []
-        for source in sources:
-            for point in sweep_points(settings.get("sweep") or {}):
-                folder = "_".join(part for part in [source.point if source else "", point_name(point)] if part)
-                model = [f"elicitor.run_dir={source.run_dir}"] if source else []
-                runs_by_step[step].append(
-                    Run(step, program, out_root / name / step / folder if folder else out_root / name / step,
-                        base + model + hydra_settings(point), {**slurm, **(settings.get("slurm") or {})},
-                        [source] if source else [], point=folder))
-    return [run for runs in runs_by_step.values() for run in runs]
+def expand(grid: dict) -> tuple[list[dict], list[str]]:
+    """Every combination of a grid's factors, in order, and the factors that vary. A list varies, a scalar is
+    fixed, and a mapping gives the list for each value of an earlier factor."""
+    points, varied = [{}], []
+    for key, spec in grid.items():
+        if isinstance(spec, (list, dict)):
+            varied.append(key)
+        expanded = []
+        for point in points:
+            values = spec
+            if isinstance(spec, dict):
+                by = next((factor for factor in point if point[factor] in spec), None)
+                if by is None:
+                    raise ValueError(f"{key}: none of {list(spec)} is a value of an earlier factor")
+                values = spec[point[by]]
+            expanded += [{**point, key: value} for value in (values if isinstance(values, list) else [values])]
+        points = expanded
+    return points, varied
+
+
+def folder(point: dict, varied: list[str]) -> Path:
+    """A run's folder inside its kind, from its varied factors: names as they are, numbers after their factor
+    (llama1b/implicit/lr0.0003/seed0)."""
+    parts = [str(point[key]) if isinstance(point[key], str) else f"{decisions.short_name(key)}{point[key]}"
+             for key in varied]
+    return Path(*parts) if parts else Path(".")
+
+
+def comparable(cfg: dict) -> str:
+    """A training config as text to compare with others, without what names the run."""
+    return json.dumps({key: value for key, value in cfg.items() if key not in ("experiment_name", "run_name")},
+                      sort_keys=True)
+
+
+def finished_training(experiments: list[str], out_root: Path) -> dict[str, Path]:
+    """The finished training runs of these experiments, by their comparable config."""
+    found = {}
+    for experiment in experiments:
+        for info in sorted((ROOT / out_root / experiment / "train").rglob("run_info.json")):
+            if json.loads(info.read_text()).get("status") == "done" and (info.parent / "config.yaml").exists():
+                cfg = OmegaConf.to_container(OmegaConf.load(info.parent / "config.yaml"))
+                run_dir = info.parent
+                found.setdefault(comparable(cfg), run_dir.relative_to(ROOT) if run_dir.is_relative_to(ROOT) else run_dir)
+    return found
+
+
+def training_config(settings: list[str]) -> dict:
+    """Compose and resolve a training run's config, reading its decisions (so missing ones fail here)."""
+    with initialize_config_dir(config_dir=str(ROOT / "conf"), version_base=None):
+        return OmegaConf.to_container(compose("train", overrides=settings), resolve=True)
+
+
+def plan_grid(name: str, spec: dict, out_root=Path("outputs"), slurm: dict | None = None) -> list[Run]:
+    """Turn an experiment's train and evaluate grids into runs, reusing identical upstream training runs."""
+    slurm = slurm or {}
+    evaluate = dict(spec.get("evaluate") or {})
+    if ("decide" in spec or "conclusion" in spec) and evaluate and evaluate.get("eval_split", "test") != "val":
+        raise ValueError(f"{name} decides values for other experiments, so it must evaluate on val (eval_split: val)")
+
+    # Every experiment it depends on, directly or through others: where its models may come from
+    depends_on = set(spec.get("depends_on") or [])
+    for dependency in list(depends_on):
+        depends_on |= decisions.upstream(dependency)
+    upstream = finished_training(sorted(depends_on), out_root)
+
+    # Training runs, or the upstream runs they match
+    train_points, train_varied = expand(spec["train"]) if spec.get("train") else ([], [])
+    trained = []
+    for point in train_points:
+        settings = [*hydra_settings(point), f"experiment_name={name}"]
+        run_dir = out_root / name / "train" / folder(point, train_varied)
+        match = upstream.get(comparable(training_config(settings)))
+        trained.append(Run("train", "train", match or run_dir, settings, slurm, factors=point, reused=bool(match)))
+
+    # Evaluations of every trained model and every reference
+    references, kinds = evaluate.pop("references", []), {kind: evaluate.pop(kind) for kind in ("play", "context")
+                                                          if kind in evaluate}
+    eval_points, eval_varied = expand(evaluate)
+    shared_keys = [key for key in ("seed", "split") if key in (spec.get("train") or {})]
+    models = [(model, model.factors, folder(model.factors, train_varied)) for model in trained]
+    for reference in references:
+        for shared in unique([{key: point[key] for key in shared_keys} for point in train_points]) or [{}]:
+            models.append((None, {"approach": reference, **shared}, Path(reference) / folder(shared, shared_keys)))
+
+    runs = list(trained)
+    for model, factors, model_folder in models:
+        for kind, kind_settings in kinds.items():
+            for point in eval_points:
+                settings = [*hydra_settings({**(kind_settings or {}), **point}),
+                            *hydra_settings({key: factors[key] for key in shared_keys}), f"experiment_name={name}"]
+                if model is not None:
+                    settings.append(f"model_run={model.run_dir}")
+                resources = slurm if model is not None else {**slurm, "gpus": 0}
+                runs.append(Run(kind, kind, out_root / name / kind / model_folder / folder(point, eval_varied),
+                                settings, resources, [model] if model is not None and not model.reused else [],
+                                factors={**factors, **point}))
+    return runs
+
+
+def training_runs(name: str) -> tuple[list[dict], list[str]]:
+    """An experiment's finished training runs (its own and those it reuses), each {"factors", "info"}, and the
+    factors its training varies: what its decision rules choose among."""
+    spec = OmegaConf.to_container(decisions.load_experiment(name), resolve=True)
+    _, varied = expand(spec.get("train") or {})
+    trained = []
+    for run in plan(name, OmegaConf.create(spec)):
+        if run.program == "train" and run.is_done():
+            info = json.loads((ROOT / run.run_dir / "run_info.json").read_text())
+            trained.append({"factors": run.factors, "info": info})
+    return trained, varied
+
+
+def unique(items: list[dict]) -> list[dict]:
+    return [dict(item) for item in dict.fromkeys(tuple(item.items()) for item in items)]
+
+
+@cache
+def submitted_code() -> str:
+    """The code being submitted, for tracking.git_commit on a compute node (which has no git): GIT_COMMIT=<commit>:
+    dirty or clean."""
+    git = git_commit()
+    return f",GIT_COMMIT={git.commit}:{'dirty' if git.dirty else 'clean'}" if git.commit else ""
 
 
 def sbatch(job_name: str, log: Path, resources: dict, command: list[str], waiting_on: list[str],
@@ -159,7 +296,7 @@ def sbatch(job_name: str, log: Path, resources: dict, command: list[str], waitin
     waiting_on end (afterok: succeed; afterany: end either way)."""
     options = [f"--job-name={job_name}", f"--output={log}-%j.out", f"--chdir={ROOT}",
                f"--partition={resources['partition']}", f"--cpus-per-task={resources['cpus']}", f"--mem={resources['mem']}", f"--time={resources['time']}",
-               f"--export=ALL,{resources['env']}"]
+               f"--export=ALL,{resources['env']}{submitted_code()}"]
     if resources.get("account"):
         options.append(f"--account={resources['account']}")
     if resources.get("gpus"):
@@ -202,7 +339,10 @@ def main():
     if not path.exists():
         names = sorted(p.relative_to(EXPERIMENTS).with_suffix("").as_posix() for p in EXPERIMENTS.rglob("*.yaml"))
         sys.exit(f"no experiment {path.relative_to(ROOT)}; choose from {names}")
-    runs = plan(args.experiment, OmegaConf.load(path))
+    try:
+        runs = plan(args.experiment, OmegaConf.load(path))
+    except (ValueError, InterpolationResolutionError) as error:
+        sys.exit(f"can't plan {args.experiment}: {decisions.explain(error)}")
     if args.slurm:
         (ROOT / "logs" / args.experiment).mkdir(parents=True, exist_ok=True)
 
@@ -211,6 +351,9 @@ def main():
     not_submitted = []
     for run in runs:
         label = run.run_dir
+        if run.reused:
+            print(f"reused: {label}")
+            continue
         if run.is_done():
             print(f"done already: {label}")
             continue

@@ -25,7 +25,7 @@ SHOW_HF_CACHE := $(UV) python -c "from huggingface_hub import constants; \
 
 .DEFAULT_GOAL := help
 .PHONY: help uv setup login-hf login-wandb info download-model test smoke data fetch-countries build-countries \
-	sample-examples experiment plan runs report play-live jobs wandb-sync turing-pull
+	sample-examples experiment plan graph resolve runs report play-live jobs wandb-sync turing-pull
 
 help: # list targets
 	@grep -E '^[a-z-]+:.*# ' $(firstword $(MAKEFILE_LIST)) | awk -F':.*# ' '{printf "  make %-18s %s\n", $$1, $$2}'
@@ -78,25 +78,29 @@ build-countries: # rebuild the processed countries dataset from raw and curated 
 
 # --- Experiments ---
 
-experiment: # run conf/experiment/$(EXP).yaml here, or as Slurm jobs with SLURM=1: make experiment EXP=compare SLURM=1
+experiment: # run conf/experiment/$(EXP).yaml here, or as Slurm jobs with SLURM=1: make experiment EXP=main SLURM=1
 	$(PY).pipeline $(EXP) $(if $(SLURM),--slurm)
 
-plan: # print what make experiment would run, without running it: make plan EXP=compare SLURM=1
+plan: # print what make experiment would run, without running it: make plan EXP=main SLURM=1
 	@$(PY).pipeline $(EXP) $(if $(SLURM),--slurm) --dry-run
+
+graph: # every experiment after those it depends on: its question, runs done, and what it has decided
+	@$(PY).status graph
+
+resolve: # the values an experiment's training runs read from other experiments, and where each is written
+	@$(PY).status resolve $(EXP)
 
 runs: # rebuild runs.csv from every run folder and show the latest
 	@$(PY).index
 
-report: # write results/<exp>/ (CSVs and REPORT.md) from the run folders: make report EXP=tune; all but smoke without EXP
+report: # write results/<exp>/ (CSVs and REPORT.md) from the run folders: make report EXP=main; all but smoke without EXP
 	@$(PY).report $(if $(filter command line environment,$(origin EXP)),$(subst $(comma), ,$(EXP)))
 
 play-live: # play the trained models in the browser, served from a Slurm GPU node: make play-live [HOURS=2]
 	@notebooks/serve.sh notebooks/play_live.py $(or $(HOURS),2) $(TURING)
 
-jobs: # your Slurm jobs, and the end of the newest log
-	@squeue -u $$USER
-	@log=$$(find logs -name "*.out" -print0 2>/dev/null | xargs -0 ls -t 2>/dev/null | head -1); \
-		[ -n "$$log" ] && { echo; echo "== $$log"; tail -n 15 "$$log"; }; true
+jobs: # each experiment's queued jobs: runs done, running runs' progress, and an estimate of the time left
+	@$(PY).status jobs
 
 wandb-sync: # upload W&B runs logged offline on compute nodes
 	find outputs -type d -name "offline-run-*" | xargs -r $(UV) wandb sync

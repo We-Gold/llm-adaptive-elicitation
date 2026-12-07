@@ -1,0 +1,13 @@
+question: Which approach elicits best, at what cost, and does it hold at scale?
+depends_on: [training_format, tune_lr, label_smoothing]
+train:
+  backbone: [llama1b, llama8b]
+  approach: [explicit, implicit, sequence]
+  seed: {llama1b: [0, 1, 2], llama8b: [0]}
+evaluate:
+  references: [exact]
+  eval_split: test
+  setting: [new_questions, new_countries]
+  rule: [country_ig]
+  play: {choosers: [model, random, exact]}
+  context: {}

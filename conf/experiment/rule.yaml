@@ -1,0 +1,12 @@
+question: Does Wang et al.'s target-directed rule beat country IG?
+depends_on: [main]
+train:
+  backbone: llama1b
+  approach: [explicit, implicit, sequence]
+  seed: 0
+evaluate:
+  references: [exact]
+  eval_split: test
+  setting: [new_questions]
+  rule: [country_ig, target_ig]
+  play: {choosers: [model, random, exact]}

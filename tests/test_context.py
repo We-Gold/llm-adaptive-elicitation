@@ -8,7 +8,7 @@ from experiments.common import RunContext
 def run_oracle(tmp_path, policy):
     tmp_path.mkdir(exist_ok=True)
     with initialize(version_base=None, config_path="../conf"):
-        cfg = compose("context", overrides=["elicitor=oracle", "n_trials=6", "context_lengths=[0,3,6]",
+        cfg = compose("context", overrides=["n_trials=6", "context_lengths=[0,3,6]",
                                             f"context_policy={policy}"])
     return context.evaluate(RunContext(cfg, tmp_path, "cpu")).set_index("n_context")
 

@@ -1,0 +1,13 @@
+question: Do implicit and sequence learn better from full transcripts than from single answers?
+train:
+  backbone: llama1b
+  approach: [implicit, sequence]
+  approach.format: [single, transcript]
+  approach.lr: [1.0e-4, 3.0e-4, 1.0e-3]
+  approach.label_smoothing: 0.0
+  seed: 0
+evaluate:
+  eval_split: val
+  setting: [new_questions, new_countries]
+  rule: [country_ig]
+  context: {}

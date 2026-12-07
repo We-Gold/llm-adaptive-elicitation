@@ -1,0 +1,4 @@
+unit: countries_and_questions
+fractions: [0.7, 0.15, 0.15]
+seed: ${seed}
+split_groups_over: 40

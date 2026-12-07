@@ -1,0 +1,7 @@
+name: explicit
+format: cells
+lr: ${decision:tune_lr,${backbone.name},explicit,lr}
+label_smoothing: ${decision:label_smoothing,explicit,label_smoothing}
+n_val: 2000
+max_steps: 12000
+eval_every: 500

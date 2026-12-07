@@ -29,7 +29,6 @@ def test_measure_counts_only_the_work_inside():
 
 class FakeModel:
     """Stands in for QAModel: counts each prompt as one pass of one token, like QAModel.forward would."""
-    head = "yes_prob"
 
     def predict(self, prompts, batch_size=64):
         for start in range(0, len(prompts), batch_size):
@@ -43,7 +42,7 @@ class FakeModel:
 
 def fake_elicitor(cls, bank):
     elicitor = cls.__new__(cls)
-    elicitor.name, elicitor.batch_size, elicitor.bank = cls.__name__, 64, bank
+    elicitor.batch_size, elicitor.bank = 64, bank
     elicitor.model, elicitor.predicts_answers = FakeModel(), True
     return elicitor
 
@@ -61,7 +60,7 @@ def test_play_counts_match_closed_forms(cls, passes_per_step):
 
     known = bank.known_questions(0, questions)
     targets, candidates = known[:2], known[2:14]
-    steps = play.play_trial(game, play.model_ig, 0, candidates, targets, random.Random(0))
+    steps = play.play_trial(game, play.model_choice, 0, candidates, targets, random.Random(0))
 
     # Choosing question i scores the n - i candidates left; every step also predicts the k targets
     n, k = len(candidates), len(targets)
@@ -71,10 +70,10 @@ def test_play_counts_match_closed_forms(cls, passes_per_step):
 
 def test_oracle_run_reports_costs(tmp_path):
     with initialize(version_base=None, config_path="../conf"):
-        cfg = compose("play", overrides=["elicitor=oracle", "n_trials=3", "trial_length=4"])
+        cfg = compose("play", overrides=["n_trials=3", "trial_length=4"])
     table = play.evaluate(RunContext(cfg, tmp_path, "cpu"))
 
-    # The oracle uses no LLM, so every pass count is zero, but the columns are there
+    # The exact reference uses no LLM, so every pass count is zero, but the columns are there
     assert set(play.COST_COLUMNS) <= set(table.columns)
     assert (table[[column for column in play.COST_COLUMNS if not column.endswith("_s")]] == 0).all().all()
     records = pd.read_json(tmp_path / "results.jsonl", lines=True)

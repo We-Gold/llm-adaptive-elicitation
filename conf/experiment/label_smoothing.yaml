@@ -1,0 +1,12 @@
+question: Does label smoothing help the models choose questions?
+depends_on: [tune_lr]
+train:
+  backbone: llama1b
+  approach: [explicit, implicit, sequence]
+  approach.label_smoothing: [0.0, 0.1]
+  seed: 0
+evaluate:
+  eval_split: val
+  setting: [new_questions, new_countries]
+  rule: [country_ig]
+  context: {}

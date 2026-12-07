@@ -18,8 +18,8 @@ class ExplicitElicitor(MatrixElicitor):
     exact Bayes over it. The matrix is cached in the checkpoint folder, keyed by the game's questions, with what
     it cost to predict next to it, so a run that reuses it still reports that cost."""
 
-    def __init__(self, name: str, run_dir: str, checkpoint="best", eps=0.0, batch_size=64, device="cpu"):
-        super().__init__(name, eps)
+    def __init__(self, run_dir: str, checkpoint="best", batch_size=64, device="cpu"):
+        super().__init__()
         self.run_dir, self.checkpoint, self.batch_size, self.device = run_dir, checkpoint, batch_size, device
 
     def setup(self, bank: CountryBank, questions: list[int]) -> None:

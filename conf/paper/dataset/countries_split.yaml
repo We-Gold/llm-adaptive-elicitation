@@ -3,4 +3,4 @@ name: countries_split
 file: data/processed_data/countries/elicit/split_entities.json
 split: test
 answers: ["Yes", "No"]  # quoted: YAML reads bare Yes/No as booleans
-build: experiments.data.countries.build
+build: experiments.paper.countries.build

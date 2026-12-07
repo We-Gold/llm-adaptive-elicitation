@@ -13,11 +13,11 @@ from tqdm import trange
 from dataset.common import TextDataClass
 from eval.info_gain import QuestionEmbedder
 from experiments.common import RunContext, run_experiment
-from experiments.env import QidEnv
-from experiments.models import ElicitationModel, Trial, answer_tokens
+from experiments.paper.env import QidEnv
+from experiments.paper.models import ElicitationModel, Trial, answer_tokens
 from experiments.paper_metrics import paper_metrics
 from experiments.paths import resolve
-from experiments.selectors import SELECTORS, PaperSelection
+from experiments.paper.selectors import SELECTORS, PaperSelection
 
 
 @dataclass
@@ -148,7 +148,7 @@ def evaluate(run: RunContext) -> pd.DataFrame:
     return table
 
 
-@hydra.main(version_base=None, config_path="../conf", config_name="config")
+@hydra.main(version_base=None, config_path="../../conf/paper", config_name="eval")
 def main(cfg: DictConfig) -> None:
     fields = {"model": cfg.model.name, "dataset": cfg.dataset.name, "methods": list(cfg.methods),
               "n_trials": cfg.n_trials, "seed": cfg.seed, "proportion": cfg.proportion,

@@ -1,7 +1,7 @@
 import pytest
 
 from experiments.bank import ANSWER_TEXT, CountryBank
-from experiments.data.countries import entities, proportions
+from experiments.paper.countries import entities, proportions
 
 
 @pytest.fixture(scope="module")

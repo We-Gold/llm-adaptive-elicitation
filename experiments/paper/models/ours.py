@@ -1,4 +1,4 @@
-from experiments.models.base import ElicitationModel, make_tokenizer
+from experiments.paper.models.base import ElicitationModel, make_tokenizer
 
 
 class OurModel(ElicitationModel):
@@ -13,8 +13,8 @@ class OurModel(ElicitationModel):
 
     def predict(self, trial):
         """Return [len(trial.target_qids), len(trial.answers)] probabilities, given the Q/A pairs in trial.asked."""
-        raise NotImplementedError("OurModel.predict is not implemented (experiments/models/ours.py)")
+        raise NotImplementedError("OurModel.predict is not implemented (experiments/paper/models/ours.py)")
 
     def eig(self, trial):
         """Return the [len(trial.candidates)] expected information gain of asking each candidate next."""
-        raise NotImplementedError("OurModel.eig is not implemented (experiments/models/ours.py)")
+        raise NotImplementedError("OurModel.eig is not implemented (experiments/paper/models/ours.py)")

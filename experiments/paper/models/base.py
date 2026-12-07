@@ -29,7 +29,7 @@ class Trial:
 
 
 class ElicitationModel(ABC):
-    """A model for the trial-based eval (experiments/run.py); run.py and the selectors only use this interface."""
+    """A model for the trial-based eval (experiments/paper/run.py); run.py and the selectors only use this interface."""
 
     name: str
     tokenizer: object  # builds the environment's token tensors, even for a model that ignores them

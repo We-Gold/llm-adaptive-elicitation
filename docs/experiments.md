@@ -7,7 +7,7 @@ Four programs share one dataset (`experiments/bank.py`), one question split, and
 | `experiments.train` | `run: train` | `conf/train.yaml` + `task/`, `backbone/`, `split/` |
 | `experiments.play` | `run: play` | `conf/play.yaml` + `elicitor/`, `split/` |
 | `experiments.context` | `run: context` | `conf/context.yaml` + `elicitor/`, `split/` |
-| `experiments.run` | `run: eval` | `conf/config.yaml` + `model/`, `dataset/` |
+| `experiments.paper.run` | `run: eval` | `conf/paper/eval.yaml` + `conf/paper/model/`, `conf/paper/dataset/` |
 
 All three include `conf/common/run.yaml` (seed, device, W&B, run folders).
 
@@ -52,8 +52,8 @@ misspelled setting fails there rather than in a job.
 | `compare.yaml` | explicit, implicit and sequence models on Llama-3.2-1B, then the game with each and the oracle, and each by context length |
 | `final_tune_1b.yaml` | the final comparison's tuning on llama1b, split both: lr x label smoothing per model in its final format, selected per setting by val loss (`smoke_final.yaml` checks the pieces on gpt2) |
 | `sequence_full.yaml` | the sequence model trained on whole transcripts (`task=sequence_full`) vs the prompt change alone, on the by-country split (`smoke_sequence_full.yaml` checks it on gpt2) |
-| `fig4.yaml`, `fig5.yaml` | the replication's Twenty Questions evals |
-| `countries_transfer.yaml` | the Twenty Questions baseline models on countries |
+| `paper/fig4.yaml`, `paper/fig5.yaml` | the replication's Twenty Questions evals (`make experiment EXP=paper/fig4`) |
+| `paper/countries_transfer.yaml` | the Twenty Questions baseline models on countries |
 
 ## Run folders
 
@@ -243,18 +243,21 @@ target-directed) and by context under the country-IG rule (in context every mode
 its target predictions don't depend on the rule), all with `max_questions=100`. Seed 0 reuses the tune's models;
 seeds 1 and 2 retrain on their own split seed. `final_8b.yaml` does the same on llama8b with seed 0 only.
 
-## The trial-based eval
+## The trial-based eval (Wang et al.'s setup)
 
-`experiments/run.py` hides an entity, draws 5 target and 20 candidate questions from its own questions, and
+This is kept apart from our experiments, in `experiments/paper/`, `conf/paper/` and `conf/experiment/paper/`: it
+runs Wang et al.'s trained models in their own protocol, while our experiments train and score our models.
+
+`experiments/paper/run.py` hides an entity, draws 5 target and 20 candidate questions from its own questions, and
 lets each method ask questions one at a time, scoring the target predictions after each. It runs any
-`conf/model/` on any `conf/dataset/`, using the environment and scoring code in `reproduce/src/` unchanged.
+`conf/paper/model/` on any `conf/paper/dataset/`, using the environment and scoring code in `reproduce/src/` unchanged.
 
 - Models: `gpt2` (testing), `base`, `metatrained`, `ict` (Llama-3.1-8B, adapters on Turing).
 - Methods: `random`, `info_gain`, `mcts` (language models only), `similarity`. Each is a `PaperSelector` in
-  `experiments/selectors.py`, registered in `SELECTORS`.
+  `experiments/paper/selectors.py`, registered in `SELECTORS`.
 - `proportion=0.5` / `0.3` keeps only medium / hard trials. On countries these are rare (0.8% and 0.015% of
   draws), so sampling them is slow.
-- Countries are exported as Q/A text by `experiments/data/countries.py`, with real question ids
+- Countries are exported as Q/A text by `experiments/paper/countries.py` (`make data`), with real question ids
   (`env.QidEnv`), since unknown answers are left out. The baseline models were trained on
   No/Sometimes/Often/Yes, so on countries their probabilities are renormalised over Yes and No.
 - An 8B model took about 20 s per trial in the replication, almost all of it in `info_gain`.

@@ -3,4 +3,4 @@ name: countries
 file: data/processed_data/countries/elicit/all_entities.json
 split: test
 answers: ["Yes", "No"]  # quoted: YAML reads bare Yes/No as booleans
-build: experiments.data.countries.build  # run if file is missing
+build: experiments.paper.countries.build  # run if file is missing

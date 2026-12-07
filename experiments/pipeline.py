@@ -38,7 +38,7 @@ from experiments.paths import ROOT
 EXPERIMENTS = ROOT / "conf" / "experiment"
 SLURM_DEFAULTS = ROOT / "conf" / "slurm.yaml"
 PROGRAMS = {"train": "experiments.train", "play": "experiments.play", "context": "experiments.context",
-            "eval": "experiments.run"}
+            "eval": "experiments.paper.run"}
 STEP_KEYS = ("run", "model_from", "sweep", "slurm")   # step keys for the runner; the rest are Hydra settings
 JOB_FILE = "slurm_job"   # in a run folder: the id of the Slurm job submitted for it
 # sbatch's error when the user's queue is full (a QOS limit on submitted jobs per user)
@@ -200,7 +200,7 @@ def main():
     # Read the experiment and plan its runs
     path = EXPERIMENTS / f"{args.experiment}.yaml"
     if not path.exists():
-        names = sorted(p.stem for p in EXPERIMENTS.glob("*.yaml"))
+        names = sorted(p.relative_to(EXPERIMENTS).with_suffix("").as_posix() for p in EXPERIMENTS.rglob("*.yaml"))
         sys.exit(f"no experiment {path.relative_to(ROOT)}; choose from {names}")
     runs = plan(args.experiment, OmegaConf.load(path))
     if args.slurm:

@@ -1,9 +1,13 @@
-# Trial-based eval (experiments/run.py): python -m experiments.run model=metatrained dataset=countries n_trials=500
+# Trial-based eval of Wang et al.'s setup (experiments/paper/run.py), from the repo root:
+# python -m experiments.paper.run model=metatrained dataset=countries n_trials=500
 defaults:
   - common: run
   - model: gpt2  # cheap default so a bare run never pulls the 8B model
   - dataset: twentyq_noobj
   - _self_
+
+hydra:
+  searchpath: [file://conf]  # common/ is shared with the main programs (relative to the repo root)
 
 run_name: ${model.name}_${dataset.name}
 methods: [random, info_gain]  # any of random, info_gain, mcts, similarity

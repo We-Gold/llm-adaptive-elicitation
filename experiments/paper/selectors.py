@@ -4,8 +4,8 @@ from typing import Protocol
 import torch
 
 from eval.info_gain import MCTS, QuestionEmbedder
-from experiments.env import QidEnv
-from experiments.models import ElicitationModel, PaperModel, Trial
+from experiments.paper.env import QidEnv
+from experiments.paper.models import ElicitationModel, PaperModel, Trial
 
 
 @dataclass

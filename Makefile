@@ -63,8 +63,8 @@ smoke: # run conf/experiment/smoke.yaml from scratch: every program end to end o
 
 # --- Data (on the login node: compute nodes have no internet) ---
 
-data: # export countries as Q/A text for the trial-based eval
-	$(PY).data.countries
+data: # export countries as Q/A text for the trial-based eval of the paper's setup (experiments/paper)
+	$(PY).paper.countries
 
 sample-examples: # write a sample of training examples to inspect; training generates its own
 	OMP_NUM_THREADS=1 $(PY).histories

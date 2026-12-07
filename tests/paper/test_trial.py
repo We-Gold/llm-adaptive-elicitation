@@ -1,11 +1,11 @@
 import torch
 from hydra import compose, initialize
 
-from experiments import run
+from experiments.paper import run
 from experiments.bank import CountryBank
 from experiments.common import RunContext
-from experiments.models import ElicitationModel
-from experiments.models.base import make_tokenizer
+from experiments.paper.models import ElicitationModel
+from experiments.paper.models.base import make_tokenizer
 
 BANK = CountryBank.load()
 
@@ -44,8 +44,8 @@ class Checker(ElicitationModel):
 def test_trial_ids_match_tokens(tmp_path, monkeypatch):
     checker = Checker()
     monkeypatch.setattr(run, "instantiate", lambda *args, **kwargs: checker)
-    with initialize(version_base=None, config_path="../conf"):
-        cfg = compose("config", overrides=["dataset=countries", "n_trials=5", "methods=[random,info_gain]"])
+    with initialize(version_base=None, config_path="../../conf/paper"):
+        cfg = compose("eval", overrides=["dataset=countries", "n_trials=5", "methods=[random,info_gain]"])
     run.evaluate(RunContext(cfg, tmp_path, "cpu"))
     assert checker.calls == 5 * 2 * cfg.trial_length
     assert (tmp_path / "metrics.csv").exists()

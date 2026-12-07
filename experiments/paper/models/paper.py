@@ -4,12 +4,12 @@ from transformers import AutoModelForCausalLM
 
 from eval.info_gain import calc_info_gain
 from eval.utils import get_target_condition_probs
-from experiments.models.base import ElicitationModel, make_tokenizer
+from experiments.paper.models.base import ElicitationModel, make_tokenizer
 from experiments.paths import resolve
 
 
 class PaperModel(ElicitationModel):
-    """A baseline model (gpt2, base, metatrained, ict in conf/model/): a causal LM, optionally with a LoRA
+    """A baseline model (gpt2, base, metatrained, ict in conf/paper/model/): a causal LM, optionally with a LoRA
     adapter (a repo-relative folder or a Hugging Face Hub id), scored by its next-token probabilities."""
 
     def __init__(self, name, base, adapter=None, dtype="float16", device="cpu"):

@@ -7,7 +7,8 @@ from omegaconf import OmegaConf
 from experiments.paths import ROOT
 from experiments.pipeline import EXPERIMENTS, hydra_settings, plan
 
-ENTRY_CONFIGS = {"train": "train", "play": "play", "context": "context", "eval": "config"}   # each program's config in conf/
+# Each program's config: (folder under conf/, name)
+ENTRY_CONFIGS = {"train": ("", "train"), "play": ("", "play"), "context": ("", "context"), "eval": ("paper", "eval")}
 
 
 def test_settings_become_hydra_overrides():
@@ -56,14 +57,16 @@ def test_model_from_must_name_an_earlier_training_step():
         plan("demo", experiment)
 
 
-@pytest.mark.parametrize("path", sorted(EXPERIMENTS.glob("*.yaml")), ids=lambda path: path.stem)
-def test_every_experiment_composes(path):
+@pytest.mark.parametrize("name", sorted(path.relative_to(EXPERIMENTS).with_suffix("").as_posix()
+                                         for path in EXPERIMENTS.rglob("*.yaml")))
+def test_every_experiment_composes(name):
     # Compose each run's config, so a misspelled setting or config name fails here rather than in a job
-    runs = plan(path.stem, OmegaConf.load(path))
-    with initialize_config_dir(config_dir=str(ROOT / "conf"), version_base=None):
-        for run in runs:
-            cfg = compose(ENTRY_CONFIGS[run.program], overrides=run.settings)
-            assert cfg.experiment_name == path.stem
+    runs = plan(name, OmegaConf.load(EXPERIMENTS / f"{name}.yaml"))
+    for run in runs:
+        folder, config = ENTRY_CONFIGS[run.program]
+        with initialize_config_dir(config_dir=str(ROOT / "conf" / folder), version_base=None):
+            cfg = compose(config, overrides=run.settings)
+        assert cfg.experiment_name == name
 
 
 def test_queued_runs_are_waited_for_not_resubmitted(tmp_path, monkeypatch):

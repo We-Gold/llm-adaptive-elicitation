@@ -1,5 +1,5 @@
 # In-Context Tuning baseline.
-_target_: experiments.models.PaperModel
+_target_: experiments.paper.models.PaperModel
 name: ict
 base: meta-llama/Llama-3.1-8B
 adapter: reproduce/ckpts/twentyq_noobj/entities/Llama-3.1-8B-ict

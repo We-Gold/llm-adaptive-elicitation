@@ -10,6 +10,7 @@ import torch
 import torch.nn.functional as F
 from hydra.core.hydra_config import HydraConfig
 from omegaconf import DictConfig, OmegaConf
+from tqdm import tqdm
 
 from experiments.bank import CountryBank
 from experiments.checkpoint import Checkpointer, TrainingState
@@ -339,6 +340,8 @@ class Trainer:
 
     def run(self) -> None:
         """Train until max_steps, or until validation stops improving for `patience` evals."""
+        # A progress bar with the training loss, refreshed at most every 30 s so Slurm logs stay short
+        self.progress = tqdm(total=self.optim_cfg.max_steps, initial=self.state.step, desc="train", mininterval=30)
         while self.state.step < self.optim_cfg.max_steps:
             with METER.measure() as cost:
                 train_loss, grad_norm = self.train_step()
@@ -346,24 +349,27 @@ class Trainer:
             step = self.state.step + 1
             self.state = self.state._replace(step=step)
             finished = step == self.optim_cfg.max_steps
+            self.progress.update(1)
 
             # Log training progress
             if step % self.cfg.log_every == 0:
                 self.log.log({"train/loss": train_loss, "train/lr": self.scheduler.get_last_lr()[0],
                               "train/grad_norm": grad_norm, "cost/train_padded_tokens": self.train_cost.padded_tokens,
                               "cost/train_s": self.train_cost.seconds}, step=step)
+                self.progress.set_postfix(loss=f"{train_loss:.4f}", refresh=False)
 
             # Evaluate, keep the best model, and stop early if validation has stalled
             if step % self.cfg.eval_every == 0 or finished:
                 self.evaluate(train_loss)
                 if self.cfg.patience is not None and self.evals_without_improvement >= self.cfg.patience:
-                    print(f"no val improvement in {self.evals_without_improvement} evals, stopping")
+                    tqdm.write(f"no val improvement in {self.evals_without_improvement} evals, stopping")
                     self.save_last()
                     break
 
             # Save the resume point
             if step % self.cfg.save_every == 0 or finished:
                 self.save_last()
+        self.progress.close()
         self.log.info["steps"] = self.state.step
         self.log.info["costs"] = {"train": self.train_cost.as_dict(), "val": self.val_cost.as_dict()}
 
@@ -388,7 +394,7 @@ class Trainer:
             val_metrics, example_losses = validation_metrics(self.model, self.task, self.optim_cfg.eval_batch_size)
         self.val_cost += cost
         self.log.log({f"val/{name}": value for name, value in val_metrics.items()}, step=self.state.step)
-        print(f"step {self.state.step}: train {train_loss:.4f} "
+        tqdm.write(f"step {self.state.step}: train {train_loss:.4f} "
               + " ".join(f"val/{name} {value:.4f}" for name, value in val_metrics.items()))
 
         # Keep the best model by the mean val loss, and, with several val blocks, by each block's own loss

@@ -168,6 +168,16 @@ def summarize(records: list[dict]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def trial_questions(bank: CountryBank, country: int, questions: list[int], max_questions: int | None,
+                    rng: random.Random) -> list[int]:
+    """The questions a trial can use (as candidates and targets): the country's known ones among the eval questions,
+    capped at max_questions by a random subset, so every setting offers about the same number to choose from."""
+    known = bank.known_questions(country, questions)
+    if max_questions is not None and len(known) > max_questions:
+        known = sorted(rng.sample(known, max_questions))
+    return known
+
+
 def setup_game(cfg: DictConfig, device: str) -> tuple[Game, list[int]]:
     """Build the game over the eval split's questions, returning it and those questions."""
     bank = CountryBank.load()
@@ -199,7 +209,7 @@ def evaluate(run: RunContext) -> pd.DataFrame:
     records, method_costs = [], {method: Cost() for method in cfg.methods}
     for trial in trange(cfg.n_trials):
         country = countries[trial % len(countries)]
-        known = game.bank.known_questions(country, questions)
+        known = trial_questions(game.bank, country, questions, cfg.get("max_questions"), rng)
         targets = rng.sample(known, cfg.n_targets)
         candidates = [question for question in known if question not in targets]
         trial_seed = rng.random()
@@ -249,7 +259,8 @@ def main(cfg: DictConfig) -> None:
     fields = {"model": cfg.elicitor.name, "dataset": "countries", "methods": list(cfg.methods),
               "n_trials": cfg.n_trials, "seed": cfg.seed, "trial_length": cfg.trial_length,
               "split": OmegaConf.to_container(cfg.split), "eval_split": cfg.eval_split,
-              "eval_countries": cfg.eval_countries, "eval_questions": cfg.eval_questions}
+              "eval_countries": cfg.eval_countries, "eval_questions": cfg.eval_questions,
+              "max_questions": cfg.get("max_questions")}
     run_experiment(cfg, "play", fields, [cfg.elicitor.name, *cfg.methods], evaluate)
 
 

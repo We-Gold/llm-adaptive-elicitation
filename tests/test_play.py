@@ -19,3 +19,19 @@ def test_oracle_game_beats_random(tmp_path):
     records = pd.read_json(tmp_path / "results.jsonl", lines=True)
     assert (records.n_consistent >= 1).all()
     assert (tmp_path / "metrics.csv").exists()
+
+
+def test_trial_questions_caps_the_pool_without_changing_uncapped_trials():
+    import random
+
+    from experiments.bank import CountryBank
+    from experiments.play import trial_questions
+    bank = CountryBank.load()
+    questions = list(range(400))
+    known = bank.known_questions(0, questions)
+    rng = random.Random(0)
+    assert trial_questions(bank, 0, questions, None, rng) == known
+    assert rng.random() == random.Random(0).random()   # no draws without a cap, so old runs are unchanged
+    capped = trial_questions(bank, 0, questions, 100, random.Random(1))
+    assert len(capped) == 100 and set(capped) <= set(known)
+    assert trial_questions(bank, 0, questions[:50], 100, random.Random(1)) == bank.known_questions(0, questions[:50])

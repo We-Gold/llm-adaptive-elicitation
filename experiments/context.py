@@ -24,7 +24,7 @@ from experiments.costs import METER
 from experiments.elicitors.base import History
 from experiments.infogain import posterior
 from experiments.paper_metrics import paper_metrics
-from experiments.play import PROBABILITY_CLIP, Game, setup_game
+from experiments.play import PROBABILITY_CLIP, Game, setup_game, trial_questions
 from experiments.results import MIN_BEST_IG, ig_ratio
 
 CONTEXT_POLICIES = ("random", "oracle")
@@ -119,7 +119,7 @@ def evaluate(run: RunContext) -> pd.DataFrame:
     records = []
     for trial in trange(cfg.n_trials):
         country = countries[trial % len(countries)]
-        known = game.bank.known_questions(country, questions)
+        known = trial_questions(game.bank, country, questions, cfg.get("max_questions"), rng)
         targets = rng.sample(known, cfg.n_targets)
         pool = [question for question in known if question not in targets]
 
@@ -158,7 +158,8 @@ def main(cfg: DictConfig) -> None:
     fields = {"model": cfg.elicitor.name, "dataset": "countries", "n_trials": cfg.n_trials, "seed": cfg.seed,
               "context_lengths": list(cfg.context_lengths), "context_policy": cfg.context_policy,
               "split": OmegaConf.to_container(cfg.split), "eval_split": cfg.eval_split,
-              "eval_countries": cfg.eval_countries, "eval_questions": cfg.eval_questions}
+              "eval_countries": cfg.eval_countries, "eval_questions": cfg.eval_questions,
+              "max_questions": cfg.get("max_questions")}
     run_experiment(cfg, "context", fields, [cfg.elicitor.name, cfg.context_policy], evaluate,
                    step_col="n_context")
 

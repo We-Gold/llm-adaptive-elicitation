@@ -64,3 +64,15 @@ def test_every_experiment_composes(path):
         for run in runs:
             cfg = compose(ENTRY_CONFIGS[run.program], overrides=run.settings)
             assert cfg.experiment_name == path.stem
+
+
+def test_queued_runs_are_waited_for_not_resubmitted(tmp_path, monkeypatch):
+    # A run whose recorded job is still in the queue counts as submitted; one whose job left the queue doesn't
+    import experiments.pipeline as pipeline
+    monkeypatch.setattr(pipeline, "ROOT", tmp_path)
+    run = pipeline.Run("train", "train", Path("outputs/demo/train"), [], {}, job_id="123")
+    assert run.queued_job({"123"}) is None   # nothing recorded yet
+    run.record_job()
+    assert (tmp_path / "outputs/demo/train" / pipeline.JOB_FILE).read_text().strip() == "123"
+    assert run.queued_job({"123", "456"}) == "123"
+    assert run.queued_job({"456"}) is None

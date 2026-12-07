@@ -1,0 +1,20 @@
+# Does label smoothing help explicit in the game even though it raises val loss? Val loss always prefers no
+# smoothing, but exact Bayes multiplies many predictions, so overconfidence compounds in a way a single cell's loss
+# doesn't show (the first tune found smoothing raised explicit's val ig_ratio a lot). Context on val, per setting,
+# for final_tune_1b's lr-3e-4 explicit models with label smoothing 0 and 0.1, each from its own setting's checkpoint.
+shared:
+  context: {split: both, n_trials: 100, eval_split: val}
+
+steps:
+  context_A_ls0: {run: context, elicitor: explicit, elicitor.checkpoint: best_A, eval_countries: train, eval_questions: val,
+    elicitor.run_dir: outputs/final_tune_1b/train_explicit/optim.lr-0.0003_task.label_smoothing-0.0}
+  context_A_ls0.1: {run: context, elicitor: explicit, elicitor.checkpoint: best_A, eval_countries: train, eval_questions: val,
+    elicitor.run_dir: outputs/final_tune_1b/train_explicit/optim.lr-0.0003_task.label_smoothing-0.1}
+  context_B_ls0: {run: context, elicitor: explicit, elicitor.checkpoint: best_B, eval_countries: val, eval_questions: train,
+    elicitor.run_dir: outputs/final_tune_1b/train_explicit/optim.lr-0.0003_task.label_smoothing-0.0}
+  context_B_ls0.1: {run: context, elicitor: explicit, elicitor.checkpoint: best_B, eval_countries: val, eval_questions: train,
+    elicitor.run_dir: outputs/final_tune_1b/train_explicit/optim.lr-0.0003_task.label_smoothing-0.1}
+  context_C_ls0: {run: context, elicitor: explicit, elicitor.checkpoint: best_C, eval_countries: val, eval_questions: val,
+    elicitor.run_dir: outputs/final_tune_1b/train_explicit/optim.lr-0.0003_task.label_smoothing-0.0}
+  context_C_ls0.1: {run: context, elicitor: explicit, elicitor.checkpoint: best_C, eval_countries: val, eval_questions: val,
+    elicitor.run_dir: outputs/final_tune_1b/train_explicit/optim.lr-0.0003_task.label_smoothing-0.1}

@@ -11,6 +11,7 @@ methods: [random, model_ig, oracle_ig]  # random, the elicitor's IG, the dataset
 eval_split: test   # held-out questions used as candidates and targets
 eval_countries: ${eval_split}    # the countries that can be hidden (split=both: train for setting A)
 eval_questions: ${eval_split}    # the questions asked and used as targets (split=both: train for setting B)
+max_questions: null    # cap on the questions a trial uses (a random subset of the country's known eval questions)
 n_trials: 195      # one hidden country per trial, cycling through all 195
 n_targets: 5       # target questions per trial, never asked
 trial_length: 10   # questions asked per trial

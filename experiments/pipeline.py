@@ -40,6 +40,9 @@ SLURM_DEFAULTS = ROOT / "conf" / "slurm.yaml"
 PROGRAMS = {"train": "experiments.train", "play": "experiments.play", "context": "experiments.context",
             "eval": "experiments.run"}
 STEP_KEYS = ("run", "model_from", "sweep", "slurm")   # step keys for the runner; the rest are Hydra settings
+JOB_FILE = "slurm_job"   # in a run folder: the id of the Slurm job submitted for it
+# sbatch's error when the user's queue is full (a QOS limit on submitted jobs per user)
+SUBMIT_LIMIT_ERROR = "QOSMaxSubmitJobPerUserLimit"
 
 
 @dataclass
@@ -62,6 +65,23 @@ class Run:
         """Check whether an earlier attempt finished in its folder."""
         info = ROOT / self.run_dir / "run_info.json"
         return info.exists() and json.loads(info.read_text()).get("status") == "done"
+
+    def queued_job(self, active_jobs: set[str]) -> str | None:
+        """The Slurm job an earlier submission made for it, if that job is still pending or running."""
+        path = ROOT / self.run_dir / JOB_FILE
+        job_id = path.read_text().strip() if path.exists() else None
+        return job_id if job_id in active_jobs else None
+
+    def record_job(self) -> None:
+        """Note its submitted job in its folder, so a later submission waits for it instead of submitting again."""
+        (ROOT / self.run_dir).mkdir(parents=True, exist_ok=True)
+        (ROOT / self.run_dir / JOB_FILE).write_text(f"{self.job_id}\n")
+
+
+def active_jobs() -> set[str]:
+    """The ids of this user's pending and running Slurm jobs."""
+    result = subprocess.run(["squeue", "--me", "-h", "-o", "%i"], capture_output=True, text=True, check=True)
+    return set(result.stdout.split())
 
 
 def hydra_value(value) -> str:
@@ -186,11 +206,17 @@ def main():
     if args.slurm:
         (ROOT / "logs" / args.experiment).mkdir(parents=True, exist_ok=True)
 
-    # Run or submit each run in order, skipping those an earlier attempt finished
+    # Run or submit each run in order, skipping those an earlier attempt finished or still has in the queue
+    queue = active_jobs() if args.slurm and not args.dry_run else set()
+    not_submitted = []
     for run in runs:
         label = run.run_dir
         if run.is_done():
             print(f"done already: {label}")
+            continue
+        if run.queued_job(queue):
+            run.job_id = run.queued_job(queue)
+            print(f"queued already: {label} (job {run.job_id})")
             continue
         command = sbatch_command(run, args.experiment) if args.slurm else run.command()
         if args.dry_run:
@@ -198,11 +224,24 @@ def main():
             print(shlex.join(command))
             continue
         if args.slurm:
-            run.job_id = subprocess.run(command, check=True, capture_output=True, text=True).stdout.strip()
+            # Stop at the per-user queue limit; a later submission continues from here
+            result = subprocess.run(command, capture_output=True, text=True)
+            if SUBMIT_LIMIT_ERROR in result.stderr:
+                not_submitted = runs[runs.index(run):]
+                break
+            if result.returncode != 0:
+                raise RuntimeError(f"sbatch failed for {label}: {result.stderr.strip()}")
+            run.job_id = result.stdout.strip()
+            run.record_job()
             print(f"submitted {label} as job {run.job_id}")
         else:
             print(f"\n=== {label}", flush=True)
             subprocess.run(command, check=True, cwd=ROOT)
+    if not_submitted:
+        print(f"\nSlurm's per-user queue limit reached: {len(not_submitted)} runs not submitted yet. Submit again "
+              f"once jobs finish (`make experiment EXP={args.experiment} SLURM=1`): finished and queued runs are "
+              "skipped, and new runs wait for the queued ones they depend on.")
+        return
 
     # Write the results report: here, or as a job after the submitted ones (here if none were needed)
     submitted = args.slurm and any(run.job_id for run in runs)

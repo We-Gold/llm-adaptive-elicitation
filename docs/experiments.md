@@ -17,6 +17,12 @@ All three include `conf/common/run.yaml` (seed, device, W&B, run folders).
 `SLURM=1` for Slurm jobs, `make plan` to print the commands). Each step runs one program, in its own folder
 `outputs/<name>/<step>/`. Everything in a step except the keys below is a Hydra setting of that program.
 
+With `SLURM=1`, each submitted job's id is written to its run folder (`slurm_job`). Submitting again skips
+finished runs and runs whose job is still queued, and new runs wait for queued ones they depend on. Slurm allows
+100 queued jobs per user: at that limit the pipeline stops and says how many runs are left, and
+`scripts/submit_loop.sh <name>` resubmits every 10 minutes until all are in (stop it with
+`pkill -f "submit_loop.sh <name>"`).
+
 ```yaml
 shared:                                  # settings for every step of a program
   train: {backbone: llama1b, optim: {max_steps: 1000}}
@@ -112,6 +118,11 @@ hidden and which questions are asked and used as targets. Training validates on 
 B-val, C-val; `bank.eval_blocks`), logs `val/loss_A` etc. and their mean `val/loss`, and keeps a checkpoint per
 setting (`best_A`, `best_B`, `best_C`) next to `best`, each with every val example's loss (`val_losses.json`).
 Play and context pick one with `elicitor.checkpoint=best_A`.
+
+The settings offer different numbers of questions (B asks from the ~450 training questions, A and C from ~100
+held-out ones). `max_questions` (play and context, default no limit) samples at most that many of the hidden
+country's known questions per trial, so `max_questions=100` gives every setting about the same choice and keeps
+the target rule's cost (it scores every candidate against every target) the same across settings.
 
 ```python
 bank = CountryBank.load()
@@ -216,12 +227,21 @@ answers, so it compares across smoothing values and picks the `best` checkpoint 
 not tuned: it decides which histories implicit and sequence learn from, so it is set to 15 to cover every context
 length scored.
 
-For the final comparison, `final_tune_1b.yaml` tunes each model in its final format on split `both`, and selects
-**per setting by val loss**, not by a game metric: each setting (A, B, C) picks its config and checkpoint on its
+For the final comparison, `final_tune_1b.yaml` tunes each model in its final format on split `both`. Label
+smoothing is a **variant**, not a setting to select: it raises val loss against the true answers by construction,
+so each smoothing value is reported on its own and compared in the game (`final_tune_1b_smoothing.yaml` showed it
+helps explicit choose questions in settings A and C and hurts in B). Within a variant, the learning rate and
+checkpoint are selected **per setting by val loss**, not by a game metric: each setting (A, B, C) picks its config and checkpoint on its
 own val block. The shared config has the lowest val loss averaged over the settings; a setting uses another config
 only if it is better there by more than noise (the 95% paired bootstrap interval of the difference in val loss over
 the setting's val examples excludes 0). `make report` writes the choice to `selection.csv` and to the report's
 "Model selection per setting" section (`results.select_per_setting`).
+
+`final_1b.yaml` is the final comparison on llama1b (generated from `results/final_tune_1b/selection.csv`): each model
+x smoothing variant x setting, from the setting's checkpoint, by play under both selection rules (country IG and
+target-directed) and by context under the country-IG rule (in context every model gets the same random histories, so
+its target predictions don't depend on the rule), all with `max_questions=100`. Seed 0 reuses the tune's models;
+seeds 1 and 2 retrain on their own split seed. `final_8b.yaml` does the same on llama8b with seed 0 only.
 
 ## The trial-based eval
 

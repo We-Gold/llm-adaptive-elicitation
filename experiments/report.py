@@ -45,7 +45,9 @@ COLUMNS = {
         "implicit: ig_mae, ig_spearman), at best_step", "train_s": "training time (s)"},
     "training_curves.csv": {"step": "training step", "train/*, val/*": "metrics logged at that step"},
     "selection.csv": {
-        "step": "training step whose runs (configs) are compared", "setting": "A, B or C",
+        "step": "training step whose runs (configs) are compared", "label_smoothing": "the variant: runs are "
+        "compared only at the same task.label_smoothing, since smoothing raises val loss by construction",
+        "setting": "A, B or C",
         "shared_run": "the config with the lowest mean over settings of its best val loss in each",
         "best_run": "the config with the lowest val loss in this setting", "chosen_run": "the config used for this "
         "setting: best_run if it beats shared_run by more than noise, else shared_run",
@@ -184,8 +186,9 @@ def collect(experiment: str) -> dict[str, pd.DataFrame]:
 
     tables["training.csv"] = gather("train", lambda run: pd.DataFrame([results.train_summary(run)]))
     tables["training_curves.csv"] = gather("train", results.train_curve)
-    selections = [results.select_per_setting(step_runs).assign(experiment=experiment, step=step)
-                  for step, step_runs in group_by_step(by_kind["train"]).items()]
+    selections = [results.select_per_setting(group_runs).assign(experiment=experiment, step=step,
+                                                                 label_smoothing=smoothing)
+                  for (step, smoothing), group_runs in group_by_variant(by_kind["train"]).items()]
     selections = [table for table in selections if not table.empty]
     tables["selection.csv"] = pd.concat(selections, ignore_index=True) if selections else pd.DataFrame()
     context = {run.name: results.context_summary(run) for run in by_kind["context"]}
@@ -198,12 +201,14 @@ def collect(experiment: str) -> dict[str, pd.DataFrame]:
     return tables
 
 
-def group_by_step(runs: list[Run]) -> dict[str, list[Run]]:
-    """Runs by the experiment step that made them (a swept step's runs together)."""
-    steps = {}
+def group_by_variant(runs: list[Run]) -> dict[tuple[str, float], list[Run]]:
+    """Training runs by the step that made them and their label smoothing: the runs selection compares. Label
+    smoothing is a variant reported on its own, not a setting to select, since it raises val loss by construction."""
+    groups = {}
     for run in runs:
-        steps.setdefault(run.step, []).append(run)
-    return steps
+        smoothing = run.settings.get("task.label_smoothing", run.cfg.get("task", {}).get("label_smoothing"))
+        groups.setdefault((run.step, smoothing), []).append(run)
+    return groups
 
 
 # --- The report's sections ---
@@ -241,11 +246,13 @@ def section_selection(tables, order) -> list[str]:
     if selection is None or selection.empty:
         return []
     lines = ["## Model selection per setting", "",
-             "Each setting picks its own config and checkpoint on its own val data. The **shared** config has the "
+             "Each label smoothing value is its own variant, compared in the game rather than by val loss (smoothing "
+             "raises val loss by construction). Within a variant, each setting picks its own config and checkpoint "
+             "on its own val data. The **shared** config has the "
              "lowest val loss averaged over the settings; a setting uses another config only if that one's val loss "
              "there is lower by more than noise (the 95% paired bootstrap interval of the difference, over the "
              "setting's val examples, excludes 0).", ""]
-    for step, rows in selection.groupby("step", sort=False):
+    for (step, smoothing), rows in selection.groupby(["step", "label_smoothing"], sort=False, dropna=False):
         step_runs = [run for run in results.find_runs(rows.experiment.iloc[0]) if run.step == step]
         varying = results.varying_settings(step_runs)   # the swept settings
         settings = {run.name: run.settings for run in step_runs}
@@ -256,7 +263,8 @@ def section_selection(tables, order) -> list[str]:
                   "Shared − best [95%]": "–" if np.isnan(row.difference) else
                   f"{row.difference:+.4f} [{row.difference_lo:+.4f}, {row.difference_hi:+.4f}]"}
                  for _, row in rows.iterrows()]
-        lines += [f"### {step} (shared: {rows.shared_run.iloc[0]})", "", markdown_table(pd.DataFrame(table)), ""]
+        lines += [f"### {step}, label smoothing {fmt(smoothing)} (shared: {rows.shared_run.iloc[0]})", "",
+                  markdown_table(pd.DataFrame(table)), ""]
     return lines
 
 

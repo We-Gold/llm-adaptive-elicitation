@@ -63,7 +63,13 @@ COLUMNS = {
         "n_selected": "questions asked so far", "n_trials": "games", "n_consistent": "mean countries left",
         "identified": "share of games with one country left", "top1": "share of games where the elicitor ranks the "
         "true country first", "accuracy, nll, brier, ece, ece2": "the elicitor's predictions of the target "
-        "questions", "*_lo, *_hi": "95% bootstrap interval over games"},
+        "questions", "always_no": "share of target answers that are no: the accuracy of always answering no",
+        "auroc": "how well the target predictions separate yes from no (0.5 is chance)",
+        "*_lo, *_hi": "95% bootstrap interval over games"},
+    "known_country.csv": {
+        "n_answers": "every known answer of the setting's countries and questions", "accuracy, auroc":
+        "explicit's table at the true country, scored on them: its predictions if the country were known",
+        "always_no": "as in play.csv"},
     "costs.csv": {
         "chooser": "as in play.csv", "s_per_game": "seconds per game", "select_s_per_game": "of which choosing "
         "questions", "target_s_per_game": "of which predicting targets", "passes_per_game, padded_tokens_per_game":
@@ -138,7 +144,9 @@ class Experiment:
 
         # The factors that vary, as columns named by their last part (approach.lr -> lr)
         keys = list(dict.fromkeys(key for factors in self.factors.values() for key in factors))
-        self.varied = [key for key in keys if len({repr(f[key]) for f in self.factors.values() if key in f}) > 1]
+        values = {key: {repr(f[key]): f[key] for f in self.factors.values() if key in f} for key in keys}
+        self.varied = [key for key in keys if len(values[key]) > 1]
+        self.fixed = {key: next(iter(values[key].values())) for key in keys if len(values[key]) == 1}
         train_keys = set(self.spec.get("train") or {}) | {"approach"}
         self.model_columns = [decisions.short_name(key) for key in self.varied if key in train_keys]
 
@@ -186,6 +194,8 @@ def collect(experiment: Experiment) -> dict[str, pd.DataFrame]:
     tables["context_summary.csv"] = gather("context", lambda run: pd.DataFrame([context[run.path][1]]))
     tables["play.csv"] = gather("play", results.play_summary)
     tables["costs.csv"] = gather("play", results.play_costs)
+    tables["known_country.csv"] = gather("play", lambda run: pd.DataFrame(
+        [known] if (known := results.known_country(run)) else []))
     tables["eval.csv"] = gather("eval", lambda run: results.eval_summary(run).assign(
         proportion=run.info.get("proportion"), seed=run.info.get("seed")))
     return tables
@@ -273,16 +283,31 @@ def section_play(experiment: Experiment, tables) -> list[str]:
     lines += [markdown_table(collapse_references(experiment, pd.DataFrame(rows), [str(n) for n in steps])), ""]
 
     final = play[play.n_selected == last]
-    values = ["Countries left", "Identified", "Top-1", "Accuracy", "NLL", "ECE²"]
+    values = ["Countries left", "Identified", "Top-1", "Accuracy", "Always no", "AUROC", "NLL", "ECE²"]
     rows = [{**factor_cells(experiment, row), "Chooser": row.chooser,
              "Countries left": with_interval(row, "n_consistent", digits=1),
              "Identified": with_interval(row, "identified", percent=True), "Top-1": fmt(row.get("top1")),
-             "Accuracy": fmt(row.get("accuracy")), "NLL": fmt(row.get("nll")), "ECE²": fmt(row.get("ece2"))}
+             "Accuracy": fmt(row.get("accuracy")), "Always no": fmt(row.get("always_no")),
+             "AUROC": fmt(row.get("auroc")), "NLL": fmt(row.get("nll")), "ECE²": fmt(row.get("ece2"))}
             for _, row in final.iterrows()]
     lines += [f"### After {last} questions", "",
-              "Top-1 is the share of games where the elicitor ranks the true country first; accuracy, NLL and ECE² "
-              "score its predictions of the held-out target questions.", "",
-              markdown_table(collapse_references(experiment, pd.DataFrame(rows), values)), ""]
+              "Top-1 is the share of games where the elicitor ranks the true country first. Accuracy, AUROC, NLL "
+              "and ECE² score its predictions of the held-out target questions (5 per game, so accuracy is good "
+              "to about ±0.03). Most answers are no, so compare accuracy with **Always no**, the accuracy of "
+              "always answering no; **AUROC** says how well the predictions separate yes from no (0.5 is chance).",
+              "", markdown_table(collapse_references(experiment, pd.DataFrame(rows), values)), ""]
+
+    # The most explicit's target predictions could reach: its table's answers for the true country
+    known = tables["known_country.csv"]
+    if not known.empty:
+        known = known.sort_values("run", key=experiment.order)
+        rows = [{**factor_cells(experiment, row), "Answers": f"{int(row.n_answers):,}", "Accuracy": fmt(row.accuracy),
+                 "Always no": fmt(row.always_no), "AUROC": fmt(row.auroc)} for _, row in known.iterrows()]
+        lines += ["### Explicit if the country were known", "",
+                  "Explicit's table at the true country, scored on every known answer of the setting's countries "
+                  "and questions: the best its target predictions could do if the questions identified the "
+                  "country for sure. Compare with its row above under the `exact` chooser, which identifies it.",
+                  "", markdown_table(pd.DataFrame(rows)), ""]
     return lines
 
 
@@ -291,13 +316,21 @@ def section_costs(experiment: Experiment, tables) -> list[str]:
     costs = costs[costs.chooser == "model"] if not costs.empty else costs
     if costs.empty:
         return []
+    # A table loaded from cache still counts what building it cost, so every run is costed as if from scratch
+    setup = costs[["setup_s", "table_s"]].max(axis=1)
+    costs = costs.assign(from_scratch_s=setup + costs.n_trials * costs.s_per_game)
     rows = [{**factor_cells(experiment, row), "s / game": seconds(row.s_per_game),
              "choosing (s / game)": seconds(row.select_s_per_game), "predicting (s / game)":
-             seconds(row.target_s_per_game), "Setup (s)": seconds(row.setup_s), "Table (s)": seconds(row.table_s)}
+             seconds(row.target_s_per_game), "Passes / game": "–" if pd.isna(row.passes_per_game) else f"{row.passes_per_game:,.0f}",
+             "Setup (s)": seconds(row.setup_s), "Table (s)": seconds(row.table_s),
+             "Whole run (s)": seconds(row.from_scratch_s)}
             for _, row in costs.sort_values("run", key=experiment.order).iterrows()]
     return ["## Costs", "",
             "Time per game with the model choosing, and the one-time setup: the model load, plus the table for an "
-            "elicitor that builds one (its time includes the load). GPUs differ between runs.", "",
+            "elicitor that builds one (its time includes the load). **Passes / game** counts the LLM forward passes "
+            "during games; an elicitor with a table makes its passes in the setup instead. **Whole run** is the "
+            "setup (building the table even when it was cached) plus every game of the run: the fair comparison of a whole "
+            "run. GPUs differ between runs.", "",
             markdown_table(pd.DataFrame(rows)), ""]
 
 
@@ -361,6 +394,9 @@ def report(experiment: Experiment, tables: dict[str, pd.DataFrame]) -> str:
         shown = experiment.missing[:10]
         more = f" and {len(experiment.missing) - 10} more" if len(experiment.missing) > 10 else ""
         lines += ["**Not finished, so left out:** " + ", ".join(f"`{name}`" for name in shown) + more, ""]
+    if experiment.fixed:
+        lines += ["Fixed across runs: " + ", ".join(f"{decisions.short_name(key)} `{value}`"
+                                                    for key, value in experiment.fixed.items()) + ".", ""]
     lines += [f"Brackets are 95% bootstrap intervals over trials ({results.N_BOOT} resamples). These tables are "
               "rounded views of the CSVs in this folder; [the README](../README.md) describes their columns.", ""]
     for section in (section_training, section_context, section_play, section_costs, section_eval):

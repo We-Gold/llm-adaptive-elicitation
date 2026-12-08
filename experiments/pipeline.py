@@ -35,6 +35,7 @@ After the runs, experiments/report.py writes results/<experiment>/ (CSVs and REP
 job that waits for every submitted one.
 """
 import argparse
+import hashlib
 import itertools
 import json
 import shlex
@@ -58,6 +59,9 @@ PROGRAMS = {"train": "experiments.train", "play": "experiments.play", "context":
             "eval": "experiments.paper.run"}
 STEP_KEYS = ("run", "sweep", "slurm")   # step keys for the runner; the rest are Hydra settings
 JOB_FILE = "slurm_job"   # in a run folder: the id of the Slurm job submitted for it
+# Composed training configs, by their settings and the config files they were composed from (planning is mostly
+# Hydra composition, so this makes `make jobs`, `make graph` and reports fast)
+CONFIG_CACHE = ROOT / ".cache" / "configs.json"
 # sbatch's error when the user's queue is full (a QOS limit on submitted jobs per user)
 SUBMIT_LIMIT_ERROR = "QOSMaxSubmitJobPerUserLimit"
 
@@ -166,10 +170,12 @@ def plan_steps(name: str, spec: dict, out_root: Path, slurm: dict) -> list[Run]:
     return runs
 
 
-def expand(grid: dict) -> tuple[list[dict], list[str]]:
+def expand(grid: dict, given: dict | None = None) -> tuple[list[dict], list[str]]:
     """Every combination of a grid's factors, in order, and the factors that vary. A list varies, a scalar is
-    fixed, and a mapping gives the list for each value of an earlier factor."""
-    points, varied = [{}], []
+    fixed, and a mapping gives the list for each value of an earlier factor, or of a factor given (an evaluated
+    model's, such as its approach), which the points don't include."""
+    given = dict(given or {})
+    points, varied = [given], []
     for key, spec in grid.items():
         if isinstance(spec, (list, dict)):
             varied.append(key)
@@ -183,7 +189,7 @@ def expand(grid: dict) -> tuple[list[dict], list[str]]:
                 values = spec[point[by]]
             expanded += [{**point, key: value} for value in (values if isinstance(values, list) else [values])]
         points = expanded
-    return points, varied
+    return [{key: value for key, value in point.items() if key in grid} for point in points], varied
 
 
 def folder(point: dict, varied: list[str]) -> Path:
@@ -212,10 +218,34 @@ def finished_training(experiments: list[str], out_root: Path) -> dict[str, Path]
     return found
 
 
-def training_config(settings: list[str]) -> dict:
-    """Compose and resolve a training run's config, reading its decisions (so missing ones fail here)."""
+def composed_config(program: str, settings: list[str]) -> dict:
+    """Compose and resolve a run's config as its program would, reading its decisions (so missing ones fail here)."""
     with initialize_config_dir(config_dir=str(ROOT / "conf"), version_base=None):
-        return OmegaConf.to_container(compose("train", overrides=settings), resolve=True)
+        return OmegaConf.to_container(compose(program, overrides=list(settings)), resolve=True)
+
+
+def training_config(settings: list[str]) -> dict:
+    return composed_config("train", settings)
+
+
+def config_files_state() -> str:
+    """A fingerprint of every file a training config is composed from: conf/ and the decisions it reads."""
+    files = sorted({*(ROOT / "conf").rglob("*.yaml"), *decisions.EXPERIMENTS.rglob("*.yaml"),
+                    *decisions.RESULTS.glob("*/decisions.yaml")})
+    state = [(str(path), path.stat().st_mtime_ns, path.stat().st_size) for path in files]
+    return hashlib.sha1(json.dumps(state).encode()).hexdigest()
+
+
+def cached_config(program: str, settings: list[str]) -> dict:
+    """composed_config, kept on disk until a config or decision file changes (which empties the cache)."""
+    state, key = config_files_state(), json.dumps([program, list(settings)])
+    cache_file = json.loads(CONFIG_CACHE.read_text()) if CONFIG_CACHE.exists() else {}
+    configs = cache_file.get("configs", {}) if cache_file.get("state") == state else {}
+    if key not in configs:
+        configs[key] = composed_config(program, settings)
+        CONFIG_CACHE.parent.mkdir(exist_ok=True)
+        CONFIG_CACHE.write_text(json.dumps({"state": state, "configs": configs}))
+    return configs[key]
 
 
 def plan_grid(name: str, spec: dict, out_root=Path("outputs"), slurm: dict | None = None) -> list[Run]:
@@ -237,13 +267,13 @@ def plan_grid(name: str, spec: dict, out_root=Path("outputs"), slurm: dict | Non
     for point in train_points:
         settings = [*hydra_settings(point), f"experiment_name={name}"]
         run_dir = out_root / name / "train" / folder(point, train_varied)
-        match = upstream.get(comparable(training_config(settings)))
+        match = upstream.get(comparable(cached_config("train", settings)))
         trained.append(Run("train", "train", match or run_dir, settings, slurm, factors=point, reused=bool(match)))
 
     # Evaluations of every trained model and every reference
     references, kinds = evaluate.pop("references", []), {kind: evaluate.pop(kind) for kind in ("play", "context")
                                                           if kind in evaluate}
-    eval_points, eval_varied = expand(evaluate)
+    eval_varied = [key for key, value in evaluate.items() if isinstance(value, (list, dict))]
     shared_keys = [key for key in ("seed", "split") if key in (spec.get("train") or {})]
     models = [(model, model.factors, folder(model.factors, train_varied)) for model in trained]
     for reference in references:
@@ -252,9 +282,15 @@ def plan_grid(name: str, spec: dict, out_root=Path("outputs"), slurm: dict | Non
 
     runs = list(trained)
     for model, factors, model_folder in models:
+        eval_points, _ = expand(evaluate, factors)   # a mapping may key the evaluation by the model's factors
         for kind, kind_settings in kinds.items():
+            kind_settings = dict(kind_settings or {})
+            # A program's setting that is also an evaluate factor keeps only the points with that value
+            only = {key: kind_settings.pop(key) for key in list(kind_settings) if key in evaluate}
             for point in eval_points:
-                settings = [*hydra_settings({**(kind_settings or {}), **point}),
+                if any(point[key] not in (value if isinstance(value, list) else [value]) for key, value in only.items()):
+                    continue
+                settings = [*hydra_settings({**kind_settings, **point}),
                             *hydra_settings({key: factors[key] for key in shared_keys}), f"experiment_name={name}"]
                 if model is not None:
                     settings.append(f"model_run={model.run_dir}")

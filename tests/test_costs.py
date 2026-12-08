@@ -9,7 +9,7 @@ from experiments import play
 from experiments.bank import CountryBank
 from experiments.common import RunContext
 from experiments.costs import METER, Cost
-from experiments.elicitors.base import OracleElicitor
+from experiments.elicitors.base import ExactElicitor
 from experiments.elicitors.implicit import ImplicitElicitor
 from experiments.elicitors.sequence import SequenceElicitor
 from experiments.infogain import binary_entropy
@@ -54,9 +54,9 @@ def fake_elicitor(cls, bank):
 def test_play_counts_match_closed_forms(cls, passes_per_step):
     bank = CountryBank.load()
     questions = bank.split()["test"]
-    oracle = OracleElicitor()
-    oracle.setup(bank, questions)
-    game = play.Game(bank, fake_elicitor(cls, bank), oracle, trial_length=3)
+    exact = ExactElicitor()
+    exact.setup(bank, questions)
+    game = play.Game(bank, fake_elicitor(cls, bank), exact, trial_length=3)
 
     known = bank.known_questions(0, questions)
     targets, candidates = known[:2], known[2:14]
@@ -68,7 +68,7 @@ def test_play_counts_match_closed_forms(cls, passes_per_step):
     assert all(step.target_passes == k for step in steps)
 
 
-def test_oracle_run_reports_costs(tmp_path):
+def test_exact_run_reports_costs(tmp_path):
     with initialize(version_base=None, config_path="../conf"):
         cfg = compose("play", overrides=["n_trials=3", "trial_length=4"])
     table = play.evaluate(RunContext(cfg, tmp_path, "cpu"))

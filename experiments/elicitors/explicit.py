@@ -1,5 +1,6 @@
 import hashlib
 import json
+from pathlib import Path
 
 import torch
 
@@ -11,6 +12,12 @@ from experiments.elicitors.qa_model import explicit_prompt, load_trained
 
 # Hex digits of the hash naming a cached matrix: plenty to tell question sets apart
 CACHE_KEY_LENGTH = 10
+
+
+def table_path(run_dir: str, checkpoint: str, questions: list[int]) -> Path:
+    """Where a checkpoint's predicted country x question table for these questions is cached."""
+    key = hashlib.sha1(str(sorted(questions)).encode()).hexdigest()[:CACHE_KEY_LENGTH]
+    return checkpoint_dir(run_dir, checkpoint) / f"p_yes_{key}.pt"
 
 
 class ExplicitElicitor(MatrixElicitor):
@@ -25,8 +32,7 @@ class ExplicitElicitor(MatrixElicitor):
     def setup(self, bank: CountryBank, questions: list[int]) -> None:
         """Predict (or load from the cache) P(yes) for every country and game question."""
         # Reuse the predicted matrix if this checkpoint already scored these questions
-        key = hashlib.sha1(str(sorted(questions)).encode()).hexdigest()[:CACHE_KEY_LENGTH]
-        cache = checkpoint_dir(self.run_dir, self.checkpoint) / f"p_yes_{key}.pt"
+        cache = table_path(self.run_dir, self.checkpoint, questions)
         cost_file = cache.with_suffix(".cost.json")
         if cache.exists():
             predicted = torch.load(cache)

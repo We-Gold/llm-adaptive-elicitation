@@ -33,7 +33,7 @@ def _(mo):
     $C$ is the number of countries, $Q$ the number of questions, $k$ the number of target
     questions per trial and $n$ the number of candidate questions left. Implicit and
     sequence also predict the $k$ targets before every question, for each of the 3 play
-    methods (random, model IG, oracle IG).
+    methods (random, model IG, exact IG).
 
     A prompt's length grows with the history: about $a + b\,h$ padded tokens after $h$
     answered questions. $a$ and $b$ are fitted to the measured token totals below.
@@ -114,7 +114,7 @@ def _(mo, runs):
 @app.cell
 def _(ELICITORS, gpu, pd, runs):
     BASE_COUNTRIES = 195  # countries in the dataset
-    PLAY_METHODS = 3  # random, model IG, oracle IG: each records target predictions
+    PLAY_METHODS = 3  # random, model IG, exact IG: each records target predictions
     MODELS = sorted(runs.model.unique())
 
     def pick(model, elicitor):

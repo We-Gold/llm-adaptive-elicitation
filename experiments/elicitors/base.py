@@ -59,7 +59,7 @@ class MatrixElicitor(Elicitor):
         return predict_yes(self.log_posterior(history).exp(), self.p_yes_matrix[:, questions])
 
 
-class OracleElicitor(MatrixElicitor):
+class ExactElicitor(MatrixElicitor):
     """Knows every country's answers (not which country is hidden): exact Bayes over the dataset, the reference."""
 
     def setup(self, bank: CountryBank, questions: list[int]) -> None:
@@ -75,6 +75,6 @@ class TargetDirected:
                                 self.p_yes_matrix[:, targets])
 
 
-class TargetOracleElicitor(TargetDirected, OracleElicitor):
-    """The oracle's exact Bayes with the target-directed rule. A perfect model, so the rule has no model errors to
+class TargetExactElicitor(TargetDirected, ExactElicitor):
+    """Exact Bayes with the target-directed rule. A perfect model, so the rule has no model errors to
     exploit: tests whether the rule itself helps predict the targets."""

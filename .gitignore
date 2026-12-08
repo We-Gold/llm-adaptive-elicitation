@@ -17,3 +17,9 @@ local.mk
 sweeps/
 logs/
 wandb/
+
+# shareable results bundles (make bundle)
+dist/
+
+# planning caches
+.cache/

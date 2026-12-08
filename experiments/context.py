@@ -4,7 +4,7 @@
 
 The game (experiments/play.py) asks questions its chooser picked, so the number asked and how well they were
 chosen move together. Here every elicitor is handed the same context instead: per trial, one sequence of
-answered questions (random or oracle-greedy, set by context_policy), cut at each length k. At each cut the
+answered questions (random or exact-greedy, set by context_policy), cut at each length k. At each cut the
 elicitor scores every remaining candidate, and its scores are compared with the exact IG from the dataset.
 The same seed gives every elicitor the same trials and contexts, so runs of different elicitors line up row by row.
 """
@@ -26,18 +26,18 @@ from experiments.paper_metrics import paper_metrics
 from experiments.play import PROBABILITY_CLIP, Game, eval_fields, setup_game, trial_questions
 from experiments.results import MIN_BEST_IG, ig_ratio
 
-CONTEXT_POLICIES = ("random", "oracle")
+CONTEXT_POLICIES = ("random", "exact")
 
 
 def build_context(game: Game, country: int, pool: list[int], length: int, policy: str,
                   rng: random.Random) -> History:
-    """Answer length questions from pool for the hidden country, chosen at random or by oracle-greedy IG."""
+    """Answer length questions from pool for the hidden country, chosen at random or by exact-greedy IG."""
     history, pool = [], list(pool)
     for _ in range(min(length, len(pool))):
         if policy == "random":
             choice = rng.randrange(len(pool))
         else:
-            choice = int(torch.argmax(game.oracle.scores(history, pool, [])))
+            choice = int(torch.argmax(game.exact.scores(history, pool, [])))
         question = pool.pop(choice)
         history.append((question, int(game.bank.answers[country, question])))
     return history
@@ -55,7 +55,7 @@ def rank_correlation(estimate: np.ndarray, exact: np.ndarray) -> float:
 
 def score_state(game: Game, country: int, history: History, candidates: list[int], targets: list[int]) -> dict:
     """Score the elicitor at one context: its choice and ranking against the exact IG, and its target predictions."""
-    exact = game.oracle.scores(history, candidates, targets).numpy()
+    exact = game.exact.scores(history, candidates, targets).numpy()
     with METER.measure() as cost:
         estimate = game.elicitor.scores(history, candidates, targets).float().numpy()
     choice = int(np.argmax(estimate))

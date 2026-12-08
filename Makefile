@@ -24,7 +24,7 @@ SHOW_HF_CACHE := $(UV) python -c "from huggingface_hub import constants; \
 	print('Hugging Face cache:', constants.HF_HUB_CACHE)"
 
 .DEFAULT_GOAL := help
-.PHONY: help uv setup login-hf login-wandb info download-model test smoke data fetch-countries build-countries \
+.PHONY: help bundle uv setup login-hf login-wandb info download-model test smoke data fetch-countries build-countries \
 	sample-examples experiment plan graph resolve runs report play-live jobs wandb-sync turing-pull
 
 help: # list targets
@@ -103,6 +103,9 @@ runs: # rebuild runs.csv from every run folder and show the latest
 
 report: # write results/<exp>/ (CSVs and REPORT.md) from the run folders: make report EXP=main; all but smoke without EXP
 	@$(PY).report $(if $(filter command line environment,$(origin EXP)),$(subst $(comma), ,$(EXP)))
+
+bundle: report # one zip of the results to share: README with figures and tables, example games, reports, raw runs, data
+	@$(PY).bundle
 
 play-live: # play the trained models in the browser, served from a Slurm GPU node: make play-live [HOURS=2]
 	@notebooks/serve.sh notebooks/play_live.py $(or $(HOURS),2) $(TURING)

@@ -1,4 +1,4 @@
-from experiments.elicitors.base import Elicitor, MatrixElicitor, OracleElicitor, TargetOracleElicitor
+from experiments.elicitors.base import Elicitor, MatrixElicitor, ExactElicitor, TargetExactElicitor
 
 RULES = ("country_ig", "target_ig")
 
@@ -11,7 +11,7 @@ def build_elicitor(approach: str, rule: str, model_run: str | None = None, check
     from experiments.elicitors.implicit import ImplicitElicitor
     from experiments.elicitors.sequence import SequenceElicitor
 
-    classes = {("exact", "country_ig"): OracleElicitor, ("exact", "target_ig"): TargetOracleElicitor,
+    classes = {("exact", "country_ig"): ExactElicitor, ("exact", "target_ig"): TargetExactElicitor,
                ("explicit", "country_ig"): ExplicitElicitor, ("explicit", "target_ig"): ExplicitTargetElicitor,
                ("implicit", "country_ig"): ImplicitElicitor, ("implicit", "target_ig"): SequenceElicitor,
                ("sequence", "country_ig"): ImplicitElicitor, ("sequence", "target_ig"): SequenceElicitor}

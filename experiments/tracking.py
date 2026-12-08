@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import NamedTuple
 
 import pandas as pd
-import torch
 from hydra.core.hydra_config import HydraConfig
 from omegaconf import DictConfig, OmegaConf
 
@@ -71,6 +70,7 @@ class RunLog:
 
     def _describe_run(self, cfg: DictConfig, device: str, fields: dict, kind: str) -> dict:
         """Collect the run's headline settings, code version and machine, continuing any earlier attempt."""
+        import torch   # here, so tools that only read runs (make jobs) don't load it
         previous = self._previous_info()
         git = git_commit()
         return {

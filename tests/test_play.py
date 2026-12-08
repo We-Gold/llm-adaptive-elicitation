@@ -6,7 +6,7 @@ from experiments import play
 from experiments.common import RunContext
 
 
-def test_oracle_game_beats_random(tmp_path):
+def test_exact_game_beats_random(tmp_path):
     with initialize(version_base=None, config_path="../conf"):
         cfg = compose("play", overrides=["n_trials=15", "trial_length=8"])
     table = play.evaluate(RunContext(cfg, tmp_path, "cpu"))
@@ -16,7 +16,7 @@ def test_oracle_game_beats_random(tmp_path):
     assert last.loc["exact", "n_consistent"] < last.loc["random", "n_consistent"]
     assert last.loc["exact", "identified"] > 0.5
 
-    # Check the oracle never rules out the hidden country
+    # Check the exact reference never rules out the hidden country
     records = pd.read_json(tmp_path / "results.jsonl", lines=True)
     assert (records.n_consistent >= 1).all()
     assert (tmp_path / "metrics.csv").exists()

@@ -16,14 +16,14 @@ def _():
     from omegaconf import OmegaConf
 
     from experiments.bank import CountryBank
-    from experiments.elicitors import OracleElicitor
+    from experiments.elicitors import ExactElicitor
     from experiments.infogain import posterior
     from experiments.paths import ROOT
 
     return (
         CountryBank,
         OmegaConf,
-        OracleElicitor,
+        ExactElicitor,
         ROOT,
         instantiate,
         mo,
@@ -133,12 +133,12 @@ def _(EXPERIMENTS, OmegaConf, bank, experiment, random, target_seed):
 
 
 @app.cell
-def _(OracleElicitor, bank, questions):
+def _(ExactElicitor, bank, questions):
     # The oracle knows every country's answers; the lenient one forgives a few contradictions (a wrong answer, or
     # a country the dataset gets wrong), so it still has suggestions once every country is ruled out
-    oracle = OracleElicitor()
+    oracle = ExactElicitor()
     oracle.setup(bank, questions)
-    lenient_oracle = OracleElicitor(eps=0.02)
+    lenient_oracle = ExactElicitor(eps=0.02)
     lenient_oracle.setup(bank, questions)
     return lenient_oracle, oracle
 
@@ -344,7 +344,7 @@ def _(
             return mo.md(f"**{name}**: no questions left")
         _own = f"its estimate {own_score:.3f} nats · " if own_score is not None else ""
         return mo.md(f"**{name} asks:** {bank.question_text(pick)}  \n"
-                     f"<small>{_own}oracle IG {oracle_score:.3f} nats</small>")
+                     f"<small>{_own}exact IG {oracle_score:.3f} nats</small>")
 
     _truth = truthful(next_question.value) if next_question.value is not None else None
     _hint = ("" if secret_country is None else
@@ -381,13 +381,13 @@ def _(bank, mo, oracle, pd, posterior, turns):
             rows.append({"#": step + 1, "question": bank.question_text(turn["question"]),
                          "answer": "Yes" if turn["answer"] else "No", "suggested by": turn["suggested_by"],
                          "opponent then": turn["opponent"], "opponent IG": turn["model_ig"],
-                         "oracle IG": exact_ig, "countries left": after})
+                         "exact IG": exact_ig, "countries left": after})
         return pd.DataFrame(rows)
 
     mo.vstack([
         mo.md("## Questions asked"),
         mo.ui.table(_game_table(), selection=None, show_download=False,
-                    format_mapping={"opponent IG": "{:.3f}", "oracle IG": "{:.3f}"})
+                    format_mapping={"opponent IG": "{:.3f}", "exact IG": "{:.3f}"})
         if turns else mo.md("_None yet._"),
     ])
     return
@@ -457,14 +457,14 @@ def _(bank, model_scores, mo, opponent, oracle_scores, pd, truth_posterior):
     for _q in _top:
         _column = bank.answers[_consistent, _q]
         _rows.append({"question": bank.question_text(_q), f"{opponent.value} IG": model_scores[_q],
-                      "oracle IG": oracle_scores[_q], "oracle rank": _oracle_rank[_q],
+                      "exact IG": oracle_scores[_q], "oracle rank": _oracle_rank[_q],
                       "yes / no / ? among matches": f"{int((_column == 1).sum())} / {int((_column == 0).sum())} / "
                                                     f"{int(_column.isnan().sum())}"})
     mo.vstack([
         mo.md(f"## {opponent.value}'s top questions\n\nIts information gain estimate next to the oracle's exact "
               f"one (nats), and how the countries that still match would answer."),
         mo.ui.table(pd.DataFrame(_rows), selection=None, show_download=False,
-                    format_mapping={f"{opponent.value} IG": "{:.3f}", "oracle IG": "{:.3f}"})
+                    format_mapping={f"{opponent.value} IG": "{:.3f}", "exact IG": "{:.3f}"})
         if _rows else mo.md("_No questions left._"),
     ])
     return
@@ -503,20 +503,20 @@ def _(EXPERIMENTS, experiment, mo, pd):
         if not _metrics_path.exists():
             continue
         _metrics = pd.read_csv(_metrics_path)
-        _methods = ["oracle_ig"] if _kind == "oracle" else ["model_ig"]
+        _methods = ["exact_ig"] if _kind == "oracle" else ["model_ig"]
         for _method in _methods:
             _steps = _metrics[_metrics.method == _method]
             _last = _steps[_steps.n_selected == _steps.n_selected.max()].iloc[0]
             _rows.append({"opponent": _kind, "questions": int(_last.n_selected), "trials": int(_last.n_trials),
                           "countries left": _last.n_consistent, "identified": _last.identified,
-                          "mean oracle IG / question": _steps.oracle_ig.mean(),
+                          "mean exact IG / question": _steps.exact_ig.mean(),
                           "top-1": _last.get("top1"), "target accuracy": _last.get("accuracy")})
     mo.vstack([
         mo.md(f"## Benchmark: `{experiment.value}`\n\nFrom each `play_<opponent>/metrics.csv`, after the last "
               "question, choosing questions by the opponent's own IG. *identified*: share of trials with one "
               "country left; *top-1*: the hidden country ranked first by the opponent's posterior."),
         mo.ui.table(pd.DataFrame(_rows), selection=None, show_download=False,
-                    format_mapping={c: "{:.3f}" for c in ["countries left", "identified", "mean oracle IG / question",
+                    format_mapping={c: "{:.3f}" for c in ["countries left", "identified", "mean exact IG / question",
                                                           "top-1", "target accuracy"]}),
     ])
     return

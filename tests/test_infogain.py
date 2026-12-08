@@ -91,7 +91,7 @@ def test_explicit_examples_match_matrix(bank):
         assert example.answer == bank.answers[example.country, example.question].item()
 
 
-@pytest.mark.parametrize("history_policy", ["random", "oracle_greedy", "mix"])
+@pytest.mark.parametrize("history_policy", ["random", "exact_greedy", "mix"])
 def test_history_targets_are_exact(bank, split, history_policy):
     questions = split["train"]
     sampler = HistorySampler(bank, questions, max_len=6, history_policy=history_policy, seed=3)

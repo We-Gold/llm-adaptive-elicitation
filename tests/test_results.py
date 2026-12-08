@@ -46,7 +46,7 @@ def outputs(tmp_path, monkeypatch):
     return tmp_path / "outputs" / "demo"
 
 
-def test_context_summary_scores_the_oracle_perfectly(outputs):
+def test_context_summary_scores_the_exact_reference_perfectly(outputs):
     per_length, overall = results.context_summary(results.Run.load(outputs / "context" / "exact"))
     assert list(per_length.n_context) == [0, 3, 6] and (per_length.n_trials == 6).all()
     assert np.allclose(per_length[["ig_ratio", "ig_ratio_lo", "ig_ratio_hi"]], 1)
@@ -61,12 +61,12 @@ def test_context_summary_scores_the_oracle_perfectly(outputs):
 def test_play_summary_counts_countries_left_and_identified(outputs):
     summary = results.play_summary(results.Run.load(outputs / "play" / "exact"))
     games = pd.read_json(outputs / "play" / "exact" / "results.jsonl", lines=True)
-    oracle = summary[summary.chooser == "model"].set_index("n_selected")
+    exact = summary[summary.chooser == "model"].set_index("n_selected")
     last = games[(games.chooser == "model") & (games.n_selected == 3)]
-    assert oracle.loc[3, "n_consistent"] == pytest.approx(last.n_consistent.mean())
-    assert oracle.loc[3, "identified"] == pytest.approx((last.n_consistent == 1).mean())
-    assert (oracle.n_consistent_lo <= oracle.n_consistent).all() and (oracle.n_consistent <= oracle.n_consistent_hi).all()
-    assert oracle.n_consistent.is_monotonic_decreasing
+    assert exact.loc[3, "n_consistent"] == pytest.approx(last.n_consistent.mean())
+    assert exact.loc[3, "identified"] == pytest.approx((last.n_consistent == 1).mean())
+    assert (exact.n_consistent_lo <= exact.n_consistent).all() and (exact.n_consistent <= exact.n_consistent_hi).all()
+    assert exact.n_consistent.is_monotonic_decreasing
 
 
 def test_report_writes_csvs_and_markdown(outputs):
@@ -80,7 +80,7 @@ def test_report_writes_csvs_and_markdown(outputs):
                     "## Play", "### After 3 questions"):
         assert heading in markdown
     assert "2 of 2 planned runs finished" in markdown
-    assert "1.000 [1.000, 1.000]" in markdown   # the oracle's IG ratio, with its interval
+    assert "1.000 [1.000, 1.000]" in markdown   # the exact reference's IG ratio, with its interval
 
     # Every CSV joins to runs.csv on run, and the index describes every file
     runs = pd.read_csv(out / "runs.csv")
@@ -92,3 +92,11 @@ def test_report_writes_csvs_and_markdown(outputs):
     before = {path.name: path.read_text() for path in out.iterdir()}
     report.build("demo")
     assert before == {path.name: path.read_text() for path in out.iterdir()}
+
+
+def test_auroc():
+    from experiments.results import auroc
+    assert auroc([0.9, 0.8, 0.2, 0.1], [1, 1, 0, 0]) == 1.0
+    assert auroc([0.1, 0.2, 0.8, 0.9], [1, 1, 0, 0]) == 0.0
+    assert auroc([0.5, 0.5, 0.5, 0.5], [1, 0, 1, 0]) == 0.5
+    assert np.isnan(auroc([0.3, 0.4], [0, 0]))

@@ -209,6 +209,29 @@ def context_summary(run: Run, max_context: int = SUMMARY_MAX_CONTEXT) -> tuple[p
 
 # --- Play runs ---
 
+def auroc(scores, labels) -> float:
+    """How well scores separate yes (1) from no (0): the chance a random yes scores above a random no, ties half."""
+    scores, labels = np.asarray(scores, float), np.asarray(labels) == 1
+    n_yes, n_no = labels.sum(), (~labels).sum()
+    if n_yes == 0 or n_no == 0:
+        return np.nan
+    ranks = pd.Series(scores).rank().to_numpy()
+    return (ranks[labels].sum() - n_yes * (n_yes + 1) / 2) / (n_yes * n_no)
+
+
+def target_scores(games: pd.DataFrame) -> pd.DataFrame:
+    """Per chooser and questions asked: how often a target's answer is no (the accuracy of always answering no),
+    and the AUROC of the elicitor's target predictions (none if it doesn't predict them)."""
+    rows = []
+    for (chooser, n_selected), group in games.groupby(["chooser", "n_selected"], sort=False):
+        truth = np.concatenate(group.truth.to_list())
+        row = {"chooser": chooser, "n_selected": n_selected, "always_no": 1 - truth.mean()}
+        if group.p_yes.notna().all():
+            row["auroc"] = auroc(np.concatenate(group.p_yes.to_list()), truth)
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
 def play_summary(run: Run) -> pd.DataFrame:
     """Summarize a play run: one row per chooser and number of questions asked.
 
@@ -234,7 +257,34 @@ def play_summary(run: Run) -> pd.DataFrame:
     for column in ("top1", "accuracy", "nll", "brier", "ece", "ece2"):
         if column in metrics:
             table[column] = [metrics[column].get((m, n)) for m, n in zip(table.chooser, table.n_selected)]
-    return table
+    return table.merge(target_scores(games), on=["chooser", "n_selected"], how="left")
+
+
+def known_country(run: Run) -> dict | None:
+    """How well an explicit play run's table predicts answers if the country were known: its predictions at the
+    true country for every known answer of the setting's countries and questions, scored by accuracy and AUROC,
+    with the accuracy of always answering no. None for other elicitors, or if the table isn't cached. Needs the
+    experiment dependencies (torch)."""
+    if run.model != "explicit" or run.model_run is None:
+        return None
+    import torch
+    from experiments.bank import CountryBank
+    from experiments.elicitors.explicit import table_path
+    from experiments.settings import setting_parts
+
+    bank, cfg = CountryBank.load(), run.cfg
+    countries_part, questions_part = setting_parts(cfg["setting"], cfg["eval_split"])
+    questions = bank.split(**cfg["split"])[questions_part]
+    countries = list(bank.split_countries(**cfg["split"])[countries_part])
+    path = table_path(str(run.model_run.path), run.checkpoint, questions)
+    if not path.exists():
+        return None
+    predicted = torch.load(path).numpy()[countries]
+    truth = bank.answers[countries][:, questions].numpy()
+    known = ~np.isnan(truth)
+    p_yes, truth = predicted[known], truth[known]
+    return {"n_answers": int(known.sum()), "always_no": 1 - truth.mean(),
+            "accuracy": ((p_yes > 0.5) == truth).mean(), "auroc": auroc(p_yes, truth)}
 
 
 def play_costs(run: Run) -> pd.DataFrame:

@@ -12,7 +12,7 @@ from omegaconf import DictConfig, OmegaConf
 from experiments.bank import CountryBank
 from experiments.common import RunContext, load_run_config, progress_range, run_experiment
 from experiments.costs import METER, Cost
-from experiments.elicitors import Elicitor, OracleElicitor, build_elicitor
+from experiments.elicitors import Elicitor, ExactElicitor, build_elicitor
 from experiments.elicitors.base import History
 from experiments.infogain import info_gain, posterior
 from experiments.paper_metrics import paper_metrics
@@ -30,7 +30,7 @@ COST_COLUMNS = [f"{part}_{measure}" for part in ("select", "target") for measure
 class SelectionState:
     """What a question selector may look at when choosing the next question."""
     elicitor: Elicitor
-    oracle: OracleElicitor
+    exact: ExactElicitor
     history: History
     candidates: list[int]
     targets: list[int]
@@ -54,7 +54,7 @@ def model_choice(state: SelectionState) -> int:
 
 def exact_choice(state: SelectionState) -> int:
     """Choose the candidate that is most informative about the country under the dataset's own answers."""
-    return int(torch.argmax(state.oracle.scores(state.history, state.candidates, state.targets)))
+    return int(torch.argmax(state.exact.scores(state.history, state.candidates, state.targets)))
 
 
 # Who picks the questions in a game
@@ -71,7 +71,7 @@ class StepRecord:
     true_rank: float | None = None   # its rank there (1 = top; ties share the average rank)
     p_yes: list | None = None        # the elicitor's P(yes) for each target
     asked: int | None = None         # the question chosen next
-    oracle_ig: float | None = None   # its exact information gain: selection quality without the model's beliefs
+    exact_ig: float | None = None   # its exact information gain: selection quality without the model's beliefs
     select_passes: int = 0           # LLM work and time spent choosing that question
     select_padded_tokens: int = 0
     select_s: float = 0.0
@@ -84,7 +84,7 @@ class StepRecord:
 class Game:
     bank: CountryBank
     elicitor: Elicitor
-    oracle: OracleElicitor
+    exact: ExactElicitor
     trial_length: int
 
 
@@ -126,14 +126,14 @@ def play_trial(game: Game, select: QuestionSelector, country: int, candidates: l
             break
 
         # Ask the chosen question and add the hidden country's answer to the history
-        state = SelectionState(game.elicitor, game.oracle, history, candidates, targets, rng)
+        state = SelectionState(game.elicitor, game.exact, history, candidates, targets, rng)
         with METER.measure() as cost:
             choice = select(state)
         record.select_passes, record.select_padded_tokens, record.select_s = cost.passes, cost.padded_tokens, cost.seconds
         question = candidates.pop(choice)
         record.asked = question
-        record.oracle_ig = float(info_gain(posterior(game.oracle.p_yes_matrix, history),
-                                           game.oracle.p_yes_matrix[:, [question]])[0])
+        record.exact_ig = float(info_gain(posterior(game.exact.p_yes_matrix, history),
+                                           game.exact.p_yes_matrix[:, [question]])[0])
         history.append((question, int(game.bank.answers[country, question])))
     return records
 
@@ -147,8 +147,8 @@ def summarize(records: list[dict]) -> pd.DataFrame:
                "n_consistent": group.n_consistent.mean(), "identified": (group.n_consistent == 1).mean()}
 
         # Average the selection quality and the hidden country's standing in the posterior
-        if group.oracle_ig.notna().any():
-            row["oracle_ig"] = group.oracle_ig.mean()
+        if group.exact_ig.notna().any():
+            row["exact_ig"] = group.exact_ig.mean()
         if group.true_rank.notna().any():
             row.update(true_rank=group.true_rank.mean(), top1=(group.true_rank == 1).mean(),
                        top5=(group.true_rank <= 5).mean(), true_logp=group.true_logp.mean())
@@ -204,9 +204,9 @@ def setup_game(cfg: DictConfig, device: str) -> tuple[Game, list[int], list[int]
     elicitor = build_elicitor(model_fields(cfg)["approach"], cfg.rule, cfg.model_run, f"best_{cfg.setting}", cfg.batch_size,
                               device)
     elicitor.setup(bank, questions)
-    oracle = OracleElicitor()
-    oracle.setup(bank, questions)
-    return Game(bank, elicitor, oracle, cfg.get("trial_length", 0)), questions, list(countries)
+    exact = ExactElicitor()
+    exact.setup(bank, questions)
+    return Game(bank, elicitor, exact, cfg.get("trial_length", 0)), questions, list(countries)
 
 
 def evaluate(run: RunContext) -> pd.DataFrame:

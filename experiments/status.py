@@ -15,14 +15,13 @@ import time
 from collections import defaultdict
 from functools import cache
 
-from hydra import compose, initialize_config_dir
 from omegaconf import OmegaConf
 from omegaconf.errors import InterpolationResolutionError
 
 from experiments import decisions
-from experiments.common import PROGRESS_FILE, RUN_CONFIG
-from experiments.pipeline import SLURM_DEFAULTS, Run, expand, folder, hydra_settings, plan, training_config
-from experiments.paths import ROOT
+from experiments.pipeline import (SLURM_DEFAULTS, Run, cached_config, expand, folder, hydra_settings, plan,
+                                  training_config)
+from experiments.paths import PROGRESS_FILE, ROOT, RUN_CONFIG
 
 DECISION_REFERENCE = re.compile(r"\$\{decision:(\w+),.*?(\w+)\}\s*$", re.MULTILINE)   # its experiment and last key
 
@@ -112,10 +111,10 @@ def resolve(name: str) -> None:
 
 # --- Time left for the queued jobs ---
 
-def queue() -> dict[str, str]:
-    """This user's Slurm jobs and their states (PENDING, RUNNING, ...)."""
-    result = subprocess.run(["squeue", "--me", "-h", "-o", "%i %T"], capture_output=True, text=True, check=True)
-    return dict(line.split() for line in result.stdout.splitlines())
+def queue() -> dict[str, tuple[str, str]]:
+    """This user's Slurm jobs: their state (PENDING, RUNNING, ...) and name (<experiment>-<step>)."""
+    result = subprocess.run(["squeue", "--me", "-h", "-o", "%i %T %j"], capture_output=True, text=True, check=True)
+    return {job: (state, name) for job, state, name in (line.split(maxsplit=2) for line in result.stdout.splitlines())}
 
 
 def gpu_cap(partition: str) -> int | None:
@@ -129,8 +128,7 @@ def gpu_cap(partition: str) -> int | None:
 @cache
 def composed(program: str, settings: tuple[str, ...]) -> dict:
     """A run's resolved config, composed as its program would."""
-    with initialize_config_dir(config_dir=str(ROOT / "conf"), version_base=None):
-        return OmegaConf.to_container(compose(program, overrides=list(settings)), resolve=True)
+    return cached_config(program, list(settings))
 
 
 def kind_of(run: Run) -> tuple:
@@ -192,7 +190,10 @@ def time_left(run: Run) -> float | None:
 def jobs() -> None:
     """For each experiment with queued jobs: finished runs, each running run's progress, and the time its queued
     runs need; then the time left over all of them."""
-    states, durations = queue(), finished_durations()
+    jobs_queued, durations = queue(), finished_durations()
+    states = {job: state for job, (state, _) in jobs_queued.items()}
+    # Plan only the experiments with jobs in the queue: their jobs are named <experiment>-<step>
+    active = {name.rpartition("-")[0] for _, name in jobs_queued.values()}
 
     def estimate(run: Run) -> float | None:
         """Time left: a running run's at its measured rate, else the median duration of finished runs of its kind."""
@@ -204,6 +205,8 @@ def jobs() -> None:
     left = {"gpu": [], "cpu": []}
     unknown, shown = 0, False
     for name in experiment_names():
+        if name not in active:
+            continue
         try:
             runs = plan(name, decisions.load_experiment(name))
         except (ValueError, InterpolationResolutionError):

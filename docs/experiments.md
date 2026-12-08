@@ -159,7 +159,7 @@ evaluate:
 | `question` | what the experiment answers; the report's heading |
 | `depends_on` | the experiments whose decisions or models it uses |
 | `train` | a grid of training settings: a list varies, a scalar is fixed, and a mapping gives the list for each value of an earlier factor (`seed` above). Keys are the training program's Hydra keys (`approach.lr`) |
-| `evaluate` | every trained model, and each of `references`, evaluated in every combination of the lists (`setting`, `rule`), by each program listed (`play`, `context`, with their own settings) |
+| `evaluate` | every trained model, and each of `references`, evaluated in every combination of the lists (`setting`, `rule`), by each program listed (`play`, `context`, with their own settings). A mapping may be keyed by the model's factors (`rule: {sequence: [country_ig, target_ig], ...}`), and a program's setting that is also an `evaluate` factor keeps only those points (`context: {rule: country_ig}`) |
 | `decide` | a rule choosing a value among the varied training runs, e.g. `{lr: lowest_val_loss}` |
 | `conclusion` | a judgment, written by us after reading the results, with its `reason` |
 | `slurm` | job resources for every run (defaults: `conf/slurm.yaml`) |
@@ -324,13 +324,13 @@ information gain about the country).
 
 ```
 python -m experiments.play n_trials=30          (the exact reference; row for 8 questions asked)
-  chooser  n_selected  n_consistent  identified  oracle_ig  true_rank  top1  accuracy
+  chooser  n_selected  n_consistent  identified  exact_ig  true_rank  top1  accuracy
    random           8        29.967         0.1      0.178     15.483   0.1      0.92
     exact           8         1.000         1.0      0.000      1.000   1.0      1.00
 ```
 
-`n_consistent`: countries matching every answer. `oracle_ig`: true IG of the chosen question (selection
-quality, independent of the model's beliefs). `true_rank`, `top1`: the hidden country under the model's
+`n_consistent`: countries matching every answer. `exact_ig`: true IG of the chosen question (selection
+quality, independent of the model's beliefs; runs before December 2026 call it `oracle_ig`). `true_rank`, `top1`: the hidden country under the model's
 posterior. `accuracy`, `nll`, `brier`, `ece2`: target predictions, defined in `reproduce/scripts/metrics.py`.
 
 To add an elicitor, subclass `Elicitor` (`experiments/elicitors/base.py`) and map its (approach, rule) in
@@ -343,7 +343,7 @@ doesn't declare.
 
 In the game, the questions already asked are the chooser's own picks, so the number asked and how well they
 were chosen move together. `experiments.context` separates them: each trial builds one context of answered
-questions (`context_policy: random`, or `oracle` for greedy exact-IG choices), and at each length in
+questions (`context_policy: random`, or `exact` for greedy exact-IG choices), and at each length in
 `context_lengths` the elicitor scores every remaining candidate. The same seed gives every elicitor the same
 trials and contexts, so the `context_*` runs of one experiment compare row by row.
 

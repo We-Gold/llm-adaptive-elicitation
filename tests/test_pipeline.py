@@ -74,6 +74,20 @@ def test_evaluations_cover_every_model_and_reference(experiments_dir):
     assert not any(setting.startswith("model_run=") for run in exact for setting in run.settings)
 
 
+def test_evaluation_can_depend_on_the_model_and_a_program_can_keep_some_points(experiments_dir):
+    spec = experiments_dir("demo", {
+        "train": {**FIXED, "approach": ["explicit", "implicit"], "approach.format": {"explicit": ["cells"],
+                                                                                     "implicit": ["single"]}},
+        "evaluate": {"references": ["exact"], "eval_split": "val", "setting": ["new_questions"],
+                     "rule": {"explicit": ["country_ig"], "implicit": ["country_ig", "target_ig"],
+                              "exact": ["country_ig"]},
+                     "play": {"choosers": ["model"]}, "context": {"rule": "country_ig"}}})
+    evals = {(run.program, *run.run_dir.parts[3:]) for run in plan("demo", spec) if run.program != "train"}
+    assert evals == {(kind, *model, "new_questions", "country_ig") for kind in ("play", "context")
+                     for model in (("explicit", "cells"), ("implicit", "single"), ("exact",))} | \
+        {("play", "implicit", "single", "new_questions", "target_ig")}
+
+
 def test_identical_upstream_training_is_reused(experiments_dir, tmp_path):
     up = experiments_dir("up", {"train": {**FIXED, "approach.lr": [1.0e-4, 3.0e-4]}})
     down = experiments_dir("down", {"depends_on": ["up"], "train": {**FIXED, "approach.lr": 3.0e-4},
@@ -144,3 +158,14 @@ def test_an_experiment_without_training_evaluates_only_its_references(experiment
                                                             "setting": ["new_questions"], "play": {}}})
     runs = plan("references_only", spec)
     assert [(run.program, run.factors["approach"]) for run in runs] == [("play", "exact")]
+
+
+def test_composed_configs_are_cached_until_a_config_file_changes(monkeypatch, tmp_path):
+    from experiments import pipeline
+    calls = []
+    monkeypatch.setattr(pipeline, "composed_config", lambda program, settings: calls.append(1) or {"n": len(calls)})
+    states = iter(["a", "a", "b"])
+    monkeypatch.setattr(pipeline, "config_files_state", lambda: next(states))
+    assert pipeline.cached_config("train", ["x=1"]) == {"n": 1}
+    assert pipeline.cached_config("train", ["x=1"]) == {"n": 1}   # same files: from the cache
+    assert pipeline.cached_config("train", ["x=1"]) == {"n": 2}   # a file changed: composed again

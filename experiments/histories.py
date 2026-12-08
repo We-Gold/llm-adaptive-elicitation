@@ -13,7 +13,7 @@ from experiments.bank import CountryBank
 from experiments.infogain import MIN_WEIGHT, info_gain, posterior, predict_yes, smooth_answers
 from experiments.paths import ROOT
 
-HISTORY_POLICIES = ("random", "oracle_greedy", "mix")
+HISTORY_POLICIES = ("random", "exact_greedy", "mix")
 CANDIDATE_POOLS = ("any", "known")
 
 
@@ -79,9 +79,9 @@ class HistorySampler:
 
     history_policy picks each history question:
       random         uniformly among the unasked questions
-      oracle_greedy  by exact information gain, sampled from softmax(IG / temperature) (0 = argmax), so histories
+      exact_greedy  by exact information gain, sampled from softmax(IG / temperature) (0 = argmax), so histories
                      resemble those a good selector produces at test time
-      mix            oracle_greedy, but each step is random with probability random_frac
+      mix            exact_greedy, but each step is random with probability random_frac
 
     candidates picks the question after the history: "any" unasked question, or only those whose answer is
     known for the hidden country (needed when training on the country's actual answer).

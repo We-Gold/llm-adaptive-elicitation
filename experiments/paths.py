@@ -1,6 +1,9 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# Files in a run folder: its resolved config, and its progress while it runs
+RUN_CONFIG = "config.yaml"
+PROGRESS_FILE = "progress.json"
 
 
 def resolve(path: str | Path) -> str:

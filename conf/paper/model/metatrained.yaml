@@ -1,0 +1,6 @@
+# Meta-trained Llama-3.1-8B adapter from the replication. adapter is a repo-relative folder or a Hugging Face Hub id.
+_target_: experiments.paper.models.PaperModel
+name: metatrained
+base: meta-llama/Llama-3.1-8B
+adapter: reproduce/ckpts/twentyq_noobj/entities/Llama-3.1-8B
+dtype: float16

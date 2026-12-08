@@ -7,17 +7,16 @@ import hydra
 import numpy as np
 import pandas as pd
 import torch
-from hydra.utils import instantiate
 from omegaconf import DictConfig, OmegaConf
-from tqdm import trange
 
 from experiments.bank import CountryBank
-from experiments.common import RunContext, run_experiment
+from experiments.common import RunContext, load_run_config, progress_range, run_experiment
 from experiments.costs import METER, Cost
-from experiments.elicitors import Elicitor, OracleElicitor
+from experiments.elicitors import Elicitor, ExactElicitor, build_elicitor
 from experiments.elicitors.base import History
 from experiments.infogain import info_gain, posterior
 from experiments.paper_metrics import paper_metrics
+from experiments.settings import check_setting, setting_parts
 
 # Clip predictions away from 0 and 1 before scoring, so one confident miss can't make the NLL infinite
 PROBABILITY_CLIP = 1e-6
@@ -31,7 +30,7 @@ COST_COLUMNS = [f"{part}_{measure}" for part in ("select", "target") for measure
 class SelectionState:
     """What a question selector may look at when choosing the next question."""
     elicitor: Elicitor
-    oracle: OracleElicitor
+    exact: ExactElicitor
     history: History
     candidates: list[int]
     targets: list[int]
@@ -48,17 +47,18 @@ def random_choice(state: SelectionState) -> int:
     return state.rng.randrange(len(state.candidates))
 
 
-def model_ig(state: SelectionState) -> int:
-    """Choose the candidate the elicitor expects to be most informative."""
+def model_choice(state: SelectionState) -> int:
+    """Choose the candidate the elicitor expects to be most informative, by its rule."""
     return int(torch.argmax(state.elicitor.scores(state.history, state.candidates, state.targets)))
 
 
-def oracle_ig(state: SelectionState) -> int:
-    """Choose the candidate that is most informative under the dataset's own answers."""
-    return int(torch.argmax(state.oracle.scores(state.history, state.candidates, state.targets)))
+def exact_choice(state: SelectionState) -> int:
+    """Choose the candidate that is most informative about the country under the dataset's own answers."""
+    return int(torch.argmax(state.exact.scores(state.history, state.candidates, state.targets)))
 
 
-METHODS: dict[str, QuestionSelector] = {"random": random_choice, "model_ig": model_ig, "oracle_ig": oracle_ig}
+# Who picks the questions in a game
+CHOOSERS: dict[str, QuestionSelector] = {"model": model_choice, "random": random_choice, "exact": exact_choice}
 
 
 @dataclass
@@ -71,7 +71,7 @@ class StepRecord:
     true_rank: float | None = None   # its rank there (1 = top; ties share the average rank)
     p_yes: list | None = None        # the elicitor's P(yes) for each target
     asked: int | None = None         # the question chosen next
-    oracle_ig: float | None = None   # its exact information gain: selection quality without the model's beliefs
+    exact_ig: float | None = None   # its exact information gain: selection quality without the model's beliefs
     select_passes: int = 0           # LLM work and time spent choosing that question
     select_padded_tokens: int = 0
     select_s: float = 0.0
@@ -84,7 +84,7 @@ class StepRecord:
 class Game:
     bank: CountryBank
     elicitor: Elicitor
-    oracle: OracleElicitor
+    exact: ExactElicitor
     trial_length: int
 
 
@@ -126,29 +126,29 @@ def play_trial(game: Game, select: QuestionSelector, country: int, candidates: l
             break
 
         # Ask the chosen question and add the hidden country's answer to the history
-        state = SelectionState(game.elicitor, game.oracle, history, candidates, targets, rng)
+        state = SelectionState(game.elicitor, game.exact, history, candidates, targets, rng)
         with METER.measure() as cost:
             choice = select(state)
         record.select_passes, record.select_padded_tokens, record.select_s = cost.passes, cost.padded_tokens, cost.seconds
         question = candidates.pop(choice)
         record.asked = question
-        record.oracle_ig = float(info_gain(posterior(game.oracle.p_yes_matrix, history),
-                                           game.oracle.p_yes_matrix[:, [question]])[0])
+        record.exact_ig = float(info_gain(posterior(game.exact.p_yes_matrix, history),
+                                           game.exact.p_yes_matrix[:, [question]])[0])
         history.append((question, int(game.bank.answers[country, question])))
     return records
 
 
 def summarize(records: list[dict]) -> pd.DataFrame:
-    """Pool the trials into one row per method and number of questions asked."""
+    """Pool the trials into one row per chooser and number of questions asked."""
     metrics = paper_metrics()
     rows = []
-    for (method, n_selected), group in pd.DataFrame(records).groupby(["method", "n_selected"], sort=False):
-        row = {"method": method, "n_selected": n_selected, "n_trials": len(group),
+    for (chooser, n_selected), group in pd.DataFrame(records).groupby(["chooser", "n_selected"], sort=False):
+        row = {"chooser": chooser, "n_selected": n_selected, "n_trials": len(group),
                "n_consistent": group.n_consistent.mean(), "identified": (group.n_consistent == 1).mean()}
 
         # Average the selection quality and the hidden country's standing in the posterior
-        if group.oracle_ig.notna().any():
-            row["oracle_ig"] = group.oracle_ig.mean()
+        if group.exact_ig.notna().any():
+            row["exact_ig"] = group.exact_ig.mean()
         if group.true_rank.notna().any():
             row.update(true_rank=group.true_rank.mean(), top1=(group.true_rank == 1).mean(),
                        top5=(group.true_rank <= 5).mean(), true_logp=group.true_logp.mean())
@@ -168,47 +168,74 @@ def summarize(records: list[dict]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def setup_game(cfg: DictConfig, device: str) -> tuple[Game, list[int]]:
-    """Build the game over the eval split's questions, returning it and those questions."""
-    bank = CountryBank.load()
-    questions = bank.split(**cfg.split)[cfg.eval_questions]
+def trial_questions(bank: CountryBank, country: int, questions: list[int], max_questions: int | None,
+                    rng: random.Random) -> list[int]:
+    """The questions a trial can use (as candidates and targets): the country's known ones among the eval questions,
+    capped at max_questions by a random subset, so every setting offers about the same number to choose from."""
+    known = bank.known_questions(country, questions)
+    if max_questions is not None and len(known) > max_questions:
+        known = sorted(rng.sample(known, max_questions))
+    return known
 
-    # Prepare the elicitor under test, and the oracle that scores every method's choices
-    elicitor = instantiate(cfg.elicitor, device=device)
+
+def model_fields(cfg: DictConfig) -> dict:
+    """The model under test: its approach, format and backbone (none for exact), after checking it trained on this
+    run's split."""
+    if cfg.model_run is None:
+        return {"approach": "exact", "format": None, "backbone": None}
+    model_cfg = load_run_config(cfg.model_run)
+    if OmegaConf.to_container(model_cfg.split) != OmegaConf.to_container(cfg.split, resolve=True):
+        raise ValueError(f"{cfg.model_run} trained on split {OmegaConf.to_container(model_cfg.split)}, not this "
+                         f"run's {OmegaConf.to_container(cfg.split, resolve=True)}")
+    return {"approach": model_cfg.approach.name, "format": model_cfg.approach.format,
+            "backbone": model_cfg.backbone.name}
+
+
+def setup_game(cfg: DictConfig, device: str) -> tuple[Game, list[int], list[int]]:
+    """Build the game in the run's setting, returning it, the questions it uses and the countries it can hide."""
+    bank = CountryBank.load()
+    check_setting(cfg.setting, cfg.split.unit)
+    countries_part, questions_part = setting_parts(cfg.setting, cfg.eval_split)
+    questions = bank.split(**cfg.split)[questions_part]
+    countries = bank.split_countries(**cfg.split)[countries_part]
+
+    # Prepare the elicitor under test, from its checkpoint for the setting, and the exact elicitor that scores
+    # every chooser's questions
+    elicitor = build_elicitor(model_fields(cfg)["approach"], cfg.rule, cfg.model_run, f"best_{cfg.setting}", cfg.batch_size,
+                              device)
     elicitor.setup(bank, questions)
-    oracle = OracleElicitor()
-    oracle.setup(bank, questions)
-    return Game(bank, elicitor, oracle, cfg.get("trial_length", 0)), questions
+    exact = ExactElicitor()
+    exact.setup(bank, questions)
+    return Game(bank, elicitor, exact, cfg.get("trial_length", 0)), questions, list(countries)
 
 
 def evaluate(run: RunContext) -> pd.DataFrame:
-    """Play n_trials games with every method on the same trials, writing results.jsonl and metrics.csv."""
+    """Play n_trials games with every chooser on the same trials, writing results.jsonl and metrics.csv."""
     cfg = run.cfg
-    unknown = set(cfg.methods) - METHODS.keys()
+    unknown = set(cfg.choosers) - CHOOSERS.keys()
     if unknown:
-        raise ValueError(f"unknown methods {unknown}; choose from {list(METHODS)}")
+        raise ValueError(f"unknown choosers {unknown}; choose from {list(CHOOSERS)}")
     with METER.measure() as setup_cost:
-        game, questions = setup_game(cfg, run.device)
+        game, questions, countries = setup_game(cfg, run.device)
 
-    # Visit the eval split's countries (all of them unless the split holds out countries) in a seeded order
+    # Visit the setting's countries in a seeded order
     rng = random.Random(cfg.seed)
-    countries = list(game.bank.split_countries(**cfg.split)[cfg.eval_countries])
     rng.shuffle(countries)
 
-    # Play each trial with every method, on the same targets and candidates
-    records, method_costs = [], {method: Cost() for method in cfg.methods}
-    for trial in trange(cfg.n_trials):
+    # Play each trial with every chooser, on the same targets and candidates
+    records, chooser_costs = [], {chooser: Cost() for chooser in cfg.choosers}
+    for trial in progress_range(run.run_dir, cfg.n_trials):
         country = countries[trial % len(countries)]
-        known = game.bank.known_questions(country, questions)
+        known = trial_questions(game.bank, country, questions, cfg.max_questions, rng)
         targets = rng.sample(known, cfg.n_targets)
         candidates = [question for question in known if question not in targets]
         trial_seed = rng.random()
-        for method in cfg.methods:
+        for chooser in cfg.choosers:
             with METER.measure() as cost:
-                steps = play_trial(game, METHODS[method], country, candidates, targets, random.Random(trial_seed))
-            method_costs[method] += cost
+                steps = play_trial(game, CHOOSERS[chooser], country, candidates, targets, random.Random(trial_seed))
+            chooser_costs[chooser] += cost
             iso3 = game.bank.countries.index[country]
-            records += [{"trial": trial, "method": method, "country": iso3, **asdict(step)} for step in steps]
+            records += [{"trial": trial, "chooser": chooser, "country": iso3, **asdict(step)} for step in steps]
 
     # Save every step, and the summary table
     with open(run.run_dir / "results.jsonl", "w") as f:
@@ -219,38 +246,42 @@ def evaluate(run: RunContext) -> pd.DataFrame:
     with pd.option_context("display.width", 200, "display.max_columns", None):
         print(table.drop(columns=COST_COLUMNS).round(3).to_string(index=False))
 
-    # Record what the run cost, and print it per method
-    costs = run_costs(records, setup_cost, method_costs, game.elicitor.setup_cost, cfg.n_trials)
+    # Record what the run cost, and print it per chooser
+    costs = run_costs(records, setup_cost, chooser_costs, game.elicitor.setup_cost, cfg.n_trials)
     if run.log is not None:
         run.log.info["costs"] = costs
-    print(pd.DataFrame(costs["methods"]).T.to_string())
+    print(pd.DataFrame(costs["choosers"]).T.to_string())
     return table
 
 
-def run_costs(records: list[dict], setup: Cost, methods: dict[str, Cost], elicitor_setup: dict | None,
+def run_costs(records: list[dict], setup: Cost, choosers: dict[str, Cost], elicitor_setup: dict | None,
               n_trials: int) -> dict:
     """Summarize a play run's cost for run_info.json: setup (model load, plus explicit's table), the whole game,
-    and each method's total, split into choosing questions (select_*) and predicting targets (target_*)."""
+    and each chooser's total, split into choosing questions (select_*) and predicting targets (target_*)."""
     frame = pd.DataFrame(records)
-    by_method = {}
-    for method, cost in methods.items():
-        steps = frame[frame.method == method]
-        by_method[method] = {"passes": cost.passes, "padded_tokens": cost.padded_tokens,
+    by_chooser = {}
+    for chooser, cost in choosers.items():
+        steps = frame[frame.chooser == chooser]
+        by_chooser[chooser] = {"passes": cost.passes, "padded_tokens": cost.padded_tokens,
                              "seconds": round(cost.seconds, 3), "s_per_trial": round(cost.seconds / n_trials, 4),
                              **{column: round(float(steps[column].sum()), 3) for column in COST_COLUMNS}}
-    costs = {"setup": setup.as_dict(), "game": sum(methods.values(), Cost()).as_dict(), "methods": by_method}
+    costs = {"setup": setup.as_dict(), "game": sum(choosers.values(), Cost()).as_dict(), "choosers": by_chooser}
     if elicitor_setup is not None:
         costs["elicitor_setup"] = elicitor_setup
     return costs
 
 
+def eval_fields(cfg: DictConfig) -> dict:
+    """What run_info.json records about a play or context run."""
+    return {**model_fields(cfg), "rule": cfg.rule, "setting": cfg.setting, "eval_split": cfg.eval_split,
+            "model_run": cfg.model_run, "dataset": "countries", "n_trials": cfg.n_trials, "seed": cfg.seed,
+            "split": OmegaConf.to_container(cfg.split, resolve=True), "max_questions": cfg.max_questions}
+
+
 @hydra.main(version_base=None, config_path="../conf", config_name="play")
 def main(cfg: DictConfig) -> None:
-    fields = {"model": cfg.elicitor.name, "dataset": "countries", "methods": list(cfg.methods),
-              "n_trials": cfg.n_trials, "seed": cfg.seed, "trial_length": cfg.trial_length,
-              "split": OmegaConf.to_container(cfg.split), "eval_split": cfg.eval_split,
-              "eval_countries": cfg.eval_countries, "eval_questions": cfg.eval_questions}
-    run_experiment(cfg, "play", fields, [cfg.elicitor.name, *cfg.methods], evaluate)
+    fields = eval_fields(cfg) | {"choosers": list(cfg.choosers), "trial_length": cfg.trial_length}
+    run_experiment(cfg, "play", fields, [fields["approach"], cfg.rule, cfg.setting], evaluate)
 
 
 if __name__ == "__main__":

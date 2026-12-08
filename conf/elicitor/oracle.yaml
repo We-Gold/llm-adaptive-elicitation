@@ -1,4 +1,0 @@
-# The dataset's own answers: exact Bayesian IG, the upper bound for greedy selection.
-_target_: experiments.elicitors.OracleElicitor
-name: oracle
-eps: 0.0

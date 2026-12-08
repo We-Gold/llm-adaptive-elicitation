@@ -11,20 +11,20 @@ from experiments.paths import resolve
 class TrainingState(NamedTuple):
     step: int
     best_val_loss: float
-    best_block_losses: dict = {}   # best val loss per val block, when there are several (best_<block>/)
+    best_block_losses: dict = {}   # best val loss per setting (best_<setting>/)
 
 
 def checkpoint_dir(run_dir: str | Path, name: str) -> Path:
-    """Return the folder of a training run's checkpoint: best, best_<val block> or last."""
+    """Return the folder of a training run's checkpoint: best, best_<setting> or last."""
     return Path(resolve(run_dir)) / "checkpoints" / name
 
 
 class Checkpointer:
     """A training run's checkpoints.
 
-    best/ holds the model at the best validation loss (the mean over val blocks), and best_<block>/ the model at
-    each block's best loss when there are several (split unit "both": best_A, best_B, best_C). last/ also holds the optimizer, scheduler, RNG state and
-    step, so a stopped run continues exactly where it left off.
+    best/ holds the model at the best validation loss (the mean over the val settings), and best_<setting>/ the
+    model at each setting's best loss (best_new_questions, ...). last/ also holds the optimizer, scheduler, RNG
+    state and step, so a stopped run continues exactly where it left off.
     """
 
     def __init__(self, run_dir: Path):

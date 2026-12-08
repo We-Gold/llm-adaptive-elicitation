@@ -15,11 +15,6 @@ class SequenceElicitor(ImplicitElicitor):
     n_targets + n_candidates * (1 + 2 * n_targets) prompts.
     """
 
-    def __init__(self, name: str, run_dir: str, checkpoint="best", batch_size=64, device="cpu"):
-        super().__init__(name, run_dir, checkpoint, batch_size, device)
-        if self.model.head != "yes_prob":
-            raise ValueError(f"the sequence elicitor needs a yes_prob model, not {self.model.head!r}")
-
     def scores(self, history: History, candidates: list[int], targets: list[int]) -> torch.Tensor:
         # Write every prompt for the step, so one batched pass scores them all
         prompts = self._prompts(history, targets) + self._prompts(history, candidates)

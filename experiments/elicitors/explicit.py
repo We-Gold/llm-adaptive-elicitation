@@ -1,5 +1,6 @@
 import hashlib
 import json
+from pathlib import Path
 
 import torch
 
@@ -13,20 +14,25 @@ from experiments.elicitors.qa_model import explicit_prompt, load_trained
 CACHE_KEY_LENGTH = 10
 
 
+def table_path(run_dir: str, checkpoint: str, questions: list[int]) -> Path:
+    """Where a checkpoint's predicted country x question table for these questions is cached."""
+    key = hashlib.sha1(str(sorted(questions)).encode()).hexdigest()[:CACHE_KEY_LENGTH]
+    return checkpoint_dir(run_dir, checkpoint) / f"p_yes_{key}.pt"
+
+
 class ExplicitElicitor(MatrixElicitor):
     """The explicit model f(country, question): predicts the whole country x question matrix once, then runs
     exact Bayes over it. The matrix is cached in the checkpoint folder, keyed by the game's questions, with what
     it cost to predict next to it, so a run that reuses it still reports that cost."""
 
-    def __init__(self, name: str, run_dir: str, checkpoint="best", eps=0.0, batch_size=64, device="cpu"):
-        super().__init__(name, eps)
+    def __init__(self, run_dir: str, checkpoint="best", batch_size=64, device="cpu"):
+        super().__init__()
         self.run_dir, self.checkpoint, self.batch_size, self.device = run_dir, checkpoint, batch_size, device
 
     def setup(self, bank: CountryBank, questions: list[int]) -> None:
         """Predict (or load from the cache) P(yes) for every country and game question."""
         # Reuse the predicted matrix if this checkpoint already scored these questions
-        key = hashlib.sha1(str(sorted(questions)).encode()).hexdigest()[:CACHE_KEY_LENGTH]
-        cache = checkpoint_dir(self.run_dir, self.checkpoint) / f"p_yes_{key}.pt"
+        cache = table_path(self.run_dir, self.checkpoint, questions)
         cost_file = cache.with_suffix(".cost.json")
         if cache.exists():
             predicted = torch.load(cache)

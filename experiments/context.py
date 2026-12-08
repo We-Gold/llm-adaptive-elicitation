@@ -1,10 +1,10 @@
 """How well an elicitor chooses and predicts given k questions already answered, for each k in context_lengths.
 
-    python -m experiments.context elicitor=implicit elicitor.run_dir=outputs/compare/train_implicit
+    python -m experiments.context model_run=outputs/<experiment>/train/... setting=new_questions
 
-The game (experiments/play.py) asks questions the method itself chose, so the number asked and how well they were
+The game (experiments/play.py) asks questions its chooser picked, so the number asked and how well they were
 chosen move together. Here every elicitor is handed the same context instead: per trial, one sequence of
-answered questions (random or oracle-greedy, set by context_policy), cut at each length k. At each cut the
+answered questions (random or exact-greedy, set by context_policy), cut at each length k. At each cut the
 elicitor scores every remaining candidate, and its scores are compared with the exact IG from the dataset.
 The same seed gives every elicitor the same trials and contexts, so runs of different elicitors line up row by row.
 """
@@ -16,29 +16,28 @@ import hydra
 import numpy as np
 import pandas as pd
 import torch
-from omegaconf import DictConfig, OmegaConf
-from tqdm import trange
+from omegaconf import DictConfig
 
-from experiments.common import RunContext, run_experiment
+from experiments.common import RunContext, progress_range, run_experiment
 from experiments.costs import METER
 from experiments.elicitors.base import History
 from experiments.infogain import posterior
 from experiments.paper_metrics import paper_metrics
-from experiments.play import PROBABILITY_CLIP, Game, setup_game
+from experiments.play import PROBABILITY_CLIP, Game, eval_fields, setup_game, trial_questions
 from experiments.results import MIN_BEST_IG, ig_ratio
 
-CONTEXT_POLICIES = ("random", "oracle")
+CONTEXT_POLICIES = ("random", "exact")
 
 
 def build_context(game: Game, country: int, pool: list[int], length: int, policy: str,
                   rng: random.Random) -> History:
-    """Answer length questions from pool for the hidden country, chosen at random or by oracle-greedy IG."""
+    """Answer length questions from pool for the hidden country, chosen at random or by exact-greedy IG."""
     history, pool = [], list(pool)
     for _ in range(min(length, len(pool))):
         if policy == "random":
             choice = rng.randrange(len(pool))
         else:
-            choice = int(torch.argmax(game.oracle.scores(history, pool, [])))
+            choice = int(torch.argmax(game.exact.scores(history, pool, [])))
         question = pool.pop(choice)
         history.append((question, int(game.bank.answers[country, question])))
     return history
@@ -56,7 +55,7 @@ def rank_correlation(estimate: np.ndarray, exact: np.ndarray) -> float:
 
 def score_state(game: Game, country: int, history: History, candidates: list[int], targets: list[int]) -> dict:
     """Score the elicitor at one context: its choice and ranking against the exact IG, and its target predictions."""
-    exact = game.oracle.scores(history, candidates, targets).numpy()
+    exact = game.exact.scores(history, candidates, targets).numpy()
     with METER.measure() as cost:
         estimate = game.elicitor.scores(history, candidates, targets).float().numpy()
     choice = int(np.argmax(estimate))
@@ -80,7 +79,7 @@ def summarize(records: list[dict]) -> pd.DataFrame:
     rows = []
     for n_context, group in frame.groupby("n_context"):
         informative = group[group.best_ig > MIN_BEST_IG]
-        row = {"method": "model_ig", "n_context": n_context, "n_trials": len(group),
+        row = {"n_context": n_context, "n_trials": len(group),
                "n_consistent": group.n_consistent.mean(),
                "chosen_ig": group.chosen_ig.mean(), "best_ig": group.best_ig.mean(), "random_ig": group.random_ig.mean(),
                "regret": (group.best_ig - group.chosen_ig).mean(),
@@ -109,17 +108,16 @@ def evaluate(run: RunContext) -> pd.DataFrame:
     if cfg.context_policy not in CONTEXT_POLICIES:
         raise ValueError(f"context_policy must be one of {CONTEXT_POLICIES}, not {cfg.context_policy!r}")
     lengths = sorted(set(cfg.context_lengths))
-    game, questions = setup_game(cfg, run.device)
+    game, questions, countries = setup_game(cfg, run.device)
 
-    # Visit the eval split's countries (all of them unless the split holds out countries) in a seeded order
+    # Visit the setting's countries in a seeded order
     rng = random.Random(cfg.seed)
-    countries = list(game.bank.split_countries(**cfg.split)[cfg.eval_countries])
     rng.shuffle(countries)
 
     records = []
-    for trial in trange(cfg.n_trials):
+    for trial in progress_range(run.run_dir, cfg.n_trials):
         country = countries[trial % len(countries)]
-        known = game.bank.known_questions(country, questions)
+        known = trial_questions(game.bank, country, questions, cfg.max_questions, rng)
         targets = rng.sample(known, cfg.n_targets)
         pool = [question for question in known if question not in targets]
 
@@ -155,11 +153,8 @@ def resummarize(run_dir: str) -> pd.DataFrame:
 
 @hydra.main(version_base=None, config_path="../conf", config_name="context")
 def main(cfg: DictConfig) -> None:
-    fields = {"model": cfg.elicitor.name, "dataset": "countries", "n_trials": cfg.n_trials, "seed": cfg.seed,
-              "context_lengths": list(cfg.context_lengths), "context_policy": cfg.context_policy,
-              "split": OmegaConf.to_container(cfg.split), "eval_split": cfg.eval_split,
-              "eval_countries": cfg.eval_countries, "eval_questions": cfg.eval_questions}
-    run_experiment(cfg, "context", fields, [cfg.elicitor.name, cfg.context_policy], evaluate,
+    fields = eval_fields(cfg) | {"context_lengths": list(cfg.context_lengths), "context_policy": cfg.context_policy}
+    run_experiment(cfg, "context", fields, [fields["approach"], cfg.rule, cfg.setting], evaluate,
                    step_col="n_context")
 
 

@@ -1,0 +1,15 @@
+question: Which approach elicits best, at what cost, and does it hold at scale?
+depends_on: [training_format, tune_lr, label_smoothing]
+train:
+  backbone: [llama1b, llama8b]
+  approach: [explicit, implicit, sequence]
+  seed: {llama1b: [0, 1, 2], llama8b: [0, 1, 2]}
+evaluate:
+  references: [exact]
+  eval_split: test
+  setting: [new_questions, new_countries]
+  # Sequence also with Wang et al.'s target-directed rule: their full method
+  rule: {explicit: [country_ig], implicit: [country_ig], sequence: [country_ig, target_ig], exact: [country_ig]}
+  play: {choosers: [model, random, exact]}
+  # Context scores choices by information about the country, which the target rule doesn't aim for
+  context: {rule: country_ig}

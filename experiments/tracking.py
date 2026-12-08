@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import NamedTuple
 
 import pandas as pd
-import torch
 from hydra.core.hydra_config import HydraConfig
 from omegaconf import DictConfig, OmegaConf
 
@@ -22,16 +21,21 @@ class GitState(NamedTuple):
     dirty: bool | None   # uncommitted changes when the run started
 
 
+def group_column(table: pd.DataFrame) -> str | None:
+    """The column a results table is split by: play's chooser, the paper eval's method, or none (context)."""
+    return next((column for column in ("chooser", "method") if column in table), None)
+
+
 def git_commit() -> GitState:
-    """Identify the code being run, reading GIT_COMMIT where there's no .git (code copied to Turing)."""
+    """Identify the code being run. Compute nodes have no git: there it reads GIT_COMMIT ("<commit>:dirty" or
+    "<commit>:clean"), which the pipeline sets when submitting the job."""
     try:
         commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True)
         status = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True)
         return GitState(commit.stdout.strip(), bool(status.stdout.strip()))
     except (OSError, subprocess.CalledProcessError):
-        stamp = ROOT / "GIT_COMMIT"
-        if stamp.exists():
-            commit, state = stamp.read_text().split()
+        if os.environ.get("GIT_COMMIT"):
+            commit, state = os.environ["GIT_COMMIT"].split(":")
             return GitState(commit, state == "dirty")
         return GitState(None, None)
 
@@ -66,6 +70,7 @@ class RunLog:
 
     def _describe_run(self, cfg: DictConfig, device: str, fields: dict, kind: str) -> dict:
         """Collect the run's headline settings, code version and machine, continuing any earlier attempt."""
+        import torch   # here, so tools that only read runs (make jobs) don't load it
         previous = self._previous_info()
         git = git_commit()
         return {
@@ -110,8 +115,9 @@ class RunLog:
             self.wandb.log(metrics, step=step)
 
     def finish(self, table: pd.DataFrame | None = None, error: BaseException | None = None,
-               step_col="n_selected", group_col="method") -> None:
-        """Record the outcome, upload the table (one row per group_col and step_col) and close the W&B run."""
+               step_col="n_selected") -> None:
+        """Record the outcome, upload the table (one row per step_col, and per chooser or method if it has one) and
+        close the W&B run."""
         # Record the outcome locally
         self.info.update(status="failed" if error else "done", error=repr(error) if error else None,
                          finished=datetime.now().isoformat(timespec="seconds"),
@@ -122,22 +128,24 @@ class RunLog:
 
         # Upload the table and the run's files, then close the W&B run
         if table is not None:
-            self._log_table(table, step_col, group_col)
+            self._log_table(table, step_col)
         self.wandb.summary.update({"status": self.info["status"], "duration_s": self.info["duration_s"]})
         self.wandb.finish(exit_code=1 if error else 0)
 
-    def _log_table(self, table: pd.DataFrame, step_col: str, group_col: str) -> None:
+    def _log_table(self, table: pd.DataFrame, step_col: str) -> None:
         """Plot every numeric column per group against questions asked, and save the run's files as an artifact."""
         import wandb
 
         # Plot each metric against questions asked, one series per group (W&B globs only match suffixes, so each
         # group's prefix gets its own definition)
         metrics = [column for column in table.select_dtypes("number").columns if column != step_col]
+        group_col = group_column(table)
+        prefix = (lambda row: f"{row[group_col]}/") if group_col else (lambda row: "")
         self.wandb.define_metric("questions_asked")
-        for group in table[group_col].unique():
+        for group in table[group_col].unique() if group_col else []:
             self.wandb.define_metric(f"{group}/*", step_metric="questions_asked")
         for step, rows in table.groupby(step_col):
-            values = {f"{row[group_col]}/{metric}": row[metric] for _, row in rows.iterrows() for metric in metrics}
+            values = {f"{prefix(row)}{metric}": row[metric] for _, row in rows.iterrows() for metric in metrics}
             self.wandb.log({"questions_asked": step, **values})
 
         # Save the full table and the run's files as an artifact

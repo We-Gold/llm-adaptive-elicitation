@@ -2,7 +2,7 @@
 reports (experiments/report.py) and the notebooks all show the same numbers.
 
     from experiments import results
-    runs = results.find_runs("compare")
+    runs = results.find_runs("main")
     per_length, overall = results.context_summary(runs[0])
 
 Every statistic is computed from a run's per-trial results.jsonl, with 95% percentile-bootstrap intervals from
@@ -20,7 +20,6 @@ import pandas as pd
 import yaml
 
 from experiments.paths import ROOT
-from experiments.settings import SETTINGS, setting_parts
 
 OUTPUTS = ROOT / "outputs"
 N_BOOT = 2000
@@ -30,9 +29,9 @@ MIN_BEST_IG = 1e-6
 # Context runs are summarized by their mean over context lengths 0..SUMMARY_MAX_CONTEXT (the range tuning selects on)
 SUMMARY_MAX_CONTEXT = 10
 # Overrides that say where a run is, not how it was set up
-IGNORED_OVERRIDES = ("experiment_name", "elicitor.run_dir", "hydra.")
-# Play methods that choose questions without the elicitor: their choices are the same in every run of an experiment
-REFERENCE_METHODS = ("random", "oracle_ig")
+IGNORED_OVERRIDES = ("experiment_name", "model_run", "hydra.")
+# Choosers that pick questions without the model: their choices are the same in every run of an experiment
+REFERENCE_CHOOSERS = ("random", "exact")
 
 
 @dataclass
@@ -48,20 +47,6 @@ class Run:
         return cls(path, json.loads((path / "run_info.json").read_text()))
 
     @property
-    def experiment(self) -> str:
-        return self.path.relative_to(OUTPUTS).parts[0]
-
-    @property
-    def name(self) -> str:
-        """Its folder inside the experiment, e.g. context_explicit or context_explicit/elicitor.eps-0.1."""
-        return self.path.relative_to(OUTPUTS / self.experiment).as_posix()
-
-    @property
-    def step(self) -> str:
-        """The experiment file's step that made it."""
-        return self.name.split("/")[0]
-
-    @property
     def kind(self) -> str:
         return self.info.get("kind", "")
 
@@ -71,8 +56,8 @@ class Run:
 
     @property
     def model(self) -> str:
-        """The elicitor (play, context), trained task (train) or baseline model (eval)."""
-        return self.info.get("task") if self.kind == "train" else self.info.get("model")
+        """The approach (train, play, context) or baseline model (eval)."""
+        return self.info.get("approach") or self.info.get("model")
 
     @cached_property
     def cfg(self) -> dict:
@@ -85,7 +70,7 @@ class Run:
     @cached_property
     def model_run(self) -> "Run | None":
         """The training run whose model it uses, if it uses one and that folder is here."""
-        run_dir = (self.cfg.get("elicitor") or {}).get("run_dir") if self.kind in ("play", "context") else None
+        run_dir = self.cfg.get("model_run") if self.kind in ("play", "context") else None
         if not run_dir or not (ROOT / run_dir / "run_info.json").exists():
             return None
         return Run.load(run_dir)
@@ -96,29 +81,14 @@ class Run:
         return self.info.get("eval_split") or (self.cfg.get("eval_split") if self.kind in ("play", "context") else None)
 
     @property
-    def eval_countries(self) -> str | None:
-        """The countries part hidden in play / context (the eval split for runs from before it could differ)."""
-        return self.info.get("eval_countries") or self.cfg.get("eval_countries") or self.eval_split
-
-    @property
-    def eval_questions(self) -> str | None:
-        """The questions part asked and used as targets (the eval split for runs from before it could differ)."""
-        return self.info.get("eval_questions") or self.cfg.get("eval_questions") or self.eval_split
-
-    @property
     def setting(self) -> str | None:
-        """For a play / context run on split unit "both": A, B or C (bank.SETTINGS), by its countries and questions
-        part; None otherwise."""
-        if self.kind not in ("play", "context") or (self.cfg.get("split") or {}).get("unit") != "both":
-            return None
-        parts = (self.eval_countries, self.eval_questions)
-        return next((name for name in SETTINGS for part in ("val", "test") if setting_parts(name, part) == parts),
-                    None)
+        """The setting a play / context run is scored in (new_questions, new_countries, new_both)."""
+        return self.info.get("setting") if self.kind in ("play", "context") else None
 
     @property
     def checkpoint(self) -> str | None:
-        """The checkpoint of its model it used (best, best_A, ...), for play / context runs."""
-        return (self.cfg.get("elicitor") or {}).get("checkpoint") if self.kind in ("play", "context") else None
+        """The checkpoint of its model it used (best_<setting>), for play / context runs with a model."""
+        return f"best_{self.setting}" if self.model_run is not None else None
 
     @property
     def backbone(self) -> str | None:
@@ -158,13 +128,6 @@ def find_runs(experiment: str, finished_only: bool = True) -> list[Run]:
     """Every run folder of an experiment, sorted by folder."""
     runs = [Run.load(path.parent) for path in sorted((OUTPUTS / experiment).rglob("run_info.json"))]
     return [run for run in runs if run.done or not finished_only]
-
-
-def varying_settings(runs: list[Run]) -> list[str]:
-    """The settings whose values differ between runs, in the order they first appear."""
-    all_settings = [run.settings for run in runs]
-    keys = list(dict.fromkeys(key for settings in all_settings for key in settings))
-    return [key for key in keys if len({repr(settings.get(key)) for settings in all_settings}) > 1]
 
 
 # --- Bootstrap over trials ---
@@ -246,22 +209,45 @@ def context_summary(run: Run, max_context: int = SUMMARY_MAX_CONTEXT) -> tuple[p
 
 # --- Play runs ---
 
+def auroc(scores, labels) -> float:
+    """How well scores separate yes (1) from no (0): the chance a random yes scores above a random no, ties half."""
+    scores, labels = np.asarray(scores, float), np.asarray(labels) == 1
+    n_yes, n_no = labels.sum(), (~labels).sum()
+    if n_yes == 0 or n_no == 0:
+        return np.nan
+    ranks = pd.Series(scores).rank().to_numpy()
+    return (ranks[labels].sum() - n_yes * (n_yes + 1) / 2) / (n_yes * n_no)
+
+
+def target_scores(games: pd.DataFrame) -> pd.DataFrame:
+    """Per chooser and questions asked: how often a target's answer is no (the accuracy of always answering no),
+    and the AUROC of the elicitor's target predictions (none if it doesn't predict them)."""
+    rows = []
+    for (chooser, n_selected), group in games.groupby(["chooser", "n_selected"], sort=False):
+        truth = np.concatenate(group.truth.to_list())
+        row = {"chooser": chooser, "n_selected": n_selected, "always_no": 1 - truth.mean()}
+        if group.p_yes.notna().all():
+            row["auroc"] = auroc(np.concatenate(group.p_yes.to_list()), truth)
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
 def play_summary(run: Run) -> pd.DataFrame:
-    """Summarize a play run: one row per method and number of questions asked.
+    """Summarize a play run: one row per chooser and number of questions asked.
 
     n_consistent is the mean number of countries left and identified the share of games with one left, each with an
     interval; top1 (the true country ranked first) and the target-prediction metrics come from metrics.csv.
     """
     games = run.read_trials()
-    metrics = run.read_metrics().set_index(["method", "n_selected"])
+    metrics = run.read_metrics().set_index(["chooser", "n_selected"])
     rows = []
-    for method, steps in games.groupby("method", sort=False):
+    for chooser, steps in games.groupby("chooser", sort=False):
         left = steps.drop_duplicates(["trial", "n_selected"]).pivot(index="trial", columns="n_selected",
                                                                      values="n_consistent")
         counts, found = left.to_numpy(float), (left.to_numpy(float) == 1).astype(float)
         found[np.isnan(counts)] = np.nan
         idx = _resample(len(counts))
-        table = pd.DataFrame({"method": method, "n_selected": left.columns, "n_trials": (~np.isnan(counts)).sum(0)})
+        table = pd.DataFrame({"chooser": chooser, "n_selected": left.columns, "n_trials": (~np.isnan(counts)).sum(0)})
         for name, values in (("n_consistent", counts), ("identified", found)):
             table[name] = _nanmean(values, 0)
             table[f"{name}_lo"], table[f"{name}_hi"] = _interval(_nanmean(values[idx], 1))
@@ -270,19 +256,46 @@ def play_summary(run: Run) -> pd.DataFrame:
 
     for column in ("top1", "accuracy", "nll", "brier", "ece", "ece2"):
         if column in metrics:
-            table[column] = [metrics[column].get((m, n)) for m, n in zip(table.method, table.n_selected)]
-    return table
+            table[column] = [metrics[column].get((m, n)) for m, n in zip(table.chooser, table.n_selected)]
+    return table.merge(target_scores(games), on=["chooser", "n_selected"], how="left")
+
+
+def known_country(run: Run) -> dict | None:
+    """How well an explicit play run's table predicts answers if the country were known: its predictions at the
+    true country for every known answer of the setting's countries and questions, scored by accuracy and AUROC,
+    with the accuracy of always answering no. None for other elicitors, or if the table isn't cached. Needs the
+    experiment dependencies (torch)."""
+    if run.model != "explicit" or run.model_run is None:
+        return None
+    import torch
+    from experiments.bank import CountryBank
+    from experiments.elicitors.explicit import table_path
+    from experiments.settings import setting_parts
+
+    bank, cfg = CountryBank.load(), run.cfg
+    countries_part, questions_part = setting_parts(cfg["setting"], cfg["eval_split"])
+    questions = bank.split(**cfg["split"])[questions_part]
+    countries = list(bank.split_countries(**cfg["split"])[countries_part])
+    path = table_path(str(run.model_run.path), run.checkpoint, questions)
+    if not path.exists():
+        return None
+    predicted = torch.load(path).numpy()[countries]
+    truth = bank.answers[countries][:, questions].numpy()
+    known = ~np.isnan(truth)
+    p_yes, truth = predicted[known], truth[known]
+    return {"n_answers": int(known.sum()), "always_no": 1 - truth.mean(),
+            "accuracy": ((p_yes > 0.5) == truth).mean(), "auroc": auroc(p_yes, truth)}
 
 
 def play_costs(run: Run) -> pd.DataFrame:
-    """A play run's cost per method: seconds per game in total, choosing questions and predicting targets, and the
+    """A play run's cost per chooser: seconds per game in total, choosing questions and predicting targets, and the
     run's one-time setup (model load, plus the elicitor's table if it builds one, whose time includes the load)."""
     info = run.info
     costs, n_trials = info.get("costs") or {}, info.get("n_trials")
     setup, table = costs.get("setup") or {}, costs.get("elicitor_setup") or {}
     rows = []
-    for method, cost in (costs.get("methods") or {}).items():
-        rows.append({"method": method, "n_trials": n_trials, "s_per_game": cost.get("s_per_trial"),
+    for chooser, cost in (costs.get("choosers") or {}).items():
+        rows.append({"chooser": chooser, "n_trials": n_trials, "s_per_game": cost.get("s_per_trial"),
                      "select_s_per_game": cost.get("select_s", np.nan) / n_trials,
                      "target_s_per_game": cost.get("target_s", np.nan) / n_trials,
                      "passes_per_game": cost.get("passes", np.nan) / n_trials,
@@ -315,56 +328,3 @@ def train_summary(run: Run) -> dict:
                if key.startswith("val/") and key != "val/loss"},
             **{key: value for key, value in run.info.items() if key.startswith(("best_step_", "best_val_loss_"))},
             "train_s": train_cost.get("seconds", run.info.get("duration_s"))}
-
-
-# --- Choosing a model per setting (split unit "both") ---
-
-def example_losses(run: Run, setting: str) -> np.ndarray | None:
-    """Every val example's loss in a setting's val block, at the run's checkpoint for that setting (best_<setting>)."""
-    path = run.path / "checkpoints" / f"best_{setting}" / "val_losses.json"
-    return np.array(json.loads(path.read_text())[setting]) if path.exists() else None
-
-
-def paired_difference(first: np.ndarray, second: np.ndarray) -> tuple[float, float, float]:
-    """Mean of first - second over the same examples, with a 95% bootstrap interval resampling examples."""
-    difference = first - second
-    samples = difference[_resample(len(difference))].mean(1)
-    low, high = _interval(samples)
-    return float(difference.mean()), float(low), float(high)
-
-
-def select_per_setting(runs: list[Run], settings=tuple(SETTINGS)) -> pd.DataFrame:
-    """Choose a training run (config) and checkpoint per setting among runs of one model trained on split "both".
-
-    The shared config has the lowest mean over the settings of its best val loss in each. A setting uses another
-    config only if that config's val loss in the setting is lower than the shared one's by more than noise: the
-    95% interval of the paired difference over the setting's val examples (same examples for every run) excludes
-    0. Each setting uses its own checkpoint (best_<setting>) of the chosen run. One row per setting.
-    """
-    runs = [run for run in runs if all(f"best_val_loss_{s}" in run.info for s in settings)]
-    if not runs:
-        return pd.DataFrame()
-    loss = {run.name: {s: run.info[f"best_val_loss_{s}"] for s in settings} for run in runs}
-    shared = min(runs, key=lambda run: np.mean(list(loss[run.name].values())))
-    rows = []
-    for setting in settings:
-        best = min(runs, key=lambda run: loss[run.name][setting])
-        row = {"setting": setting, "shared_run": shared.name, "best_run": best.name, "chosen_run": shared.name,
-               "difference": np.nan, "difference_lo": np.nan, "difference_hi": np.nan}
-        if best is not shared:
-            shared_losses, best_losses = example_losses(shared, setting), example_losses(best, setting)
-            if shared_losses is not None and best_losses is not None and len(shared_losses) == len(best_losses):
-                difference, low, high = paired_difference(shared_losses, best_losses)
-                row.update(difference=difference, difference_lo=low, difference_hi=high)
-                if low > 0:
-                    row["chosen_run"] = best.name
-        chosen = shared if row["chosen_run"] == shared.name else best
-        row.update(checkpoint=f"best_{setting}", best_step=chosen.info.get(f"best_step_{setting}"),
-                   val_loss=loss[chosen.name][setting], shared_val_loss=loss[shared.name][setting])
-        rows.append(row)
-    return pd.DataFrame(rows)
-
-
-def eval_summary(run: Run) -> pd.DataFrame:
-    """A baseline eval run's metrics per method and number of questions asked, as the shared metrics scored them."""
-    return run.read_metrics()

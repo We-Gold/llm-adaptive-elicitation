@@ -22,9 +22,14 @@ def bank():
     return CountryBank.load()
 
 
+def load_split(name):
+    """A split config as a run with seed 0 resolves it."""
+    return OmegaConf.merge(OmegaConf.load(ROOT / "conf" / "split" / f"{name}.yaml"), {"seed": 0})
+
+
 @pytest.fixture(scope="module")
 def split_cfg():
-    return OmegaConf.load(ROOT / "conf" / "split" / "by_group.yaml")
+    return load_split("by_group")
 
 
 @pytest.fixture(scope="module")
@@ -86,7 +91,7 @@ def test_explicit_examples_match_matrix(bank):
         assert example.answer == bank.answers[example.country, example.question].item()
 
 
-@pytest.mark.parametrize("history_policy", ["random", "oracle_greedy", "mix"])
+@pytest.mark.parametrize("history_policy", ["random", "exact_greedy", "mix"])
 def test_history_targets_are_exact(bank, split, history_policy):
     questions = split["train"]
     sampler = HistorySampler(bank, questions, max_len=6, history_policy=history_policy, seed=3)
@@ -127,7 +132,7 @@ def test_target_info_gain_ignores_unknown_answers():
 
 
 def test_country_split_holds_out_countries_and_shares_questions(bank, split, split_cfg):
-    cfg = OmegaConf.load(ROOT / "conf" / "split" / "by_country.yaml")
+    cfg = load_split("by_country")
     questions, countries = bank.split(**cfg), bank.split_countries(**cfg)
     assert sorted(countries["train"] + countries["val"] + countries["test"]) == list(range(bank.n_countries))
     assert [len(countries[name]) for name in ("train", "val", "test")] == [136, 29, 30]
@@ -141,7 +146,7 @@ def test_country_split_holds_out_countries_and_shares_questions(bank, split, spl
 
 
 def test_held_out_countries_never_reach_training(bank):
-    countries = bank.split_countries(**OmegaConf.load(ROOT / "conf" / "split" / "by_country.yaml"))
+    countries = bank.split_countries(**load_split("by_country"))
     train = set(countries["train"])
     assert {example.country for example in explicit_examples(bank, [0, 1, 2], countries["train"])} <= train
 
@@ -165,22 +170,27 @@ def test_sampler_without_countries_is_unchanged(bank):
     assert default == explicit
 
 
-def test_both_split_holds_out_countries_and_question_groups(bank, split):
-    both = OmegaConf.load(ROOT / "conf" / "split" / "both.yaml")
+def test_countries_and_questions_split_scores_each_setting_on_its_parts(bank, split):
+    both = load_split("countries_and_questions")
     assert bank.split(**both) == split   # questions: the group split
     countries = bank.split_countries(**both)
     assert countries == bank.split_countries(**{**both, "unit": "country"})
     for part in ("val", "test"):
-        blocks = bank.eval_blocks(part, **both)
-        assert blocks["A"] == (countries["train"], split[part])
-        assert blocks["B"] == (countries[part], split["train"])
-        assert blocks["C"] == (countries[part], split[part])
-    # Without "both", one block: the part's countries and questions
-    assert bank.eval_blocks("val", **{**both, "unit": "group"}) == {"": (list(range(bank.n_countries)), split["val"])}
+        blocks = bank.eval_blocks(part, ["new_questions", "new_countries", "new_both"], **both)
+        assert blocks["new_questions"] == (countries["train"], split[part])
+        assert blocks["new_countries"] == (countries[part], split["train"])
+        assert blocks["new_both"] == (countries[part], split[part])
+
+    # A split that holds out only questions has every country in every part, and no new countries to score
+    group = {**both, "unit": "group"}
+    assert bank.eval_blocks("val", ["new_questions"], **group) == {
+        "new_questions": (list(range(bank.n_countries)), split["val"])}
+    with pytest.raises(ValueError, match="holds out countries"):
+        bank.eval_blocks("val", ["new_countries"], **group)
 
 
-def test_both_split_training_never_sees_held_out_countries_or_questions(bank):
-    both = OmegaConf.load(ROOT / "conf" / "split" / "both.yaml")
+def test_countries_and_questions_training_never_sees_held_out_countries_or_questions(bank):
+    both = load_split("countries_and_questions")
     split, countries = bank.split(**both), bank.split_countries(**both)
     sampler = HistorySampler(bank, split["train"], max_len=15, seed=0, countries=countries["train"])
     for example in itertools.islice(sampler, 200):
@@ -191,7 +201,7 @@ def test_both_split_training_never_sees_held_out_countries_or_questions(bank):
 def test_explicit_target_elicitor_scores_its_table_by_target_information():
     from experiments.elicitors.explicit import ExplicitElicitor, ExplicitTargetElicitor
     table = torch.tensor([[0.9, 0.8, 0.1], [0.8, 0.2, 0.2], [0.1, 0.9, 0.7], [0.2, 0.1, 0.9]], dtype=torch.float64)
-    target, country = ExplicitTargetElicitor("explicit_target", "unused"), ExplicitElicitor("explicit", "unused")
+    target, country = ExplicitTargetElicitor("unused"), ExplicitElicitor("unused")
     for elicitor in (target, country):
         elicitor.set_matrix(table)
     history = [(1, 1)]

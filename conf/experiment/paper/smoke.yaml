@@ -1,0 +1,5 @@
+shared:
+  eval: {wandb: {enabled: false}}
+
+steps:
+  eval_gpt2: {run: eval, model: gpt2, dataset: countries, n_trials: 3}

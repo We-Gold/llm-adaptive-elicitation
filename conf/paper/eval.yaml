@@ -1,0 +1,19 @@
+# Trial-based eval of Wang et al.'s setup (experiments/paper/run.py), from the repo root:
+# python -m experiments.paper.run model=metatrained dataset=countries n_trials=500
+defaults:
+  - common: run
+  - model: gpt2  # cheap default so a bare run never pulls the 8B model
+  - dataset: twentyq_noobj
+  - _self_
+
+hydra:
+  searchpath: [file://conf]  # common/ is shared with the main programs (relative to the repo root)
+
+run_name: ${model.name}_${dataset.name}
+methods: [random, info_gain]  # any of random, info_gain, mcts, similarity
+n_designs: 20                 # candidate questions per trial (paper: N=20)
+n_targets: 5                  # held-out target questions per trial (paper: K=5)
+trial_length: 5               # target predictions recorded after 0..trial_length-1 questions asked
+proportion: null              # keep trials whose targets' answers average under this share: 0.5 medium, 0.3 hard
+n_trials: 100
+save_every: 200               # trials between partial saves of results.json

@@ -20,8 +20,20 @@ def test_game_table_uploads_to_wandb(monkeypatch, tmp_path):
     log = RunLog.__new__(RunLog)
     log.run_dir = tmp_path
     log.wandb = wandb.init(project="test", dir=str(tmp_path))
-    table = pd.DataFrame({"method": ["random", "model_ig"] * 2, "n_selected": [0, 0, 1, 1], "n_trials": [2] * 4,
+    table = pd.DataFrame({"chooser": ["random", "model"] * 2, "n_selected": [0, 0, 1, 1], "n_trials": [2] * 4,
                           "accuracy": [0.5, 0.5, 0.6, 0.7]})
     (tmp_path / "metrics.csv").write_text(table.to_csv(index=False))
-    log._log_table(table, step_col="n_selected", group_col="method")
+    log._log_table(table, step_col="n_selected")
+    log.wandb.finish()
+
+
+def test_context_table_uploads_to_wandb(monkeypatch, tmp_path):
+    # A context table has no chooser: one series per metric
+    monkeypatch.setenv("WANDB_MODE", "offline")
+    log = RunLog.__new__(RunLog)
+    log.run_dir = tmp_path
+    log.wandb = wandb.init(project="test", dir=str(tmp_path))
+    table = pd.DataFrame({"n_context": [0, 2], "n_trials": [2, 2], "ig_ratio": [0.7, 0.8]})
+    (tmp_path / "metrics.csv").write_text(table.to_csv(index=False))
+    log._log_table(table, step_col="n_context")
     log.wandb.finish()

@@ -5,6 +5,7 @@ Choosing yes/no questions that identify a hidden country, with LLMs that estimat
 ```bash
 make setup        # install dependencies (uv, Python 3.12)
 make smoke        # train and evaluate everything on gpt2 in a few minutes (conf/experiment/smoke.yaml)
+make test         # the tests
 make              # list every target
 ```
 
@@ -21,19 +22,23 @@ make              # list every target
 
 ## Running experiments
 
-An experiment is a file in `conf/experiment/` listing its steps: which models to train, which to play or
-evaluate, and their settings ([docs](docs/experiments.md#experiment-files)).
+An experiment is a file in `conf/experiment/`: the question it answers, the experiments it depends on, what it
+trains and evaluates, and what it decides for the experiments after it
+([docs](docs/experiments.md#questions-and-experiments)).
 
 ```bash
-make plan EXP=compare          # print the commands it would run
-make experiment EXP=compare    # run them here, in order; results in outputs/compare/<step>/
-make runs                      # every run so far, in runs.csv
-make report EXP=compare        # its results for sharing: CSVs and REPORT.md in results/compare/
+make graph                     # every experiment in order: runs done, and what it has decided
+make resolve EXP=main          # the values its runs read from other experiments, and where each is written
+make plan EXP=main             # the commands it would run
+make experiment EXP=main       # run them here; results in outputs/main/, the report in results/main/
+make report EXP=main           # rebuild the report (CSVs and REPORT.md) from the run folders
 ```
 
-Rerunning an experiment skips finished steps and resumes unfinished training. For a one-off run, call a
-program directly with Hydra settings:
-`uv run --group experiments python -m experiments.train task=implicit backbone=gpt2 optim.max_steps=50`.
+Rerunning an experiment skips finished runs and resumes unfinished training. An experiment that decides by
+judgment needs its `conclusion:` written in its file after its report, before the experiments that depend on it
+can be planned. For a one-off run, call a program directly with Hydra settings:
+`uv run --group experiments python -m experiments.train approach=implicit approach.format=transcript
+approach.lr=1e-4 approach.label_smoothing=0 backbone=gpt2 optim.max_steps=50`.
 
 ## On Turing
 
@@ -43,8 +48,10 @@ Connect with VS Code (Remote SSH), clone the repo, and run on the login node:
 make setup data
 make login-hf                                          # save your HF token in ~; prints the model cache
 make download-model HF_MODEL=meta-llama/Llama-3.2-1B   # compute nodes are offline
-make experiment EXP=compare SLURM=1                    # one job per step, each waiting for the steps it uses
-make jobs                                              # your jobs, and the newest log (logs/<experiment>/)
+make test SLURM=1                                      # the tests, on a compute node
+make smoke SLURM=1                                     # everything end to end on gpt2, as Slurm jobs
+make experiment EXP=main SLURM=1                       # one job per run, each waiting for the runs it uses
+make jobs                                              # progress and time left, per experiment (logs/<experiment>/)
 make wandb-sync                                        # upload runs logged offline
 ```
 

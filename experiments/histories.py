@@ -13,9 +13,8 @@ from experiments.bank import CountryBank
 from experiments.infogain import MIN_WEIGHT, info_gain, posterior, predict_yes, smooth_answers
 from experiments.paths import ROOT
 
-HISTORY_POLICIES = ("random", "oracle_greedy", "mix")
+HISTORY_POLICIES = ("random", "exact_greedy", "mix")
 CANDIDATE_POOLS = ("any", "known")
-TRANSCRIPT_ORDERS = ("random", "mix")
 
 
 @dataclass
@@ -33,7 +32,7 @@ class ImplicitExample:
     history: list[tuple[int, int]]   # [(question, answer 1 / 0)]
     question: int
     p_yes: float                     # P*(yes | history, question): target of the yes_prob head
-    info_gain: float                 # IG*(question | history) in nats: target of the regression head
+    info_gain: float                 # IG*(question | history) in nats: what val compares the model's IG with
 
 
 @dataclass
@@ -80,9 +79,9 @@ class HistorySampler:
 
     history_policy picks each history question:
       random         uniformly among the unasked questions
-      oracle_greedy  by exact information gain, sampled from softmax(IG / temperature) (0 = argmax), so histories
+      exact_greedy  by exact information gain, sampled from softmax(IG / temperature) (0 = argmax), so histories
                      resemble those a good selector produces at test time
-      mix            oracle_greedy, but each step is random with probability random_frac
+      mix            exact_greedy, but each step is random with probability random_frac
 
     candidates picks the question after the history: "any" unasked question, or only those whose answer is
     known for the hidden country (needed when training on the country's actual answer).
@@ -155,25 +154,20 @@ class HistorySampler:
 
 class TranscriptSampler:
     """An endless stream of TranscriptExamples, as Wang et al. (2025) meta-train: a training country's known
-    questions in some order, with its answers. The model is trained on every answer at once (each given the ones
+    questions in random order, with its answers. The model is trained on every answer at once (each given the ones
     before it), so a transcript holds as many training examples as it has answers.
 
-    order: "random" shuffles the questions (as Wang et al.); "mix" picks the first mix_len by HistorySampler's mix
-    policy, so the early answers follow histories like those a good selector builds, and shuffles the rest.
     max_pairs caps the questions per transcript; the trainer keeps only those that fit in the model's max_length.
     soft_labels adds the exact P*(yes) at every pair (over the sampler's countries), for the implicit model.
     """
 
-    def __init__(self, bank: CountryBank, questions: list[int], order="random", max_pairs=64, mix_len=15,
-                 seed=0, countries: list[int] | None = None, soft_labels=False, **history_kwargs):
-        if order not in TRANSCRIPT_ORDERS:
-            raise ValueError(f"unknown order {order!r}; choose from {TRANSCRIPT_ORDERS}")
-        self.bank, self.questions, self.order = bank, list(questions), order
-        self.max_pairs, self.mix_len, self.soft_labels = max_pairs, mix_len, soft_labels
+    def __init__(self, bank: CountryBank, questions: list[int], max_pairs=64, seed=0,
+                 countries: list[int] | None = None, soft_labels=False, target_eps=0.0):
+        self.bank, self.questions = bank, list(questions)
+        self.max_pairs, self.soft_labels = max_pairs, soft_labels
         self.rng = random.Random(seed)
-        self.history = HistorySampler(bank, questions, history_policy="mix", seed=seed + 1, countries=countries,
-                                      **history_kwargs)
-        self.countries = self.history.countries
+        self.countries = list(range(bank.n_countries)) if countries is None else list(countries)
+        self.p_yes = smooth_answers(bank.answers[self.countries], target_eps)   # rows: self.countries
 
     def __iter__(self) -> Iterator[TranscriptExample]:
         while True:
@@ -183,16 +177,9 @@ class TranscriptSampler:
         """Hide a random country and write its answers to up to max_pairs of its known questions."""
         country = self.rng.choice(self.countries)
         known = self.bank.known_questions(country, self.questions)
-        n_pairs = min(self.max_pairs, len(known))
-        if self.order == "mix":
-            first = self.history._ask(country, known, min(self.mix_len, n_pairs))
-            asked = {question for question, _ in first}
-            rest = [question for question in known if question not in asked]
-            questions = [question for question, _ in first] + self.rng.sample(rest, n_pairs - len(first))
-        else:
-            questions = self.rng.sample(known, n_pairs)
+        questions = self.rng.sample(known, min(self.max_pairs, len(known)))
         pairs = [(question, int(self.bank.answers[country, question])) for question in questions]
-        return TranscriptExample(country, pairs, transcript_p_yes(self.history.p_yes, pairs) if self.soft_labels
+        return TranscriptExample(country, pairs, transcript_p_yes(self.p_yes, pairs) if self.soft_labels
                                  else None)
 
 
@@ -214,7 +201,8 @@ def main():
 
     # Use the same split and history settings as training
     split_cfg = OmegaConf.load(ROOT / "conf" / "split" / "by_group.yaml")
-    history_cfg = OmegaConf.load(ROOT / "conf" / "task" / "implicit.yaml").history
+    split_cfg.seed = args.seed
+    history_cfg = OmegaConf.load(ROOT / "conf" / "approach" / "implicit.yaml").history
     bank = CountryBank.load()
     questions = bank.split(**split_cfg)[args.split]
 

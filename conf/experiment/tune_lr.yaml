@@ -1,0 +1,10 @@
+question: Which learning rate for each approach and backbone?
+depends_on: [training_format]
+train:
+  backbone: [llama1b, llama8b]
+  approach: [explicit, implicit, sequence]
+  approach.lr: {llama1b: [1.0e-4, 3.0e-4, 1.0e-3], llama8b: [3.0e-5, 1.0e-4, 3.0e-4]}
+  approach.label_smoothing: 0.0
+  seed: 0
+decide:
+  lr: lowest_val_loss

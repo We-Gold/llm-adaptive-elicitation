@@ -1,0 +1,378 @@
+"""Build one zip of the results to hand to others: a short README (research questions, how the experiments relate,
+headline tables and figures), example games, every experiment's report and tables, every run's raw output, the
+dataset and the methods doc.
+
+    uv run --group experiments python -m experiments.bundle            # dist/results-<commit>.zip
+
+The README's text is docs/bundle_readme.md; its {{table:...}}, {{figure:...}} and other markers are filled in here
+from the experiments' results/ tables, so rerun `make report` first.
+"""
+import datetime
+import os
+import random
+import re
+import shutil
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+import pandas as pd
+import yaml
+
+from experiments import decisions, results
+from experiments.paths import ROOT
+from experiments.tracking import git_commit
+
+EXPERIMENTS = ["training_format", "tune_lr", "label_smoothing", "main", "rule"]
+SETTINGS = {"new_questions": "new questions", "new_countries": "new countries"}
+SIZES = {"llama1b": "1B", "llama8b": "8B"}
+APPROACHES = {"explicit": "Explicit", "implicit": "Implicit", "sequence": "Sequence"}
+RESULTS = ROOT / "results"
+RAW_FILES = ("results.jsonl", "metrics.csv", "metrics.jsonl", "config.yaml", "run_info.json")
+# Figures that don't change with the test setting: exported once, without a setting suffix
+SETTING_FREE = {"fig_rule", "table_rule", "table_format", "table_lr", "table_smoothing", "table_hparams",
+                "table_reproduction"}
+NOTEBOOK = ROOT / "notebooks" / "presentation_figures.py"
+# Example games: the first few games of main's seed-0 models in each setting, at this size
+EXAMPLE_SIZE, EXAMPLE_GAMES = "llama8b", 2
+
+
+def table(experiment: str, name: str) -> pd.DataFrame:
+    return pd.read_csv(RESULTS / experiment / name)
+
+
+def markdown(rows: list[dict]) -> str:
+    frame = pd.DataFrame(rows)
+    # Right-align columns of numbers, left-align text
+    numeric = [all(re.fullmatch(r"[-–\d.,%()→ ]+", str(v)) for v in frame[c]) for c in frame.columns]
+    lines = ["| " + " | ".join(frame.columns) + " |",
+             "| " + " | ".join("---:" if n else "---" for n in numeric) + " |"]
+    lines += ["| " + " | ".join(str(v) for v in row) + " |" for row in frame.itertuples(index=False)]
+    return "\n".join(lines)
+
+
+def spread(values, digits=2, percent=False) -> str:
+    """The mean over seeds, with their range when there are several: 0.68 (0.63–0.75)."""
+    values = [v for v in values if pd.notna(v)]
+    if not values:
+        return "–"
+    f = (lambda v: f"{v:.0%}") if percent else (lambda v: f"{v:.{digits}f}")
+    mean = sum(values) / len(values)
+    if len(values) == 1 or f(min(values)) == f(max(values)):
+        return f(mean)
+    return f"{f(mean)} ({f(min(values))}–{f(max(values))})"
+
+
+# Each model is an approach under a rule for choosing questions; sequence with Wang et al.'s target-directed rule is
+# their full method
+MODELS = {("explicit", "country_ig"): "Explicit", ("implicit", "country_ig"): "Implicit",
+          ("sequence", "country_ig"): "Sequence", ("sequence", "target_ig"): "Wang et al."}
+
+
+def model_rows(frame: pd.DataFrame):
+    """(label, rows) per size and model that has rows, in a fixed order."""
+    rules = frame["rule"] if "rule" in frame else pd.Series("country_ig", index=frame.index)
+    for size, size_label in SIZES.items():
+        for (approach, rule), label in MODELS.items():
+            rows = frame[(frame.backbone == size) & (frame.approach == approach) & (rules == rule)]
+            if not rows.empty:
+                yield f"{label} ({size_label})", rows
+
+
+def reference(frame: pd.DataFrame) -> pd.DataFrame:
+    """The exact reference's rows (under the country rule)."""
+    rules = frame["rule"] if "rule" in frame else pd.Series("country_ig", index=frame.index)
+    return frame[(frame.approach == "exact") & (rules == "country_ig")]
+
+
+# --- The README's tables ---
+
+def table_setup() -> str:
+    train = table("main", "training.csv")
+    rows = []
+    for approach, label in APPROACHES.items():
+        cfgs = {size: yaml.safe_load((results.OUTPUTS / run / "config.yaml").read_text())
+                for size in SIZES for run in train[(train.backbone == size) & (train.approach == approach)
+                                                   & (train.seed == 0)].run}
+        any_cfg = next(iter(cfgs.values()))["approach"]
+        rows.append({"Approach": label, "Training format": any_cfg["format"],
+                     **{f"Learning rate ({SIZES[size]})": f"{cfg['approach']['lr']:.0e}".replace("e-0", "e-") for size, cfg in cfgs.items()},
+                     "Label smoothing": f"{any_cfg['label_smoothing']:g}"})
+    return markdown(rows)
+
+
+def table_context() -> str:
+    summary = table("main", "context_summary.csv")
+    rows = []
+    for label, runs in model_rows(summary):
+        row = {"Model": label, "Seeds": runs.seed.nunique()}
+        for setting, name in SETTINGS.items():
+            row[f"IG ratio, {name}"] = spread(runs[runs.setting == setting].ig_ratio)
+        for setting, name in SETTINGS.items():
+            row[f"Spearman, {name}"] = spread(runs[runs.setting == setting].spearman)
+        rows.append(row)
+    random_choice = reference(summary)
+    rows.append({"Model": "Random choice", "Seeds": random_choice.seed.nunique(),
+                 **{f"IG ratio, {name}": spread(random_choice[random_choice.setting == s].random_ratio)
+                    for s, name in SETTINGS.items()},
+                 **{f"Spearman, {name}": "0" for name in SETTINGS.values()}})
+    return markdown(rows)
+
+
+def table_play() -> str:
+    play = table("main", "play.csv")
+    last = play[play.n_selected == play.n_selected.max()]
+    models = last[last.chooser == "model"]
+    rows = []
+    for label, runs in model_rows(models):
+        row = {"After 10 questions": label, "Seeds": runs.seed.nunique()}
+        for setting, name in SETTINGS.items():
+            row[f"Countries left, {name}"] = spread(runs[runs.setting == setting].n_consistent, 1)
+        for setting, name in SETTINGS.items():
+            row[f"Identified, {name}"] = spread(runs[runs.setting == setting].identified, percent=True)
+        rows.append(row)
+    for chooser, label in (("random", "Random questions"), ("model", "Exact (best possible)")):
+        refs = reference(last)
+        refs = refs[refs.chooser == chooser]
+        rows.append({"After 10 questions": label, "Seeds": refs.seed.nunique(),
+                     **{f"Countries left, {name}": spread(refs[refs.setting == s].n_consistent, 1)
+                        for s, name in SETTINGS.items()},
+                     **{f"Identified, {name}": spread(refs[refs.setting == s].identified, percent=True)
+                        for s, name in SETTINGS.items()}})
+    return markdown(rows)
+
+
+def table_targets() -> str:
+    play, known = table("main", "play.csv"), table("main", "known_country.csv")
+    last_step = play.n_selected.max()
+    rows = []
+    for label, runs in model_rows(play):
+        row = {"Target AUROC": label}
+        for setting, name in SETTINGS.items():
+            here = runs[runs.setting == setting]
+            row[f"Own 10 questions, {name}"] = spread(
+                here[(here.chooser == "model") & (here.n_selected == last_step)].auroc)
+        # The rest don't depend on the rule, so Wang et al. would repeat Sequence's numbers
+        same_model = runs.rule.iloc[0] != "country_ig"
+        for setting, name in SETTINGS.items():
+            here = runs[runs.setting == setting]
+            row[f"No questions, {name}"] = "–" if same_model else spread(
+                here[(here.chooser == "model") & (here.n_selected == 0)].auroc)
+            row[f"10 exact questions, {name}"] = "–" if same_model else spread(
+                here[(here.chooser == "exact") & (here.n_selected == last_step)].auroc)
+            approach, size = runs.approach.iloc[0], runs.backbone.iloc[0]
+            k = known[(known.approach == approach) & (known.backbone == size) & (known.setting == setting)]
+            row[f"Country known, {name}"] = spread(k.auroc) if len(k) and not same_model else "–"
+        rows.append(row)
+    return markdown(rows)
+
+
+def table_cost() -> str:
+    costs = table("main", "costs.csv")
+    costs = costs[costs.chooser == "model"].copy()
+    costs["whole"] = costs[["setup_s", "table_s"]].max(axis=1) + costs.n_trials * costs.s_per_game
+    rows = []
+    for label, runs in model_rows(costs):
+        rows.append({"Model": label, "Seconds per game": f"{(runs.whole / runs.n_trials).mean():.2g}",
+                     "Setup, spread over the games": f"{(runs[['setup_s', 'table_s']].max(axis=1) / runs.n_trials).mean():.2g}",
+                     "Forward passes per game": f"{runs.passes_per_game.mean():,.0f}"})
+    return markdown(rows)
+
+
+def table_rule() -> str:
+    play, costs = table("rule", "play.csv"), table("rule", "costs.csv")
+    last = play[(play.chooser == "model") & (play.n_selected == play.n_selected.max())]
+    rows = []
+    for approach, label in {**APPROACHES, "exact": "Exact"}.items():
+        for rule, rule_label in (("country_ig", "country"), ("target_ig", "target (Wang et al.)")):
+            p = last[(last.approach == approach) & (last.rule == rule)]
+            c = costs[(costs.approach == approach) & (costs.rule == rule) & (costs.chooser == "model")]
+            if p.empty:
+                continue
+            p, c = p.iloc[0], c.iloc[0]
+            rows.append({"Model": label, "Rule": rule_label, "Countries left": f"{p.n_consistent:.1f}",
+                         "Identified": f"{p.identified:.0%}", "Target AUROC": f"{p.auroc:.2f}",
+                         "Seconds per game": f"{c.s_per_game:.2g}"})
+    return markdown(rows)
+
+
+TABLES = {"setup": table_setup, "context": table_context, "play": table_play, "targets": table_targets,
+          "cost": table_cost, "rule": table_rule}
+
+
+def readme(commit: str) -> str:
+    text = (ROOT / "docs" / "bundle_readme.md").read_text()
+    built = f"Code version `{commit}`, built {datetime.date.today().isoformat()}."
+    text = text.replace("{{built}}", built)
+    for name, make in TABLES.items():
+        text = text.replace(f"{{{{table:{name}}}}}", make())
+    for figure in ("fig_ig_ratio", "fig_play", "fig_entity_scaling", "fig_spearman", "fig_cost", "fig_rule"):
+        suffix = "" if figure in SETTING_FREE else "_new_questions"
+        text = text.replace(f"{{{{figure:{figure}}}}}",
+                            f"![{figure}](figures/{figure}{suffix}.png)" + ("" if figure in SETTING_FREE else
+                            f" ([new countries](figures/{figure}_new_countries.png))"))
+    if "{{" in text:
+        raise ValueError(f"docs/bundle_readme.md has a marker this script doesn't fill: {text[text.index('{{'):][:40]}")
+    return text
+
+
+# --- Example games ---
+
+def replay_targets(run: results.Run) -> dict[int, list[int]]:
+    """The target questions of each game of a play run, by replaying its seeded draws (results.jsonl records only
+    their answers)."""
+    from experiments.bank import CountryBank
+    from experiments.play import trial_questions
+    from experiments.settings import setting_parts
+
+    cfg, bank = run.cfg, CountryBank.load()
+    countries_part, questions_part = setting_parts(cfg["setting"], cfg["eval_split"])
+    questions = bank.split(**cfg["split"])[questions_part]
+    countries = list(bank.split_countries(**cfg["split"])[countries_part])
+    rng = random.Random(cfg["seed"])
+    rng.shuffle(countries)
+    targets = {}
+    for trial in range(cfg["n_trials"]):
+        known = trial_questions(bank, countries[trial % len(countries)], questions, cfg["max_questions"], rng)
+        targets[trial] = rng.sample(known, cfg["n_targets"])
+        rng.random()
+    return targets
+
+
+def examples() -> str:
+    from experiments.bank import CountryBank
+
+    bank = CountryBank.load()
+    play_root = results.OUTPUTS / "main" / "play" / EXAMPLE_SIZE
+    lines = ["# Example games", "",
+             f"The first {EXAMPLE_GAMES} test games in each setting, played by the Llama-3.1-8B models (seed 0). Each "
+             "column is one model choosing its own 10 questions; **Exact** chooses the best possible question. Each "
+             "cell is the question, the hidden country's answer, and how many countries are still consistent "
+             "(of 195). Then each model's P(yes) for the 5 target questions, before any question → after 10.", ""]
+    for setting, name in SETTINGS.items():
+        runs = {label: results.Run.load(play_root / approach / "seed0" / setting / rule)
+                for (approach, rule), label in MODELS.items()
+                if (play_root / approach / "seed0" / setting / rule / "run_info.json").exists()}
+        games = {label: run.read_trials() for label, run in runs.items()}
+        targets = replay_targets(next(iter(runs.values())))
+        for trial in range(EXAMPLE_GAMES):
+            first = games["Explicit"]
+            country = first[first.trial == trial].country.iloc[0]
+            lines += [f"## {name.capitalize()}, game {trial + 1}: the hidden country is "
+                      f"{bank.countries.loc[country, 'name']}", ""]
+
+            # Each model's questions, and the exact chooser's (the same in every run)
+            columns = {label: g[(g.trial == trial) & (g.chooser == "model")] for label, g in games.items()}
+            columns["Exact"] = first[(first.trial == trial) & (first.chooser == "exact")]
+            asked = {label: steps.sort_values("n_selected") for label, steps in columns.items()}
+            n_steps = min(len(steps) for steps in asked.values()) - 1
+            rows = []
+            for step in range(n_steps):
+                row = {"#": step + 1}
+                for label, steps in asked.items():
+                    now, after = steps.iloc[step], steps.iloc[step + 1]
+                    answer = "yes" if bank.answers[bank.countries.index.get_loc(country), int(now.asked)] == 1 else "no"
+                    row[label] = f"{bank.question_text(int(now.asked))} **{answer}** → {int(after.n_consistent)}"
+                rows.append(row)
+            lines += [markdown(rows), ""]
+
+            # Target predictions before and after
+            rows = []
+            truth = columns["Explicit"].sort_values("n_selected").iloc[0].truth
+            for i, target in enumerate(targets[trial]):
+                row = {"Target question": bank.question_text(target), "Answer": "yes" if truth[i] else "no"}
+                for label in runs:
+                    steps = asked[label]
+                    row[label] = f"{steps.iloc[0].p_yes[i]:.2f} → {steps.iloc[-1].p_yes[i]:.2f}"
+                rows.append(row)
+            lines += ["Target predictions, P(yes):", "", markdown(rows), ""]
+    return "\n".join(lines)
+
+
+# --- Figures ---
+
+def export_figures(out: Path) -> None:
+    """Every fig_* and table_* of the presentation notebook as PNG and SVG, once per test setting (the figures that
+    don't depend on it once), and the notebook as one HTML page."""
+    out.mkdir(parents=True, exist_ok=True)
+    for setting in SETTINGS:
+        env = {**os.environ, "FIGURE_SETTING": setting}
+        subprocess.run([sys.executable, "-m", "experiments.bundle", "--figures", setting, str(out)], env=env,
+                       check=True, cwd=ROOT)
+    subprocess.run(["marimo", "export", "html", str(NOTEBOOK), "-o", str(out / "notebook.html")], check=True,
+                   cwd=ROOT, env={**os.environ, "FIGURE_SETTING": "new_questions"},
+                   stdout=subprocess.DEVNULL)
+
+
+def save_figures(setting: str, out: Path) -> None:
+    """Run the notebook (in its FIGURE_SETTING) and save its figures for this setting."""
+    sys.path.insert(0, str(NOTEBOOK.parent))
+    import importlib
+    _, defs = importlib.import_module(NOTEBOOK.stem).app.run()
+    for name, chart in defs.items():
+        if not name.startswith(("fig_", "table_")):
+            continue
+        if name in SETTING_FREE and setting != next(iter(SETTINGS)):
+            continue
+        stem = name if name in SETTING_FREE else f"{name}_{setting}"
+        for kind in ("png", "svg"):
+            chart.save(str(out / f"{stem}.{kind}"), **({"scale_factor": 2} if kind == "png" else {}))
+
+
+# --- Assembling ---
+
+def build(out_dir: Path) -> Path:
+    state = git_commit()
+    commit = (state.commit or "unknown")[:7] + ("-dirty" if state.dirty else "")
+    root = out_dir / f"results-{commit}"
+    if root.exists():
+        shutil.rmtree(root)
+    root.mkdir(parents=True)
+
+    print("figures ...")
+    export_figures(root / "figures")
+    print("README and examples ...")
+    (root / "README.md").write_text(readme(commit))
+    (root / "examples").mkdir()
+    (root / "examples" / "games.md").write_text(examples())
+
+    print("experiments and raw runs ...")
+    (root / "experiments").mkdir()
+    shutil.copy(RESULTS / "README.md", root / "experiments" / "README.md")
+    for name in EXPERIMENTS:
+        shutil.copytree(RESULTS / name, root / "experiments" / name)
+        shutil.copy(decisions.EXPERIMENTS / f"{name}.yaml", root / "experiments" / name / "experiment.yaml")
+        for run_info in (results.OUTPUTS / name).rglob("run_info.json"):
+            run_dir = run_info.parent
+            target = root / "raw" / run_dir.relative_to(results.OUTPUTS)
+            target.mkdir(parents=True, exist_ok=True)
+            for file in RAW_FILES:
+                if (run_dir / file).exists():
+                    shutil.copy(run_dir / file, target / file)
+
+    (root / "data").mkdir()
+    for file in ("questions.csv", "answers.csv"):
+        shutil.copy(ROOT / "data" / "processed_data" / "countries" / file, root / "data" / file)
+    (root / "docs").mkdir()
+    shutil.copy(ROOT / "docs" / "experiments.md", root / "docs" / "experiments.md")
+
+    archive = out_dir / f"results-{commit}.zip"
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
+        for path in sorted(root.rglob("*")):
+            if path.is_file():
+                zf.write(path, path.relative_to(out_dir))
+    return archive
+
+
+def main():
+    if sys.argv[1:2] == ["--figures"]:
+        save_figures(sys.argv[2], Path(sys.argv[3]))
+        return
+    archive = build(ROOT / "dist")
+    print(f"wrote {archive.relative_to(ROOT)} ({archive.stat().st_size / 1e6:.0f} MB); unzipped in "
+          f"{archive.with_suffix('').relative_to(ROOT)}/")
+
+
+if __name__ == "__main__":
+    main()

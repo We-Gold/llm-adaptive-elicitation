@@ -1,3 +1,5 @@
+import json
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -6,10 +8,13 @@ import pandas as pd
 import torch
 from hydra.core.hydra_config import HydraConfig
 from omegaconf import DictConfig, OmegaConf
+from tqdm import tqdm
 
+from experiments import decisions   # registers the ${decision:...} resolver every config may use
+from experiments.paths import PROGRESS_FILE, RUN_CONFIG  # noqa: F401 (also imported from here)
 from experiments.tracking import RunLog
 
-RUN_CONFIG = "config.yaml"
+PROGRESS_INTERVAL_S = 30   # how often the bar is printed and progress.json written, so Slurm logs stay short
 
 
 @dataclass
@@ -19,6 +24,35 @@ class RunContext:
     run_dir: Path
     device: str
     log: RunLog | None = None
+
+
+class Progress(tqdm):
+    """A progress bar that also writes the run's progress.json, which `make jobs` reads to estimate time left:
+    units done and in all, and when this process started counting (done_at_start is above 0 after a resume)."""
+
+    def __init__(self, run_dir: Path, total: int, initial=0, desc=None):
+        super().__init__(total=total, initial=initial, desc=desc, mininterval=PROGRESS_INTERVAL_S)
+        self.path, self.started, self.done_at_start, self.saved = Path(run_dir) / PROGRESS_FILE, time.time(), initial, 0
+        self.save()
+
+    def update(self, n=1):
+        super().update(n)
+        if time.time() - self.saved >= PROGRESS_INTERVAL_S or self.n >= self.total:
+            self.save()
+
+    def save(self) -> None:
+        self.saved = time.time()
+        self.path.write_text(json.dumps({"done": self.n, "total": self.total, "done_at_start": self.done_at_start,
+                                         "started": self.started, "updated": self.saved}))
+
+
+def progress_range(run_dir: Path, total: int):
+    """range(total), with a Progress bar counting each finished item."""
+    progress = Progress(run_dir, total)
+    for item in range(total):
+        yield item
+        progress.update()
+    progress.close()
 
 
 class ExperimentBody(Protocol):
@@ -60,8 +94,10 @@ def run_experiment(cfg: DictConfig, kind: str, fields: dict, tags: list[str], bo
     device = pick_device(cfg.device)
     print(OmegaConf.to_yaml(cfg), f"device: {device}", sep="")
 
-    # Keep the config next to the results
+    # Keep the config next to the results, and record the decisions it read from other experiments
+    OmegaConf.to_container(cfg, resolve=True)
     save_run_config(cfg, run_dir)
+    fields = {**fields, "decisions": dict(decisions.USED)}
 
     # Run the body, recording success or failure either way
     log = RunLog(cfg, run_dir, device, fields, tags=[kind, *tags], kind=kind)

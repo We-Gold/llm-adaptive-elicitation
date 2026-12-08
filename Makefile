@@ -24,8 +24,8 @@ SHOW_HF_CACHE := $(UV) python -c "from huggingface_hub import constants; \
 	print('Hugging Face cache:', constants.HF_HUB_CACHE)"
 
 .DEFAULT_GOAL := help
-.PHONY: help uv setup login-hf login-wandb info download-model test smoke data fetch-countries build-countries \
-	sample-examples experiment plan runs report play-live figures figures-export jobs wandb-sync turing-pull
+.PHONY: help bundle uv setup login-hf login-wandb info download-model test smoke data fetch-countries build-countries \
+	sample-examples experiment plan graph resolve runs report play-live figures figures-export jobs wandb-sync turing-pull
 
 help: # list targets
 	@grep -E '^[a-z-]+:.*# ' $(firstword $(MAKEFILE_LIST)) | awk -F':.*# ' '{printf "  make %-18s %s\n", $$1, $$2}'
@@ -54,17 +54,25 @@ download-model: # cache a Hugging Face model, on the login node: make download-m
 	$(UV) huggingface-cli download $(HF_MODEL)
 	@$(SHOW_HF_CACHE)
 
-test: # run the tests
-	$(UV) pytest tests reproduce/tests -q
+TESTS := $(UV) pytest tests reproduce/tests -q
 
-smoke: # run conf/experiment/smoke.yaml from scratch: every program end to end on CPU in a few minutes
+test: # run the tests here, or with SLURM=1 on a compute node (waits and prints the result)
+ifdef SLURM
+	@mkdir -p logs; job=$$(sbatch --parsable --wait --job-name=tests --partition=short --time=00:30:00 --mem=16G \
+		--cpus-per-task=4 --output=logs/tests-%j.out --wrap '$(TESTS)'); status=$$?; \
+		tail -n 25 logs/tests-$$job.out; exit $$status
+else
+	$(TESTS)
+endif
+
+smoke: # run conf/experiment/smoke.yaml from scratch: every program end to end on gpt2 in a few minutes (SLURM=1 on Turing)
 	rm -rf outputs/smoke
-	$(PY).pipeline smoke
+	$(PY).pipeline smoke $(if $(SLURM),--slurm)
 
 # --- Data (on the login node: compute nodes have no internet) ---
 
-data: # export countries as Q/A text for the trial-based eval
-	$(PY).data.countries
+data: # export countries as Q/A text for the trial-based eval of the paper's setup (experiments/paper)
+	$(PY).paper.countries
 
 sample-examples: # write a sample of training examples to inspect; training generates its own
 	OMP_NUM_THREADS=1 $(PY).histories
@@ -78,17 +86,26 @@ build-countries: # rebuild the processed countries dataset from raw and curated 
 
 # --- Experiments ---
 
-experiment: # run conf/experiment/$(EXP).yaml here, or as Slurm jobs with SLURM=1: make experiment EXP=compare SLURM=1
+experiment: # run conf/experiment/$(EXP).yaml here, or as Slurm jobs with SLURM=1: make experiment EXP=main SLURM=1
 	$(PY).pipeline $(EXP) $(if $(SLURM),--slurm)
 
-plan: # print what make experiment would run, without running it: make plan EXP=compare SLURM=1
+plan: # print what make experiment would run, without running it: make plan EXP=main SLURM=1
 	@$(PY).pipeline $(EXP) $(if $(SLURM),--slurm) --dry-run
+
+graph: # every experiment after those it depends on: its question, runs done, and what it has decided
+	@$(PY).status graph
+
+resolve: # the values an experiment's training runs read from other experiments, and where each is written
+	@$(PY).status resolve $(EXP)
 
 runs: # rebuild runs.csv from every run folder and show the latest
 	@$(PY).index
 
-report: # write results/<exp>/ (CSVs and REPORT.md) from the run folders: make report EXP=tune; all but smoke without EXP
+report: # write results/<exp>/ (CSVs and REPORT.md) from the run folders: make report EXP=main; all but smoke without EXP
 	@$(PY).report $(if $(filter command line environment,$(origin EXP)),$(subst $(comma), ,$(EXP)))
+
+bundle: report # one zip of the results to share: README with figures and tables, example games, reports, raw runs, data
+	@$(PY).bundle
 
 play-live: # play the trained models in the browser, served from a Slurm GPU node: make play-live [HOURS=2]
 	@notebooks/serve.sh notebooks/play_live.py $(or $(HOURS),2) $(TURING)
@@ -101,10 +118,8 @@ figures-export: # export every figure to figures/exports/
 	@[ -d figures/node_modules ] || (cd figures && npm install --no-fund --no-audit && npm run --silent setup)
 	cd figures && npm run export
 
-jobs: # your Slurm jobs, and the end of the newest log
-	@squeue -u $$USER
-	@log=$$(find logs -name "*.out" -print0 2>/dev/null | xargs -0 ls -t 2>/dev/null | head -1); \
-		[ -n "$$log" ] && { echo; echo "== $$log"; tail -n 15 "$$log"; }; true
+jobs: # each experiment's queued jobs: runs done, running runs' progress, and an estimate of the time left
+	@$(PY).status jobs
 
 wandb-sync: # upload W&B runs logged offline on compute nodes
 	find outputs -type d -name "offline-run-*" | xargs -r $(UV) wandb sync

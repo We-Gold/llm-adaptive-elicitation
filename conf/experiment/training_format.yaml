@@ -1,0 +1,22 @@
+question: Do implicit and sequence learn better from full transcripts than from single answers?
+train:
+  backbone: llama1b
+  approach: [implicit, sequence]
+  approach.format: [single, transcript]
+  approach.lr: [1.0e-4, 3.0e-4, 1.0e-3]
+  approach.label_smoothing: 0.0
+  seed: 0
+evaluate:
+  eval_split: val
+  setting: [new_questions, new_countries]
+  rule: [country_ig]
+  context: {}
+conclusion:
+  implicit: {format: transcript}
+  sequence: {format: transcript}
+  reason: >-
+    At each format's best lr (3e-4), transcripts choose better on val in both settings for both approaches
+    (IG ratio new_questions 0.57 vs 0.34 implicit, 0.51 vs 0.26 sequence; new_countries 0.96 vs 0.90,
+    0.95 vs 0.87; intervals over trials don't overlap) and reach lower val loss. Spearman improves on
+    new_countries and is level on new_questions. Same 3000 steps, but transcripts train on ~40x more labels
+    per step for ~1.6x the time, and several single-answer runs were still improving at the step cap.

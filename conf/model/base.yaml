@@ -1,6 +1,0 @@
-# Base LLM baseline: no fine-tuning.
-_target_: experiments.models.PaperModel
-name: base
-base: meta-llama/Llama-3.1-8B
-adapter: null
-dtype: float16

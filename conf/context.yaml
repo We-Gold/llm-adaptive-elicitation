@@ -1,17 +1,16 @@
-# Elicitor quality by context length (experiments/context.py): every elicitor gets the same k answered questions,
-# for each k, then scores the remaining candidates against the exact IG.
-#   python -m experiments.context elicitor=implicit elicitor.run_dir=outputs/<training run>
 defaults:
   - common: run
-  - elicitor: oracle
-  - split: by_group
+  - split: countries_and_questions
   - _self_
 
-run_name: context_${elicitor.name}
-eval_split: test         # held-out questions used as context, candidates and targets
-eval_countries: ${eval_split}    # the countries that can be hidden (split=both: train for setting A)
-eval_questions: ${eval_split}    # the questions asked and used as targets (split=both: train for setting B)
-n_trials: 100            # one hidden country per trial, cycling through all 195
-n_targets: 5             # target questions per trial, never in the context
-context_lengths: [0, 1, 2, 3, 4, 6, 8, 10, 12, 15]   # the implicit and sequence models trained on histories up to 10
-context_policy: random   # random: answered questions drawn at random | oracle: chosen greedily by exact IG
+run_name: context_${rule}_${setting}
+model_run: null
+rule: country_ig
+setting: new_questions
+eval_split: test
+context_policy: random
+context_lengths: [0, 1, 2, 3, 4, 6, 8, 10, 12, 15]
+max_questions: 100
+n_trials: 100
+n_targets: 5
+batch_size: 64

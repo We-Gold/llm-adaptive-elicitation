@@ -5,3 +5,4 @@ dtype: bfloat16
 max_length: 768
 gradient_checkpointing: true   # trades compute for memory, so the 8B model fits on one GPU
 lora: {r: 8, lora_alpha: 24, lora_dropout: 0.1, target_modules: [q_proj, v_proj]}
+micro_batch: {transcript: 8}

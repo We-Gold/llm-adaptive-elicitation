@@ -10,3 +10,13 @@ evaluate:
   setting: [new_questions, new_countries]
   rule: [country_ig]
   context: {}
+conclusion:
+  explicit: {label_smoothing: 0.1}
+  implicit: {label_smoothing: 0.0}
+  sequence: {label_smoothing: 0.0}
+  reason: >-
+    On val (llama1b), smoothing 0.1 raises explicit's Spearman with the exact IG in both settings (0.35 -> 0.45,
+    0.52 -> 0.63; intervals don't overlap) with IG ratio unchanged within intervals. For implicit it lowers
+    new_questions IG ratio (0.57 -> 0.45) and changes nothing else; its targets are already soft. For sequence it
+    raises new_questions IG ratio (0.53 -> 0.64) but lowers Spearman (0.62 -> 0.58), and new_questions IG ratio is
+    noisy, so no clear gain. Smoothing worsens target NLL everywhere (~+0.04).

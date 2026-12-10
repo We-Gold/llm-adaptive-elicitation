@@ -36,7 +36,7 @@ uv: # install uv if it's missing
 		curl -LsSf https://astral.sh/uv/install.sh | sh
 
 setup: uv # install uv and the experiment dependencies
-	uv sync --group experiments
+	uv sync --locked --group experiments
 
 login-hf: # Save the Hugging Face token for downloading Llama models
 	$(UV) huggingface-cli login

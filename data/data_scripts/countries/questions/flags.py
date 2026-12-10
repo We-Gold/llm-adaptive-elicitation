@@ -78,5 +78,4 @@ DESIGN = [
     for feature, (wording, pattern) in FLAG_FEATURES.items()
 ]
 
-# Collect the flag colour and design questions
 FAMILIES = COLORS + DESIGN

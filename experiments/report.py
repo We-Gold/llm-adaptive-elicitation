@@ -554,7 +554,7 @@ def build(name: str) -> Path:
         if tables.get(table_name) is not None and not tables[table_name].empty:
             tables[table_name].convert_dtypes().to_csv(path, index=False, float_format="%.6g")   # 3, not 3.0
         elif path.exists():
-            path.unlink()   # its runs are gone
+            path.unlink()   # remove a table whose runs are gone
 
     # Write the decisions when the experiment decides by rule
     if experiment.spec.get("decide"):

@@ -14,7 +14,7 @@ from experiments import decisions   # registers the ${decision:...} resolver eve
 from experiments.paths import PROGRESS_FILE, RUN_CONFIG  # noqa: F401 (also imported from here)
 from experiments.tracking import RunLog
 
-PROGRESS_INTERVAL_S = 30   # how often the bar is printed and progress.json written, so Slurm logs stay short
+PROGRESS_INTERVAL_S = 30
 
 
 @dataclass

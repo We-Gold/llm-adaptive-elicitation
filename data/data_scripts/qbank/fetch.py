@@ -6,10 +6,10 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util import Retry
 
-REQUEST_TIMEOUT = 60  # seconds
+REQUEST_TIMEOUT = 60
 RETRIES = 5
-RETRY_BACKOFF = 2  # seconds, doubled on each retry
-RETRY_STATUSES = (429, 500, 502, 503, 504)  # rate limited or transient server errors
+RETRY_BACKOFF = 2
+RETRY_STATUSES = (429, 500, 502, 503, 504)
 
 
 def make_session(user_agent: str) -> requests.Session:

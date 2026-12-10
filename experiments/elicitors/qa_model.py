@@ -215,7 +215,7 @@ class TrainedModel:
     """A model rebuilt from a training run, with that run's config."""
 
     model: QAModel
-    run_cfg: DictConfig   # the training run's config
+    run_cfg: DictConfig
 
 
 def load_trained(run_dir: str | Path, checkpoint="best", device="cpu", trainable=False) -> TrainedModel:

@@ -9,8 +9,8 @@ PATHS = DatasetPaths("countries")
 RAW_DIR = PATHS.raw
 CURATED_DIR = PATHS.curated
 PROCESSED_DIR = PATHS.processed
-COUNTRIES_CSV = CURATED_DIR / "country_list.csv"  # the pinned country universe
-FEATURES_CSV = "countries.csv"  # the processed feature table, one row per country
+COUNTRIES_CSV = CURATED_DIR / "country_list.csv"
+FEATURES_CSV = "countries.csv"
 
 # Keep each source's raw downloads in its own folder, written by the fetch scripts and read by features/
 FACTBOOK_DIR = RAW_DIR / "factbook"

@@ -72,14 +72,18 @@ class StepRecord:
     n_consistent: int                # countries matching every answer so far
     truth: list[int]                 # the hidden country's answers to the targets
     true_logp: float | None = None   # log P(hidden country) under the elicitor's posterior
-    true_rank: float | None = None   # its rank there (1 = top; ties share the average rank)
+    true_rank: float | None = None   # hidden country's rank under the posterior (1 = top, ties averaged)
     p_yes: list | None = None        # the elicitor's P(yes) for each target
     asked: int | None = None         # the question chosen next
-    exact_ig: float | None = None   # its exact information gain: selection quality without the model's beliefs
-    select_passes: int = 0           # LLM work and time spent choosing that question
+    exact_ig: float | None = None    # exact information gain of the question chosen next, without the model's beliefs
+
+    # LLM work and time spent choosing the next question
+    select_passes: int = 0
     select_padded_tokens: int = 0
     select_s: float = 0.0
-    target_passes: int = 0           # LLM work and time spent predicting the targets at this step
+
+    # LLM work and time spent predicting the targets at this step
+    target_passes: int = 0
     target_padded_tokens: int = 0
     target_s: float = 0.0
 

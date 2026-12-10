@@ -56,7 +56,7 @@ def _(mo, pd):
 
     SIZE_LABEL = {"llama1b": "Llama-3.2-1B", "llama8b": "Llama-3.1-8B"}
     TABLE_SIZE = "llama8b"  # size shown in the compact step-by-step tables
-    BASE_ENTITIES = 195  # countries in the dataset, the entity count every run was measured at
+    BASE_ENTITIES = 195  # the entity count every run was measured at
     APPROACHES = {"explicit": "Explicit", "implicit": "Implicit", "sequence": "Sequence"}
 
     # Name each model, an approach under a rule for choosing questions: every approach by information about the

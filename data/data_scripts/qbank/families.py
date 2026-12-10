@@ -14,7 +14,7 @@ from .grids import ABOVE, LOWER_TAIL, UPPER_TAIL, fmt_number, pick_thresholds
 Column = str | Callable[[pd.DataFrame], pd.Series]
 
 CHECK_GROUP = "check"  # agent questions in this group only measure agreement
-CHECK_PREFIX = "check_"  # ...with the scripted question named without the prefix
+CHECK_PREFIX = "check_"  # a check question measures agreement with the scripted question named without this prefix
 
 
 def resolve(table: pd.DataFrame, column: Column) -> pd.Series:

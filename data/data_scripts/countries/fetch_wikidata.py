@@ -9,8 +9,8 @@ from qbank.fetch import RETRIES, RETRY_STATUSES, write_rows_json
 
 ENDPOINT = "https://query.wikidata.org/sparql"
 ENTITY_PREFIX = "http://www.wikidata.org/entity/"
-QUERY_TIMEOUT = 180  # seconds; large property queries are slow
-PAUSE = 1  # seconds between queries, to be polite to the public endpoint
+QUERY_TIMEOUT = 180
+PAUSE = 1
 FIRST_BACKOFF_EXPONENT = 2  # wait 2^2 = 4 s after the first failure, doubling after that
 
 # Map each property id to (short name, value kind). Fetch English labels for "item" values and units for

@@ -8,7 +8,7 @@ from qbank.fetch import REQUEST_TIMEOUT, now_utc
 
 REPO = "factbook/factbook.json"
 BRANCH = "master"
-PAUSE = 0.1  # seconds between file downloads
+PAUSE = 0.1
 
 
 def latest_commit(session: requests.Session) -> str:

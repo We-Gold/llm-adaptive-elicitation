@@ -18,11 +18,11 @@ class Trial:
     designs: torch.Tensor        # [n_candidates, L] candidate Q/A pairs, padded
     targets: torch.Tensor        # [n_targets, L] target Q/A pairs, padded
     asked: list                  # [(qid, answer string)] in the order asked
-    candidates: list             # qids of designs, same order
-    target_qids: list            # qids of targets, same order
+    candidates: list             # qid of each design row, in row order
+    target_qids: list            # qid of each target row, in row order
     answers: list                # the dataset's answer options; predict() returns probabilities in this order
-    answer_token: int            # id of the <Answer> token
-    answer_tokens: torch.Tensor  # token id of each answer option
+    answer_token: int
+    answer_tokens: torch.Tensor
     dataset: object              # dataset.common.TextDataClass, for text lookups
     step: int                    # questions chosen so far (0 at the start)
     trial_length: int

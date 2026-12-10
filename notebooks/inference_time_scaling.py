@@ -128,7 +128,7 @@ def _(mo, runs):
 
 @app.cell
 def _(ELICITORS, gpu, pd, runs):
-    BASE_COUNTRIES = 195  # countries in the dataset
+    BASE_COUNTRIES = 195
     PLAY_METHODS = 3  # random, model IG, exact IG: each records target predictions
     MODELS = sorted(runs.model.unique())
 

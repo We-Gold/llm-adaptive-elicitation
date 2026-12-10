@@ -8,11 +8,11 @@ from dataclasses import asdict, astuple, dataclass, fields
 class Cost:
     """The LLM work done over some span: prompts, forward calls, tokens and wall-clock time."""
 
-    passes: int = 0          # prompts run through the LLM
-    batches: int = 0         # forward calls
-    padded_tokens: int = 0   # tokens the GPU computes, padding included: what runtime tracks
-    tokens: int = 0          # tokens without padding
-    seconds: float = 0.0     # wall-clock time (set by measure(); the meter itself doesn't time batches)
+    passes: int = 0
+    batches: int = 0
+    padded_tokens: int = 0 
+    tokens: int = 0
+    seconds: float = 0.0
 
     def __add__(self, other: "Cost") -> "Cost":
         """Return the field-by-field sum of two costs."""

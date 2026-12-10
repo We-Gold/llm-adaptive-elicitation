@@ -13,8 +13,8 @@ FACTBOOK = "CIA Factbook"
 UN_M49 = "UN M49"
 WB_OR_WD = f"{WORLD_BANK} ({WIKIDATA} fallback)"
 
-ColumnFn = Callable[[pd.DataFrame], pd.Series]  # computes a column from the feature table
-AnswerFn = Callable[[QuestionBank], pd.Series]  # computes a question's answers from the bank
+ColumnFn = Callable[[pd.DataFrame], pd.Series]
+AnswerFn = Callable[[QuestionBank], pd.Series]
 
 
 def fallback(primary: str, secondary: str) -> ColumnFn:

@@ -5,7 +5,6 @@ import pandas as pd
 from common import M49_CSV, UN_M49_DIR
 from qbank.features import Source, SourceFeatures
 
-# Map each M49 table header to its column name
 COLUMNS = {
     "Region Name": "m49_region",
     "Sub-region Name": "m49_subregion",

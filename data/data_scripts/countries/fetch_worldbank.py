@@ -6,10 +6,9 @@ from common import WORLDBANK_DIR, WORLDBANK_METADATA, make_session
 from qbank.fetch import REQUEST_TIMEOUT, write_rows_json
 
 API = "https://api.worldbank.org/v2"
-PER_PAGE = 500  # records per API page
-PAUSE = 0.5  # seconds between indicator downloads
+PER_PAGE = 500
+PAUSE = 0.5
 
-# Map each indicator code to its short name
 INDICATORS = {
     "NY.GDP.MKTP.CD": "gdp_usd",
     "NY.GDP.PCAP.CD": "gdp_per_capita_usd",

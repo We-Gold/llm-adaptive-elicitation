@@ -27,7 +27,7 @@ class PaperEval:
     model: ElicitationModel
     dataset: TextDataClass
     env: QidEnv
-    options: torch.Tensor                # token id of each answer option
+    options: torch.Tensor
     embedder: QuestionEmbedder | None    # only set for method similarity
 
 
@@ -35,9 +35,9 @@ class PaperEval:
 class DrawnTrial:
     """One trial drawn from the environment, shared by every method."""
     context: torch.Tensor     # tokens of the first, randomly asked Q/A pair
-    designs: torch.Tensor     # candidate Q/A pairs
+    designs: torch.Tensor
     design_qids: list[int]
-    targets: torch.Tensor     # target Q/A pairs
+    targets: torch.Tensor
     first: tuple[int, str]    # (qid, answer) of the first question
     correct: list[int]        # index of each target's true answer
 

@@ -16,14 +16,14 @@ def _():
 @app.cell
 def _():
     YES, NO = "yes", "no"
-    UNKNOWN_P_YES = 0.5  # P(yes) for a country whose answer is unknown
+    UNKNOWN_P_YES = 0.5
     PLAUSIBLE = 1e-4  # countries below this probability count as ruled out
     ENTROPY_CLIP = 1e-12  # keeps log2 finite at p = 0 or 1
     MAX_ERROR_RATE = 0.2  # largest ε on the slider
     EMPTY_SLOTS = 3  # question slots added after an example's steps
     TOP_QUESTIONS = 25  # follow-up questions shown
-    CONFIDENT = 0.99  # the greedy player stops once one country is this likely...
-    MAX_QUESTIONS = 25  # ...or after this many questions
+    CONFIDENT = 0.99  # the greedy player stops once one country is this likely
+    MAX_QUESTIONS = 25  # the greedy player stops after this many questions at most
     SEED = 0  # for the coin flips that answer unknown cells
 
     return (

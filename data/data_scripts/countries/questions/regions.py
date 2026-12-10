@@ -71,5 +71,4 @@ UN_STATUS = [
            f"un_status == {OBSERVER!r}", lambda bank: bank.table["un_status"].eq(OBSERVER)),
 ]
 
-# Collect the region, continent, income and UN status questions
 FAMILIES = UN_REGIONS + CONTINENT + WORLD_BANK_GROUPS + UN_STATUS

@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>What each approach learns, and why explicit can be cached</title>
+<!--
+  The three approaches, one per row (Wang et al.: their sequence model with their target-directed rule): what goes
+  into the model (country c or answered questions h, and candidate question q), what it learns, and how it scores q
+  during a game.
+  - Explicit: its input has no answers, so its predictions fill a country x question matrix T before the game, and
+    the posterior over countries is a product of entries of T.
+  - Implicit: predicts how the countries matching h split on q; the information gain about the country is the
+    entropy of that split (experiments/elicitors/implicit.py).
+  - Wang et al.: imagines each answer to q, re-predicts the 5 targets after each, and scores q by the expected drop
+    in the targets' entropy (experiments/elicitors/sequence.py).
+  Rows are spaced evenly. Matrix values, target bars are illustrative; implicit's dots and .46 are the dataset's (H(6/13) = 0.996 bits); the call counts
+  are measured (results README, cost table). Drawn with shared/diagram.js in a 1150 x 590 SVG; math typeset with KaTeX.
+-->
+<link rel="stylesheet" href="../../theme.css">
+<link rel="stylesheet" href="../../shared/diagram.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script src="../../shared/diagram.js"></script>
+<style>
+  .name { font-size: 17px; font-weight: 600; fill: var(--fig-ink); }
+  .count { font-size: 30px; font-weight: 600; fill: var(--fig-accent); }
+  .count.muted { fill: var(--fig-ink); }
+  .cell { fill: var(--fig-surface); }
+  .cell.key { fill: var(--fig-accent); }
+  .cell-text { font-size: 12px; fill: var(--fig-ink); }
+  .cell-text.key { fill: var(--fig-bg); font-weight: 600; }
+  .axis { font-size: 12px; fill: var(--fig-muted); }
+  .axis.key { fill: var(--fig-accent); font-weight: 600; }
+  .seg { font-size: 13px; font-weight: 600; fill: var(--fig-ink); }
+  .seg.on-solid { fill: var(--fig-bg); }
+  .dg-label.faded { opacity: 1; fill: var(--fig-ink); }   /* dark text on faded boxes, like the split bar */
+  .bracket { fill: none; stroke: var(--fig-muted); stroke-width: 1.2; }
+  /* Math in a foreignObject: centered in its box, colored like the text around it */
+  .math { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;
+          color: var(--fig-ink); font-size: 15px; }
+  .math.small { font-size: 13px; }
+  .math.tag { justify-content: flex-end; font-size: 16px; color: var(--fig-muted); }
+</style>
+</head>
+<body>
+<main data-figure data-width="1150" data-height="590" data-pending>
+<svg viewBox="0 0 1150 590" xmlns="http://www.w3.org/2000/svg"></svg>
+</main>
+<script>
+const svg = document.querySelector("svg"), NS = "http://www.w3.org/2000/svg";
+const d = Diagram.on(svg);
+
+// TeX centered in the rectangle (x, y, w, h)
+function math(x, y, w, h, tex, cls = "") {
+  const fo = document.createElementNS(NS, "foreignObject");
+  Object.entries({ x, y, width: w, height: h }).forEach(([k, v]) => fo.setAttribute(k, v));
+  const div = document.createElement("div");
+  div.className = `math ${cls}`;
+  div.innerHTML = katex.renderToString(tex, { throwOnError: true });
+  fo.appendChild(div);
+  svg.appendChild(fo);
+}
+
+function shape(tag, attrs) {
+  const node = document.createElementNS(NS, tag);
+  Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, v));
+  svg.appendChild(node);
+  return node;
+}
+
+// Columns, and the rows' centers (evenly spaced)
+const NAME = 30, IN = 150, IN_W = 200, SPINE = 372, MODEL = 392, MODEL_W = 88;
+const OUT = 510, OUT_W = 170, GAME = 715, GAME_W = 290, CALLS = 1085;
+const MIDS = [115, 305, 495];
+const BOX_H = 30, BOX_GAP = 6;
+const GAME_MID = GAME + GAME_W / 2;
+
+// A measured call count, with its subtitle
+function calls(mid, n, cls) {
+  d.text(CALLS, mid - 7, n, { anchor: "middle", center: true, cls });
+  d.small(CALLS, mid + 20, "LLM calls per game");
+}
+
+const P = String.raw`p(\text{yes}\mid h,\,q)=.46`;
+const rows = [
+  { name: "Explicit", inputs: [["Grenada", "c"]], learns: String.raw`T_{cq}=p(\text{yes}\mid c,\,q)`,
+    caption: "Trained to predict Grenada's 0/1 answer" },
+  { name: "Implicit", inputs: [["Behind UTC? Yes", "h"], ["Pop < 2M? Yes", "h"]], learns: P,
+    caption: "Trained to predict the share saying yes" },
+  { name: "Wang et al.", inputs: [["Behind UTC? Yes", "h"], ["Pop < 2M? Yes", "h"]], learns: P,
+    caption: "Trained to predict one country's 0/1 answer" },
+];
+
+rows.forEach((r, i) => {
+  const mid = MIDS[i];
+  const boxes = [...r.inputs.map(([label]) => ({ label, variant: undefined })),
+                 { label: "Flag has blue?", variant: "neutral" }];
+  const stackH = boxes.length * BOX_H + (boxes.length - 1) * BOX_GAP;
+  const tops = boxes.map((_, k) => mid - stackH / 2 + k * (BOX_H + BOX_GAP));
+
+  d.text(NAME, mid, r.name, { cls: "name", center: true });
+
+  // The input: the country or the answered questions (what differs), and the candidate question
+  boxes.forEach((b, k) => d.box(IN, tops[k], IN_W, BOX_H, b.label, { variant: b.variant }));
+  const nCtx = r.inputs.length, ctxBottom = tops[nCtx - 1] + BOX_H;
+  if (nCtx > 1) shape("path", { class: "bracket", d: `M${IN - 5} ${tops[0]}H${IN - 9}V${ctxBottom}H${IN - 5}` });
+  math(IN - 42, tops[0], 28, ctxBottom - tops[0], r.inputs[0][1], "tag");
+  math(IN - 42, tops[nCtx], 28, BOX_H, "q", "tag");
+
+  const mids = tops.map(t => t + BOX_H / 2);
+  mids.forEach(y => d.arrow([[IN + IN_W, y], [SPINE, y]], { tip: false }));
+  d.arrow([[SPINE, mids[0]], [SPINE, mids[mids.length - 1]]], { tip: false });
+  d.arrow([[SPINE, mid], [MODEL, mid]]);
+  d.box(MODEL, mid - 25, MODEL_W, 50, "Model", { strong: true });
+
+  // What it learns, and from which labels
+  d.arrow([[MODEL + MODEL_W, mid], [OUT, mid]]);
+  d.box(OUT, mid - 19, OUT_W, 38, undefined, { variant: "neutral" });
+  math(OUT, mid - 19, OUT_W, 38, r.learns);
+  d.small(OUT + OUT_W / 2, mid + 19 + 16, r.caption);
+});
+
+// Explicit: its input never includes answers, so every country x question cell goes into T before the game,
+// and the posterior over countries is a product of entries of T
+{
+  const mid = MIDS[0];
+  const M = { labelX: 777, x: 785, cws: [58, 66, 58, 28], ch: 22, gap: 4 };
+  const colX = c => M.x + M.cws.slice(0, c).reduce((a, w) => a + w + M.gap, 0);
+  const ROW_C = ["France", "Grenada", "Japan", "⋮"], COL_Q = ["Europe?", "Blue flag?", "Island?", "⋯"];
+  const VALUES = [[".97", ".92", ".05"], [".03", ".08", ".95"], [".02", ".04", ".96"]];
+  const KEY = [1, 1];   // Grenada x Blue flag?, the cell this row's input asks for
+  const top = mid - KEY[0] * (M.ch + M.gap) - M.ch / 2;
+  const rowMid = r => top + r * (M.ch + M.gap) + M.ch / 2;
+
+  d.arrow([[OUT + OUT_W, mid], [M.labelX - 58, mid]]);
+  d.text(M.x, top - 30, "Question q (100) →", { cls: "axis" });
+  d.text(M.labelX, top - 30, "Country c (195) ↓", { anchor: "end", cls: "axis" });
+  COL_Q.forEach((q, c) => d.text(colX(c) + M.cws[c] / 2, top - 8, q,
+                                 { anchor: "middle", cls: c === KEY[1] ? "axis key" : "axis" }));
+  ROW_C.forEach((country, r) => {
+    d.text(M.labelX, rowMid(r), country, { anchor: "end", center: true, cls: r === KEY[0] ? "axis key" : "axis" });
+    COL_Q.forEach((_, c) => {
+      const x = colX(c), w = M.cws[c], y = top + r * (M.ch + M.gap), key = r === KEY[0] && c === KEY[1];
+      const value = r === ROW_C.length - 1 ? (c === COL_Q.length - 1 ? "⋱" : "⋮") : (VALUES[r][c] ?? "⋯");
+      shape("rect", { x, y, width: w, height: M.ch, class: key ? "cell key" : "cell" });
+      d.text(x + w / 2, y + M.ch / 2, value, { anchor: "middle", center: true, cls: key ? "cell-text key" : "cell-text" });
+    });
+  });
+  const bottom = top + ROW_C.length * (M.ch + M.gap) - M.gap;
+  const right = colX(COL_Q.length - 1) + M.cws[COL_Q.length - 1];
+  math((M.x + right) / 2 - 170, bottom + 6, 340, 34,
+       String.raw`P(c\mid h)\;\propto \prod_{(q,\,a)\,\in\, h} T_{cq}^{\,a}\,(1-T_{cq})^{1-a}`, "small");
+  calls(mid, "0", "count");
+}
+
+// Implicit: the prediction is how the countries matching h split on q; the split's entropy is q's information gain.
+// One dot per country, from the dataset: of the 13 that are behind UTC with under 2 million people, 6 have blue in
+// their flag (so .46); the other 182 don't match h
+{
+  const mid = MIDS[1], COLS = 28, ROWS = 7, STEP = 9.5, R = 3.3;
+  const groups = [{ label: "Yes (6)", n: 6, cls: "dg-box" }, { label: "No (7)", n: 7, cls: "dg-box faded" },
+                  { label: "Don't match h (182)", n: 182, cls: "cell" }];
+  const x0 = GAME_MID - (COLS - 1) * STEP / 2, y0 = mid - (ROWS - 1) * STEP / 2;
+  d.arrow([[OUT + OUT_W, mid], [x0 - R - 8, mid]]);
+  let k = 0;
+  groups.forEach(g => {
+    d.text(x0 - R + (k % COLS) * STEP, y0 - R - 8, g.label, { cls: g.cls === "cell" ? "axis" : "axis key" });
+    for (let i = 0; i < g.n; i++, k++)
+      shape("circle", { cx: x0 + (k % COLS) * STEP, cy: y0 + Math.floor(k / COLS) * STEP, r: R, class: g.cls });
+  });
+  math(GAME, y0 + (ROWS - 1) * STEP + R + 6, GAME_W, 32,
+       String.raw`\mathrm{IG}(q)=H\!\left(\tfrac{6}{13}\right)=0.996\ \text{bits}`, "small");
+  calls(mid, "956", "count muted");
+}
+
+// Wang et al.: imagine each answer to q, re-predict the 5 targets after it, and score q by the expected drop in
+// the targets' entropy
+{
+  const mid = MIDS[2], spine = OUT + OUT_W + 18, A_X = GAME + 5, A_W = 90, A_SPLIT = 42, M_X = A_X + A_W + 22, M_W = 62;
+  const T_X = M_X + M_W + 22, T_W = GAME + GAME_W - T_X, BAR = 7, BAR_GAP = 3;
+  const branches = [
+    { answer: "Yes", share: "46%", y: mid - 40, targets: [0.92, 0.12, 0.74, 0.2, 0.06] },
+    { answer: "No", share: "54%", y: mid + 20, targets: [0.38, 0.3, 0.52, 0.61, 0.22] },
+  ];
+  d.fork(OUT + OUT_W, mid, spine, branches.map(b => [A_X, b.y]));
+  d.small(A_X + (GAME + GAME_W - A_X) / 2, branches[0].y - 30, "Change in confidence on the target questions");
+  branches.forEach((b, k) => {
+    const variant = k ? "faded" : undefined;
+    d.box(A_X, b.y - 14, A_SPLIT, 28, b.answer, { variant });
+    d.box(A_X + A_SPLIT + 3, b.y - 14, A_W - A_SPLIT - 3, 28, b.share, { variant });
+    d.arrow([[A_X + A_W, b.y], [M_X, b.y]]);
+    d.box(M_X, b.y - 14, M_W, 28, "Model");
+    d.arrow([[M_X + M_W, b.y], [T_X, b.y]]);
+    const stack = 5 * BAR + 4 * BAR_GAP;
+    b.targets.forEach((p, t) => {
+      const y = b.y - stack / 2 + t * (BAR + BAR_GAP);
+      shape("rect", { x: T_X, y, width: T_W, height: BAR, class: "cell" });
+      shape("rect", { x: T_X, y, width: T_W * p, height: BAR, class: "cell key" });
+    });
+  });
+  math(GAME - 30, mid + 44, GAME_W + 60, 34,
+       String.raw`\mathrm{EIG}(q)=H(T\mid h)-\textstyle\sum_a p(a\mid h,q)\,H(T\mid h,q,a)`, "small");
+  calls(mid, "10,019", "count muted");
+}
+
+// KaTeX's fonts load after the page; export once they're in
+document.fonts.ready.then(() => document.querySelector("main").removeAttribute("data-pending"));
+</script>
+</body>
+</html>

@@ -1,4 +1,3 @@
-# Base LLM baseline: no fine-tuning.
 _target_: experiments.paper.models.PaperModel
 name: base
 base: meta-llama/Llama-3.1-8B

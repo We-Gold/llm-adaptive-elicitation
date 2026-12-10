@@ -1,7 +1,3 @@
-"""The settings a model is scored in, by which part of the countries and of the questions it is asked about.
-
-"held_out" stands for the part an evaluation uses (val or test), so one setting describes both.
-"""
 SETTINGS = {"new_questions": ("train", "held_out"),    # known countries, held-out questions (our premise)
             "new_countries": ("held_out", "train"),    # held-out countries, known questions (Wang et al.'s)
             "new_both": ("held_out", "held_out")}

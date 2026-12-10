@@ -1,14 +1,3 @@
-"""Read run folders and summarize them: the one place results are aggregated, so the exported CSVs, the markdown
-reports (experiments/report.py) and the notebooks all show the same numbers.
-
-    from experiments import results
-    runs = results.find_runs("main")
-    per_length, overall = results.context_summary(runs[0])
-
-Every statistic is computed from a run's per-trial results.jsonl, with 95% percentile-bootstrap intervals from
-resampling whole trials (every context length or question of a trial together), seeded so reruns give the same
-numbers. It needs only pandas and PyYAML, so notebooks can use it without the experiment dependencies.
-"""
 import json
 import warnings
 from dataclasses import dataclass, field

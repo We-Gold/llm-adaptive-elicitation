@@ -1,4 +1,3 @@
-# Fast iteration on a GPU. Gated: accept the licence on Hugging Face first.
 name: llama1b
 base: meta-llama/Llama-3.2-1B
 dtype: bfloat16

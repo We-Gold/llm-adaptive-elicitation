@@ -42,6 +42,178 @@
       "title": "Scoring a candidate requires multiple LLM calls",
       "tags": [],
       "status": "draft"
+    },
+    "three-approaches": {
+      "title": "What each approach learns, and why explicit can be cached",
+      "tags": [],
+      "status": "draft"
+    },
+    "data-split": {
+      "title": "Countries and questions held out for evaluation",
+      "tags": [],
+      "status": "draft"
+    },
+    "fig-cost-new-countries": {
+      "title": "fig_cost_new_countries",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "fig-cost-new-questions": {
+      "title": "fig_cost_new_questions",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "fig-entity-scaling-new-countries": {
+      "title": "fig_entity_scaling_new_countries",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "fig-entity-scaling-new-questions": {
+      "title": "fig_entity_scaling_new_questions",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "fig-ig-ratio-new-countries": {
+      "title": "fig_ig_ratio_new_countries",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "fig-ig-ratio-new-questions": {
+      "title": "fig_ig_ratio_new_questions",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "fig-play-new-countries": {
+      "title": "fig_play_new_countries",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "fig-play-new-questions": {
+      "title": "fig_play_new_questions",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "fig-rule": {
+      "title": "fig_rule",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "fig-spearman-new-countries": {
+      "title": "fig_spearman_new_countries",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "fig-spearman-new-questions": {
+      "title": "fig_spearman_new_questions",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "table-context-summary-new-countries": {
+      "title": "table_context_summary_new_countries",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "table-context-summary-new-questions": {
+      "title": "table_context_summary_new_questions",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "table-format": {
+      "title": "table_format",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "table-hparams": {
+      "title": "table_hparams",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "table-ig-ratio-new-countries": {
+      "title": "table_ig_ratio_new_countries",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "table-ig-ratio-new-questions": {
+      "title": "table_ig_ratio_new_questions",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "table-lr": {
+      "title": "table_lr",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "table-play-new-countries": {
+      "title": "table_play_new_countries",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "table-play-new-questions": {
+      "title": "table_play_new_questions",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "table-play-steps-new-countries": {
+      "title": "table_play_steps_new_countries",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "table-play-steps-new-questions": {
+      "title": "table_play_steps_new_questions",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "table-reproduction": {
+      "title": "table_reproduction",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "table-rule": {
+      "title": "table_rule",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "table-smoothing": {
+      "title": "table_smoothing",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "table-targets-new-countries": {
+      "title": "table_targets_new_countries",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
+    },
+    "table-targets-new-questions": {
+      "title": "table_targets_new_questions",
+      "tags": [],
+      "status": "draft",
+      "collection": "results"
     }
   },
   "ejected": {}

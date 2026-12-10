@@ -1,80 +1,57 @@
-# dl-final-project
+# Direct Information Gain Estimation for Adaptive Elicitation with LLMs
 
-Choosing yes/no questions that identify a hidden country, with LLMs that estimate information gain.
+In adaptive elicitation, a model asks questions to learn something hidden, choosing each question to maximize
+the information it gains. In Twenty Questions, for example, the guesser asks yes/no questions to identify an entity
+in as few questions as possible.
 
-```bash
-make setup        # install dependencies (uv, Python 3.12)
-make smoke        # train and evaluate everything on gpt2 in a few minutes (conf/experiment/smoke.yaml)
-make test         # the tests
-make              # list every target
-```
+We play this game with a fixed set of entities, the 195 countries, which an LLM already knows from pre-training.
+We fine-tune Llama-3.2-1B and Llama-3.1-8B to estimate the information gain of each candidate question in two ways:
 
-## Layout
+- **Explicit:** the model predicts each country's answer to a question, and the information gain follows from a
+  posterior over countries.
+- **Implicit:** the model reads the answers so far and predicts how a question splits the remaining countries,
+  with one prediction per candidate question.
 
-| Folder | Contents |
-|---|---|
-| `data/` | the countries dataset: raw downloads, curated inputs, build scripts, processed CSVs ([docs](docs/countries-dataset.md)) |
-| `experiments/`, `conf/` | our models, training, the countries game and the trial-based eval, configured with Hydra ([docs](docs/experiments.md)) |
-| `reproduce/` | the Wang et al. (2025) code, with our fixes and replication report |
-| `notebooks/` | marimo notebooks: `uv run marimo edit notebooks/countries_eig_demo.py`; play against the trained models with `uv run --group experiments marimo run notebooks/play_live.py`; project run times from the measured runs with `uv run marimo run notebooks/inference_time_scaling.py` |
-| `figures/` | the paper's figures and diagrams, made with agentfigs: `make figures` opens the dashboard ([docs](figures/README.md)) |
-| `tests/` | `make test` |
+We compare both against the meta-trained model and target rule of Wang et al. (2025).
 
-## Running experiments
+## Run Locally
 
-An experiment is a file in `conf/experiment/`: the question it answers, the experiments it depends on, what it
-trains and evaluates, and what it decides for the experiments after it
-([docs](docs/experiments.md#questions-and-experiments)).
+You need to ensure you have `make` installed. Then after you clone you can run:
 
 ```bash
-make graph                     # every experiment in order: runs done, and what it has decided
-make resolve EXP=main          # the values its runs read from other experiments, and where each is written
-make plan EXP=main             # the commands it would run
-make experiment EXP=main       # run them here; results in outputs/main/, the report in results/main/
-make report EXP=main           # rebuild the report (CSVs and REPORT.md) from the run folders
+make setup
 ```
 
-Rerunning an experiment skips finished runs and resumes unfinished training. An experiment that decides by
-judgment needs its `conclusion:` written in its file after its report, before the experiments that depend on it
-can be planned. For a one-off run, call a program directly with Hydra settings:
-`uv run --group experiments python -m experiments.train approach=implicit approach.format=transcript
-approach.lr=1e-4 approach.label_smoothing=0 backbone=gpt2 optim.max_steps=50`.
+We recommend not running experiments locally unless you have many GPUs, so for things other than inspecting data and figures, we recommend using Turing, as seen below:
 
-## On Turing
+## Run on Turing
 
-Connect with VS Code (Remote SSH), clone the repo, and run on the login node:
+On the login node:
 
 ```bash
 make setup data
-make login-hf                                          # save your HF token in ~; prints the model cache
-make download-model HF_MODEL=meta-llama/Llama-3.2-1B   # compute nodes are offline
-make test SLURM=1                                      # the tests, on a compute node
-make smoke SLURM=1                                     # everything end to end on gpt2, as Slurm jobs
-make experiment EXP=main SLURM=1                       # one job per run, each waiting for the runs it uses
-make jobs                                              # progress and time left, per experiment (logs/<experiment>/)
-make wandb-sync                                        # upload runs logged offline
+make login-hf
+make download-model HF_MODEL=meta-llama/Llama-3.2-1B
+make download-model HF_MODEL=meta-llama/Llama-3.1-8B
+make smoke SLURM=1
+make experiment EXP=main SLURM=1
+make jobs
 ```
 
-Slurm resources are in `conf/slurm.yaml`; an experiment file overrides them with `slurm:`. To copy results to
-your own machine, run `make turing-pull` there (set `TURING_USER = yourname` in `local.mk` if needed).
+On your own machine:
 
-## Weights & Biases
+```bash
+make turing-pull             # copy outputs/ back and rebuild results/
+make bundle                  # zip the results
+```
 
-Runs always log locally (`run_info.json`, `metrics.*` in each run folder). To also log to W&B:
+## Docs
 
-1. `make login-wandb`, with the key from [wandb.ai/authorize](https://wandb.ai/authorize). It's saved in your
-   home folder; never put it in a repo file.
-2. Set the team once in `conf/common/run.yaml`: `wandb.entity: <team name>`.
-
-Run `make login-wandb` on Turing's login node too. Jobs there log offline, and `make wandb-sync` uploads them.
-
-## Troubleshooting
-
-| Problem | Fix |
-| --- | --- |
-| `zsh: no matches found: methods=[...]` | quote list values on the command line: `'methods=[random,model_ig]'` |
-| `ModuleNotFoundError: torch` | `make setup` (a plain `uv sync` removes the experiment packages) |
-| `401` or "gated repo" loading Llama | accept the licence on the model's Hugging Face page, then `make login-hf` |
-| `reproduce/ckpts/...` not found | the baseline adapters are only on Turing |
-| `CUDA out of memory` | the 8B models need ~16 GB; use `backbone: llama1b` or `gpt2` |
-| `sbatch: command not found` | `SLURM=1` only works on Turing |
+| Doc | Relevant Paper Sections |
+|---|---|
+| [Dataset](docs/dataset.md) | 3.1 Dataset Design |
+| [Training](docs/training.md) | 3.2 Training, C Training Details |
+| [Evaluation](docs/evaluation.md) | 4 Experiment, 5 Results |
+| [Baseline reproduction](docs/baseline.md) | B Baseline Reproduction |
+| [Running experiments](docs/experiments.md) | Experiment files, Slurm, results, W&B, troubleshooting |
+| [Figures](figures/README.md) | All figures and tables |

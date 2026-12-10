@@ -1,13 +1,3 @@
-"""Write an experiment's results for sharing: tidy CSVs and a markdown report, in results/<experiment>/.
-
-    uv run --group experiments python -m experiments.report main [rule ...]   # no names: every experiment with runs
-
-The report follows the experiment file: its question, then a section per kind of run it has (training, context,
-play, costs, the paper's eval), each row named by the factors the experiment varies, and last what it decided. Its
-runs are the planned ones, so trainings reused from upstream experiments are included. Every number comes from
-experiments/results.py, so the CSVs, the report and the notebooks agree. results/README.md indexes the reports and
-describes every CSV column.
-"""
 import argparse
 from pathlib import Path
 
@@ -449,7 +439,7 @@ def write_index() -> None:
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description="Write each experiment's CSVs and REPORT.md to results/.")
     parser.add_argument("experiments", nargs="*", help="experiment files (default: every one with runs, but smoke)")
     args = parser.parse_args()
     names = args.experiments or [name for name in experiment_names()

@@ -1,4 +1,3 @@
-# All 195 countries as test entities: for scoring a model trained on another dataset.
 name: countries
 file: data/processed_data/countries/elicit/all_entities.json
 split: test

@@ -1,6 +1,4 @@
 # @package _global_
-# Shared by every program. Each entry config sets run_name; +resume=<run folder> (train only) reuses one.
-# Experiments set hydra.run.dir to a fixed folder under outputs/<experiment>/.
 seed: 0
 experiment_name: null  # set by experiments.pipeline: groups the runs in runs.csv and W&B
 device: auto  # cuda, then mps, then cpu

@@ -1,5 +1,3 @@
-# Slurm resources for each job of `make experiment SLURM=1`; an experiment file overrides them with `slurm:`,
-# for all its steps or per step. Empty values are left out of the sbatch call.
 partition: short
 gpus: 1            # 0 for a CPU-only job
 constraint: null   # GPU type, if a step needs a specific one

@@ -47,7 +47,7 @@ def load_data(dataset_cfg: DictConfig) -> dict:
     path = Path(resolve(dataset_cfg.file))
     if not path.exists():
         if not dataset_cfg.build:
-            raise FileNotFoundError(f"{path} not found; see docs/experiments.md for how to build it")
+            raise FileNotFoundError(f"{path} not found; see docs/baseline.md for how to build it")
         get_method(dataset_cfg.build)()
     with open(path) as f:
         return json.load(f)

@@ -1,39 +1,3 @@
-"""Run an experiment file from conf/experiment/: its runs in order here, or as dependent Slurm jobs.
-
-    uv run --group experiments python -m experiments.pipeline main [--slurm] [--dry-run]
-
-An experiment states its question, the experiments it depends on, and grids of what it trains and evaluates:
-
-    question: Which approach elicits best?
-    depends_on: [tune_lr]
-    train:                                   # lists vary, scalars are fixed; a mapping gives the values per value
-      backbone: [llama1b, llama8b]           # of an earlier factor
-      approach: [explicit, implicit]
-      seed: {llama1b: [0, 1], llama8b: [0]}
-    evaluate:                                # every trained model, and each reference, in every combination
-      references: [exact]
-      eval_split: test
-      setting: [new_questions, new_countries]
-      rule: [country_ig]
-      play: {choosers: [model, random, exact]}
-      context: {}
-
-A training run identical (same resolved config) to a finished one of an experiment it depends on reuses that model
-instead of training again.
-
-Finished runs are skipped and unfinished training resumes, so rerunning an experiment picks up where it stopped.
-
-The paper's harness (conf/experiment/paper/) uses an older format: steps, each one program with Hydra settings, run
-once or once per point of its sweep, in outputs/<experiment>/<step>/<point>:
-
-    shared:
-      eval: {dataset: countries}
-    steps:
-      eval: {run: eval, sweep: {model: [base, metatrained], seed: [0, 1]}}
-
-After the runs, experiments/report.py writes results/<experiment>/ (CSVs and REPORT.md); with --slurm, as a last
-job that waits for every submitted one.
-"""
 import argparse
 import hashlib
 import itertools

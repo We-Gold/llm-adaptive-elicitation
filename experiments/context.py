@@ -1,13 +1,3 @@
-"""How well an elicitor chooses and predicts given k questions already answered, for each k in context_lengths.
-
-    python -m experiments.context model_run=outputs/<experiment>/train/... setting=new_questions
-
-The game (experiments/play.py) asks questions its chooser picked, so the number asked and how well they were
-chosen move together. Here every elicitor is handed the same context instead: per trial, one sequence of
-answered questions (random or exact-greedy, set by context_policy), cut at each length k. At each cut the
-elicitor scores every remaining candidate, and its scores are compared with the exact IG from the dataset.
-The same seed gives every elicitor the same trials and contexts, so runs of different elicitors line up row by row.
-"""
 import json
 import random
 from pathlib import Path

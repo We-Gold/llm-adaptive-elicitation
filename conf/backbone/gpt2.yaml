@@ -1,4 +1,3 @@
-# Smoke tests only: checks the pipeline on CPU; numbers are meaningless.
 name: gpt2
 base: gpt2
 dtype: bfloat16          # used on CUDA only; CPU / MPS run in float32

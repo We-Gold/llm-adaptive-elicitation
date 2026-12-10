@@ -1,5 +1,3 @@
-"""Transcript-format training of the implicit and sequence approaches: the transcript format, finding the answer positions,
-scoring them in one pass, and sampling transcripts."""
 import pytest
 import torch
 from hydra import compose, initialize

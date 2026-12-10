@@ -1,4 +1,3 @@
-# Hold out individual questions (easier: neighbouring thresholds of a held-out one can be in train).
 unit: question
 fractions: [0.7, 0.15, 0.15]
 seed: ${seed}

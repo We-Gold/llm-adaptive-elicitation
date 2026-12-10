@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Serve a marimo notebook as an app from a Slurm GPU node, then print the SSH tunnel and URL to open it from your
-# own machine. Usage: notebooks/serve.sh <notebook.py> [hours] [ssh destination of the login node]
 set -euo pipefail
 
 notebook=${1:?usage: notebooks/serve.sh <notebook.py> [hours] [user@login-host]}

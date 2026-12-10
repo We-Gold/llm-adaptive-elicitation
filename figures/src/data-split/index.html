@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Countries and questions held out for evaluation</title>
+<!--
+  The country x question answer table, split both ways: training on the top-left block, and the two test
+  settings beside and below it, each with its countries x questions. Counts are the test split of seed 0
+  (experiments/bank.py, unit countries_and_questions): 136 / 29 / 30 countries, 453 / 96 / 102 questions; other
+  seeds differ by a few questions. Blocks are not drawn to scale; the blocks are centered in the figure. Drawn with
+  shared/diagram.js in a 760 x 390 SVG.
+-->
+<link rel="stylesheet" href="../../theme.css">
+<link rel="stylesheet" href="../../shared/diagram.css">
+<script src="../../shared/diagram.js"></script>
+<style>
+  .title { font-size: 17px; font-weight: 600; fill: var(--fig-ink); }
+  .title.on-solid { fill: var(--fig-bg); }
+  .sub { font-size: 13px; fill: var(--fig-muted); }
+  .sub.on-solid { fill: var(--fig-bg); opacity: 0.85; }
+</style>
+</head>
+<body>
+<main data-figure data-width="760" data-height="390">
+<svg viewBox="0 0 760 390" xmlns="http://www.w3.org/2000/svg"></svg>
+</main>
+<script>
+const d = Diagram.on(document.querySelector("svg"));
+
+const W = 760, H = 390, GAP = 8, HEAD = 30;   // HEAD: room for the column headers above the blocks
+const COL = [300, 190], ROW = [200, 96];
+const gridW = COL[0] + GAP + COL[1], gridH = ROW[0] + GAP + ROW[1];
+const LEFT = (W - gridW) / 2, TOP = (H - gridH + HEAD) / 2;
+const xs = [LEFT, LEFT + COL[0] + GAP], ys = [TOP, TOP + ROW[0] + GAP];
+
+// Axes: questions across, countries down
+d.head(xs[0], TOP - 14, "Training Questions");
+d.head(xs[1], TOP - 14, "Held-Out Questions");
+["Training", "Held-Out"].forEach((label, i) => {
+  const mid = ys[i] + ROW[i] / 2;
+  d.head(LEFT - 16, mid - 9, label, { anchor: "end", center: true });
+  d.head(LEFT - 16, mid + 9, "Countries", { anchor: "end", center: true });
+});
+
+// The four blocks: name, and countries x questions
+function block(c, r, variant, title, sub) {
+  const x = xs[c], y = ys[r], w = COL[c], h = ROW[r], solid = variant === "" ? "on-solid" : "";
+  d.box(x, y, w, h, undefined, { variant });
+  d.text(x + w / 2, y + h / 2 - 10, title, { anchor: "middle", center: true, cls: `title ${solid}` });
+  d.text(x + w / 2, y + h / 2 + 12, sub, { anchor: "middle", center: true, cls: `sub ${solid}` });
+}
+block(0, 0, "", "Training", "136 countries × ~455 questions");
+block(1, 0, "faded", "New Questions", "136 × ~100");
+block(0, 1, "faded", "New Countries", "30 × ~455");
+block(1, 1, "neutral", "New Both", "not used");
+</script>
+</body>
+</html>

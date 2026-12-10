@@ -1,4 +1,3 @@
-# 70/15/15 split by country, for fine-tuning on countries and testing on the held-out ones.
 name: countries_split
 file: data/processed_data/countries/elicit/split_entities.json
 split: test

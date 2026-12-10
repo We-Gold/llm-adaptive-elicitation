@@ -1,12 +1,3 @@
-"""Build one zip of the results to hand to others: a short README (research questions, how the experiments relate,
-headline tables and figures), example games, every experiment's report and tables, every run's raw output, the
-dataset and the methods doc.
-
-    uv run --group experiments python -m experiments.bundle            # dist/results-<commit>.zip
-
-The README's text is docs/bundle_readme.md; its {{table:...}}, {{figure:...}} and other markers are filled in here
-from the experiments' results/ tables, so rerun `make report` first.
-"""
 import datetime
 import os
 import random
@@ -34,6 +25,8 @@ RAW_FILES = ("results.jsonl", "metrics.csv", "metrics.jsonl", "config.yaml", "ru
 SETTING_FREE = {"fig_rule", "table_rule", "table_format", "table_lr", "table_smoothing", "table_hparams",
                 "table_reproduction"}
 NOTEBOOK = ROOT / "notebooks" / "presentation_figures.py"
+WORKSPACE = ROOT / "figures"
+COLLECTION = "results"
 # Example games: the first few games of main's seed-0 models in each setting, at this size
 EXAMPLE_SIZE, EXAMPLE_GAMES = "llama8b", 2
 
@@ -292,7 +285,7 @@ def examples() -> str:
 
 # --- Figures ---
 
-def export_figures(out: Path) -> None:
+def export_figures(out: Path, notebook: bool = True) -> None:
     """Every fig_* and table_* of the presentation notebook as PNG and SVG, once per test setting (the figures that
     don't depend on it once), and the notebook as one HTML page."""
     out.mkdir(parents=True, exist_ok=True)
@@ -300,6 +293,8 @@ def export_figures(out: Path) -> None:
         env = {**os.environ, "FIGURE_SETTING": setting}
         subprocess.run([sys.executable, "-m", "experiments.bundle", "--figures", setting, str(out)], env=env,
                        check=True, cwd=ROOT)
+    if not notebook:
+        return
     subprocess.run(["marimo", "export", "html", str(NOTEBOOK), "-o", str(out / "notebook.html")], check=True,
                    cwd=ROOT, env={**os.environ, "FIGURE_SETTING": "new_questions"},
                    stdout=subprocess.DEVNULL)
@@ -320,6 +315,34 @@ def save_figures(setting: str, out: Path) -> None:
             chart.save(str(out / f"{stem}.{kind}"), **({"scale_factor": 2} if kind == "png" else {}))
 
 
+def to_workspace(figures: Path) -> None:
+    """Copy each exported SVG into the figures workspace as an external figure (src/<slug>/figure.svg), register it
+    in the results collection, and remove results figures the notebook no longer makes. Titles edited in the
+    registry are kept."""
+    import json
+
+    config_path = WORKSPACE / "figures.config.json"
+    config = json.loads(config_path.read_text())
+    registry = config.setdefault("figures", {})
+    slugs = set()
+    for svg in sorted(figures.glob("*.svg")):
+        slug = svg.stem.replace("_", "-")
+        slugs.add(slug)
+        folder = WORKSPACE / "src" / slug
+        if (folder / "index.html").exists():
+            raise ValueError(f"figures/src/{slug} is an HTML figure; rename the notebook's {svg.stem}")
+        folder.mkdir(parents=True, exist_ok=True)
+        shutil.copy(svg, folder / "figure.svg")
+        entry = registry.setdefault(slug, {"title": svg.stem, "tags": [], "status": "draft"})
+        entry["collection"] = COLLECTION
+    for slug, entry in list(registry.items()):
+        if entry.get("collection") == COLLECTION and slug not in slugs:
+            shutil.rmtree(WORKSPACE / "src" / slug, ignore_errors=True)
+            del registry[slug]
+    config_path.write_text(json.dumps(config, indent=2) + "\n")
+    print(f"copied {len(slugs)} figures to figures/src/ (make figures-export for PDFs)")
+
+
 # --- Assembling ---
 
 def build(out_dir: Path) -> Path:
@@ -332,6 +355,7 @@ def build(out_dir: Path) -> Path:
 
     print("figures ...")
     export_figures(root / "figures")
+    to_workspace(root / "figures")
     print("README and examples ...")
     (root / "README.md").write_text(readme(commit))
     (root / "examples").mkdir()
@@ -355,7 +379,8 @@ def build(out_dir: Path) -> Path:
     for file in ("questions.csv", "answers.csv"):
         shutil.copy(ROOT / "data" / "processed_data" / "countries" / file, root / "data" / file)
     (root / "docs").mkdir()
-    shutil.copy(ROOT / "docs" / "experiments.md", root / "docs" / "experiments.md")
+    for doc in ("dataset.md", "training.md", "evaluation.md", "baseline.md", "experiments.md"):
+        shutil.copy(ROOT / "docs" / doc, root / "docs" / doc)
 
     archive = out_dir / f"results-{commit}.zip"
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -368,6 +393,12 @@ def build(out_dir: Path) -> Path:
 def main():
     if sys.argv[1:2] == ["--figures"]:
         save_figures(sys.argv[2], Path(sys.argv[3]))
+        return
+    if sys.argv[1:2] == ["--workspace"]:
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            export_figures(Path(tmp), notebook=False)
+            to_workspace(Path(tmp))
         return
     archive = build(ROOT / "dist")
     print(f"wrote {archive.relative_to(ROOT)} ({archive.stat().st_size / 1e6:.0f} MB); unzipped in "

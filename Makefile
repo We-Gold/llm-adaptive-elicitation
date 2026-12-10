@@ -1,4 +1,3 @@
-# `make` lists every target. Experiments are designed in conf/experiment/<name>.yaml; see docs/experiments.md.
 SHELL := /bin/bash
 -include local.mk
 
@@ -25,7 +24,7 @@ SHOW_HF_CACHE := $(UV) python -c "from huggingface_hub import constants; \
 
 .DEFAULT_GOAL := help
 .PHONY: help bundle uv setup login-hf login-wandb info download-model test smoke data fetch-countries build-countries \
-	sample-examples experiment plan graph resolve runs report play-live figures figures-export jobs wandb-sync turing-pull
+	sample-examples experiment plan graph resolve runs report play-live figures figures-results figures-export jobs wandb-sync turing-pull
 
 help: # list targets
 	@grep -E '^[a-z-]+:.*# ' $(firstword $(MAKEFILE_LIST)) | awk -F':.*# ' '{printf "  make %-18s %s\n", $$1, $$2}'
@@ -114,7 +113,10 @@ figures: # open the figures dashboard (figures/, agentfigs; installs it on first
 	@[ -d figures/node_modules ] || (cd figures && npm install --no-fund --no-audit && npm run --silent setup)
 	cd figures && npm run dashboard
 
-figures-export: # export every figure to figures/exports/
+figures-results: report # copy the presentation notebook's charts and tables into figures/src/ (also done by make bundle)
+	@$(PY).bundle --workspace
+
+figures-export: # export every figure to figures/exports/ (PDFs for LaTeX)
 	@[ -d figures/node_modules ] || (cd figures && npm install --no-fund --no-audit && npm run --silent setup)
 	cd figures && npm run export
 

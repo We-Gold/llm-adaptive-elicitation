@@ -1,4 +1,3 @@
-# The Twenty Questions baseline models, unchanged, on countries.
 shared:
   eval: {dataset: countries, methods: [random, info_gain], trial_length: 5, n_trials: 400}
 

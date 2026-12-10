@@ -1,8 +1,3 @@
-"""Counting the LLM work a run does, so every run reports its own cost.
-
-QAModel.forward adds each batch it runs to METER. Code that wants the cost of one part of a run (a play step's
-question choice, explicit's table, a training step) wraps it in METER.measure() and reads the difference.
-"""
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager

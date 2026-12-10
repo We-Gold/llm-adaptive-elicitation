@@ -1,12 +1,3 @@
-"""Values one experiment settles for the experiments that depend on it.
-
-A config reads one with ${decision:<experiment>,<key>,...}. Two kinds of decision answer it:
-- a judgment, written by us in the deciding experiment's file under `conclusion`, with its reason;
-- a rule's result: the experiment's file names the rule under `decide` (e.g. {lr: lowest_val_loss}), and
-  `write_decisions` applies it to the experiment's training runs, into results/<experiment>/decisions.yaml.
-
-A run may only read decisions of experiments its own experiment depends on (directly or through others).
-"""
 import json
 from pathlib import Path
 

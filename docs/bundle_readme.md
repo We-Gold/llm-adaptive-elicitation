@@ -102,4 +102,4 @@ Every approach under both rules (Llama-3.2-1B, seed 0, new questions); sequence 
 | `experiments/<name>/` | each experiment's full report (`REPORT.md`), its tables as CSVs, and its definition (`experiment.yaml`); `experiments/README.md` describes every CSV column |
 | `raw/<name>/` | every run's raw output: `results.jsonl` (every step of every game or history), `metrics.csv`, `config.yaml` (its full settings), `run_info.json` (timing, costs, versions). `experiments/<name>/runs.csv` lists each experiment's runs, including those it reuses from an earlier experiment |
 | `data/` | the dataset: `questions.csv` and `answers.csv` (1 yes, 0 no, blank unknown) |
-| `docs/experiments.md` | detailed methods: training, the game, the metrics |
+| `docs/` | detailed methods: the dataset, training, the evaluation and its metrics |

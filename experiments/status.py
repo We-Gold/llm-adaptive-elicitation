@@ -1,10 +1,3 @@
-"""Where the experiments stand: the dependency graph with each experiment's progress, where the values a run
-reads from other experiments come from, and the time left for the queued jobs.
-
-python -m experiments.status graph
-python -m experiments.status resolve <experiment>
-python -m experiments.status jobs
-"""
 import argparse
 import json
 import re

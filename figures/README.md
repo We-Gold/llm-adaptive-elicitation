@@ -36,3 +36,10 @@ width (`width=\columnwidth` / `width=\textwidth`) so this holds.
 Charts read a `data.json` next to their `index.html`, written from the run results by the project's code rather than
 copied by hand. These files are committed, so figures render without the experiment outputs. The script that writes
 them isn't set up yet.
+
+## Result charts and tables
+
+The presentation notebook's `fig_*` and `table_*` charts are external figures: `src/<name>/figure.svg`, in the
+`results` collection. `make figures-results` (or `make bundle`) rewrites them from the current results, and
+`make figures-export` turns them into vector PDFs in `exports/` for LaTeX. Don't edit these SVGs by hand. You can
+change their titles and status in `figures.config.json`, and those edits are kept.

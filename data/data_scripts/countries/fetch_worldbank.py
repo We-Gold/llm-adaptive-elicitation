@@ -39,7 +39,10 @@ OTHER_SOURCE_INDICATORS = {
 
 def get_all_pages(session: requests.Session, url: str, params: dict) -> list[dict]:
     """Walk every page of a paged API call and return all its records (each page is [paging_info, records])."""
+
     records, page = [], 1
+
+    # Fetch pages until the last one
     while True:
         response = session.get(url, params={**params, "format": "json", "per_page": PER_PAGE, "page": page},
                                timeout=REQUEST_TIMEOUT)
@@ -47,20 +50,28 @@ def get_all_pages(session: requests.Session, url: str, params: dict) -> list[dic
 
         # Fail on error responses, which are [{"message": [...]}] rather than a pair
         body = response.json()
+
+        # Fail on a response that holds an error message
         if len(body) < 2:
             raise RuntimeError(f"{url}: {body}")
+
         info, batch = body
         records.extend(batch or [])
 
+        # Stop after the last page, or move on to the next
         if page >= info["pages"]:
             return records
+
         page += 1
 
 
 def fetch_country_metadata(session: requests.Session) -> None:
     """Fetch and save every economy's region, income level, capital and coordinates."""
+
     print("fetching country metadata ...")
     url = f"{API}/country"
+
+    # Keep each economy's codes, name, region, income level, capital and coordinates
     rows = [
         {
             "iso3": country["id"],
@@ -75,15 +86,19 @@ def fetch_country_metadata(session: requests.Session) -> None:
         }
         for country in get_all_pages(session, url, {})
     ]
+
     write_rows_json(WORLDBANK_DIR / f"{WORLDBANK_METADATA}.json", {"source": url}, rows)
     print(f"    {len(rows)} economies")
 
 
 def fetch_indicator(session: requests.Session, code: str, name: str, source: int | None) -> None:
     """Fetch and save one indicator's most recent non-empty value (with its year) per economy."""
+
     print(f"fetching {code} ({name}) ...")
     url = f"{API}/country/all/indicator/{code}"
     params = {"mrnev": 1}  # mrnev = most recent non-empty value
+
+    # Ask for the indicator's own source database when it has one
     if source is not None:
         params["source"] = source
 
@@ -94,6 +109,8 @@ def fetch_indicator(session: requests.Session, code: str, name: str, source: int
         for record in records
         if record["countryiso3code"] and record["value"] is not None
     ]
+
+    # Save the rows with the indicator's source and full name
     meta = {"source": url, "indicator": code, "indicator_name": records[0]["indicator"]["value"]}
     write_rows_json(WORLDBANK_DIR / f"{name}.json", meta, rows)
     print(f"    {len(rows)} economies with a value")
@@ -105,6 +122,7 @@ def main() -> None:
     Saves data for every economy the API returns; filtering to the pinned
     country list happens in processing, so aggregates like "World" are kept.
     """
+
     session = make_session()
 
     # Save the country metadata: region, income level, capital, coordinates
@@ -112,6 +130,8 @@ def main() -> None:
 
     # Save each indicator's most recent non-empty value per economy
     indicators = {code: (name, None) for code, name in INDICATORS.items()} | OTHER_SOURCE_INDICATORS
+
+    # Fetch each indicator in turn, pausing between them
     for code, (name, source) in indicators.items():
         fetch_indicator(session, code, name, source)
         time.sleep(PAUSE)

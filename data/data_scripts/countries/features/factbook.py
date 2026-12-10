@@ -39,15 +39,21 @@ Entry = dict[str, FieldText]
 
 def clean_text(value: Any) -> str:
     """Convert a Factbook value to plain text, dropping HTML tags, notes and extra whitespace."""
+
+    # Join a nested value's sub-texts, unless it carries its own text
     if isinstance(value, dict):
         sub_texts = (clean_text(sub_value) for key, sub_value in value.items() if key != "note")
         value = value.get("text", " ".join(sub_texts))
+
+    # Strip HTML tags and collapse whitespace
     text = html.unescape(re.sub(r"<[^>]+>", " ", str(value)))
+
     return re.sub(r"\s+", " ", text).strip()
 
 
 def field_columns(field: str, value: Any, description: str) -> Entry:
     """Flatten one Factbook field into its columns: one for the field and one per sub-field."""
+
     base = f"fb_{slug(field)}"
 
     # Store a plain field as one column
@@ -59,34 +65,49 @@ def field_columns(field: str, value: Any, description: str) -> Entry:
 
     # Collapse a year series to its latest year, in the field's own column
     years = {match.group(2): key for key in sub_fields if (match := YEAR_KEY.match(key))}
+
+    # Store the latest year's value when the field is a year series
     if years:
         columns[base] = FieldText(clean_text(sub_fields[years[max(years)]]), description + " (latest year)")
 
     # Give every other sub-field its own column, except a sub-field named like the field itself
     # (Languages > Languages), which holds the main value and goes to the field's column
     for sub_field, sub_value in sub_fields.items():
+        # Skip the year keys, already collapsed into the field's column
         if sub_field in years.values():
             continue
+
         column = base if slug(sub_field) == slug(field) else f"{base}__{slug(sub_field)}"
         column_description = description if column == base else f"{description} > {sub_field.strip()}"
         columns[column] = FieldText(clean_text(sub_value), column_description)
+
     return columns
 
 
 def factbook_entry(entry: dict) -> Entry:
     """Flatten one Factbook file into its non-empty columns, skipping out-of-scope sections and fields."""
+
     columns = {}
+
+    # Collect the columns of every in-scope section
     for section, fields in entry.items():
+        # Skip sections out of scope
         if section in SKIP_SECTIONS:
             continue
+
+        # Add the columns of each field in scope
         for field, value in fields.items():
+            # Skip fields out of scope
             if field in SKIP_FIELDS:
                 continue
 
             # Keep only the first copy of fields that repeat in several sections (Climate)
             base = f"fb_{slug(field)}"
+
+            # Skip a field already added from an earlier section
             if base in columns or any(column.startswith(base + "__") for column in columns):
                 continue
+
             columns |= field_columns(field, value, f"Factbook: {section} > {field}")
 
     # Drop columns with empty text
@@ -99,7 +120,10 @@ def merge_entries(parts: dict[str, Entry]) -> Entry:
     Identical values are kept once; different ones become
     "West Bank: ... | Gaza Strip: ...".
     """
+
     merged = {}
+
+    # Merge each column across the parts that have it
     for column in {column for part in parts.values() for column in part}:
         cells_by_code = {code: part[column] for code, part in parts.items() if column in part}
         texts = {cell.text for cell in cells_by_code.values()}
@@ -110,7 +134,9 @@ def merge_entries(parts: dict[str, Entry]) -> Entry:
         else:
             value = " | ".join(f"{SPLIT_ENTRY_NAMES.get(code, code)}: {cell.text}"
                                for code, cell in cells_by_code.items())
+
         merged[column] = FieldText(value, next(iter(cells_by_code.values())).description)
+
     return merged
 
 
@@ -127,6 +153,8 @@ class FactbookSource(Source):
     key = "iso3"
 
     def load(self) -> SourceFeatures:
+        """Read the raw Factbook entries and return their well-covered columns, keyed by iso3."""
+
         rows, descriptions = {}, {}
 
         # Flatten one entry per country, merging Palestine's two files
@@ -137,6 +165,8 @@ class FactbookSource(Source):
             }
             entry = next(iter(parts.values())) if len(parts) == 1 else merge_entries(parts)
             rows[country["iso3"]] = {column: cell.text for column, cell in entry.items()}
+
+            # Record each column's description from the first entry that has it
             for column, cell in entry.items():
                 descriptions.setdefault(column, cell.description)
 
@@ -145,4 +175,5 @@ class FactbookSource(Source):
         table = table.loc[:, table.notna().sum() >= MIN_COVERAGE]
         table = table[sorted(table.columns)]
         table.index.name = "iso3"
+
         return SourceFeatures(table, {column: descriptions[column] for column in table.columns})

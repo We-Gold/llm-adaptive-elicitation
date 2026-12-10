@@ -20,10 +20,12 @@ def _():
 @app.cell
 def _(mo, os):
     SETTING_LABEL = {"new_questions": "New questions", "new_countries": "New countries"}
-    # FIGURE_SETTING picks the starting setting, so `make bundle` can export the figures for each
+
+    # Start from the setting in FIGURE_SETTING, so `make bundle` can export the figures for each
     setting_pick = mo.ui.radio(options={v: k for k, v in SETTING_LABEL.items()},
                                value=SETTING_LABEL[os.environ.get("FIGURE_SETTING", "new_questions")],
                                inline=True, label="Test setting")
+
     return SETTING_LABEL, setting_pick
 
 
@@ -56,20 +58,25 @@ def _(mo, pd):
     TABLE_SIZE = "llama8b"  # size shown in the compact step-by-step tables
     BASE_ENTITIES = 195  # countries in the dataset, the entity count every run was measured at
     APPROACHES = {"explicit": "Explicit", "implicit": "Implicit", "sequence": "Sequence"}
-    # Each model is an approach under a rule for choosing questions: every approach by information about the country,
-    # and sequence also by Wang et al.'s target-directed rule, which makes it their full method
+
+    # Name each model, an approach under a rule for choosing questions: every approach by information about the
+    # country, and sequence also by Wang et al.'s target-directed rule, which makes it their full method
     MODELS = {("explicit", "country_ig"): "Explicit", ("implicit", "country_ig"): "Implicit",
               ("sequence", "country_ig"): "Sequence", ("sequence", "target_ig"): "Wang et al."}
 
     def with_series(df):
-        """The rows of a model of MODELS, each labeled with its series."""
+        """Keep the rows of the models in MODELS, and return them labeled with their series."""
+
         rules = df["rule"] if "rule" in df else pd.Series("country_ig", index=df.index)
         series = [MODELS.get((a, r)) for a, r in zip(df.approach, rules)]
+
         return df.assign(series=series, rule=rules)[[s is not None for s in series]]
 
     def table(experiment, name):
-        """A CSV table of an experiment's report, or an empty frame if it has none yet."""
+        """Read a CSV table of an experiment's report, or return an empty frame if it has none yet."""
+
         path = RESULTS / experiment / name
+
         return pd.read_csv(path) if path.exists() else pd.DataFrame()
 
     return APPROACHES, BASE_ENTITIES, MODELS, OUT, ROOT, SIZE_LABEL, TABLE_SIZE, table, with_series
@@ -77,18 +84,21 @@ def _(mo, pd):
 
 @app.cell
 def _(ROOT, mo):
-    # Planned runs that hadn't finished when the report was written: the report leaves them out, and so do these
+    # Warn about planned runs that hadn't finished when the report was written: the report leaves them out, and so
+    # do these figures
     _missing = [exp for exp in ("main", "rule") if (ROOT / "results" / exp / "REPORT.md").exists()
                 and "**Not finished, so left out:**" in (ROOT / "results" / exp / "REPORT.md").read_text()]
+
     mo.callout(mo.md("Some runs of " + " and ".join(f"`{m}`" for m in _missing) + " weren't finished when the "
                      "report was written, so they're left out (the report lists them)."),
                kind="warn") if _missing else None
+
     return
 
 
 @app.cell
 def _(alt):
-    # Categorical slots 1-3 of the validated reference palette, plus neutral references
+    # Color the series with categorical slots 1-3 of the validated reference palette, plus neutral references
     SERIES = ["Explicit", "Implicit", "Sequence", "Wang et al.", "Random", "Exact"]
     COLORS = ["#257de0", "#f47230", "#00b894", "#9b59d0", "#8c8c8c", "#191919"]
     DASHES = [[1, 0], [1, 0], [1, 0], [1, 0], [6, 4], [2, 3]]
@@ -96,22 +106,27 @@ def _(alt):
 
     color_scale = alt.Scale(domain=SERIES, range=COLORS)
 
-    # "Save as PNG" in each chart's menu renders at 4x the on-screen size (SVG is vector already)
+    # Render "Save as PNG" in each chart's menu at 4x the on-screen size (SVG is vector already)
     alt.renderers.set_embed_options(scaleFactor=4)
 
     def series_enc(present, legend=True):
-        """Color and dash channels keyed to the series in this chart, so the legend lists only those."""
+        """Return color and dash channels keyed to the series in this chart, so the legend lists only those."""
+
         keep = [s for s in SERIES if s in set(present)]
         leg = alt.Legend(title=None, symbolType="stroke", symbolOpacity=1) if legend else None
         color = alt.Color("series:N", scale=alt.Scale(domain=keep, range=[COLORS[SERIES.index(s)] for s in keep]),
                           legend=leg)
         dash = alt.StrokeDash("series:N", scale=alt.Scale(domain=keep, range=[DASHES[SERIES.index(s)] for s in keep]),
                               legend=leg)
+
         return color, dash
 
     @alt.theme.register("slides", enable=True)
     def _slides():
+        """Return the slide theme: large type, muted axes and top legends."""
+
         font = "Helvetica Neue, Helvetica, Arial, sans-serif"
+
         return alt.theme.ThemeConfig(
             config={
                 "background": "#ffffff",
@@ -144,6 +159,7 @@ def _(alt):
         )
 
     MODEL_SERIES = SERIES[:4]
+
     return COLORS, MODEL_SERIES, MUTED, SERIES, TEXT, color_scale, series_enc
 
 
@@ -155,6 +171,8 @@ def _(MODEL_SERIES, MUTED, SERIES, TEXT, alt, pd):
         muted_rows: row indices drawn in grey (reference rows); rules_after: row indices followed by a
         thin rule; bold: (row index, column name) cells to emphasize.
         """
+
+        # Size each column to its widest cell, and place the columns side by side
         cols = list(df.columns)
         widths = [0.58 * font * max(len(str(v)) for v in [c, *df[c]]) + 2 * pad for c in cols]
         widths = [max(w, 3.2 * font) for w in widths]
@@ -162,22 +180,30 @@ def _(MODEL_SERIES, MUTED, SERIES, TEXT, alt, pd):
         total_w, total_h = sum(widths), row_h * (len(df) + 1)
 
         cells = []
+
+        # Add each column's header cell and its body cells
         for j, c in enumerate(cols):
             left = j == 0
             x = lefts[j] + pad if left else lefts[j] + widths[j] - pad
             cells.append({"x": x, "y": row_h / 2, "text": str(c), "left": left, "bold": True, "ink": TEXT})
+
+            # Add the column's body cells, greying the reference rows
             for i, v in enumerate(df[c]):
                 cells.append({"x": x, "y": row_h * (i + 1.5), "text": str(v), "left": left,
                               "bold": (i, c) in bold, "ink": MUTED if i in muted_rows else TEXT})
+
         cells = pd.DataFrame(cells)
 
         def _text(left, is_bold):
+            """Draw the cells with one alignment and weight."""
+
             sub = cells[(cells.left == left) & (cells.bold == is_bold)]
             return alt.Chart(sub).mark_text(
                 align="left" if left else "right", baseline="middle", fontSize=font,
                 fontWeight="bold" if is_bold else "normal",
             ).encode(alt.X("x:Q", scale=None), alt.Y("y:Q", scale=None), alt.Color("ink:N", scale=None), text="text:N")
 
+        # Draw heavy rules at the top, below the header and at the bottom, and light ones after the given rows
         heavy = [0, row_h, total_h]  # top, below header, bottom
         light = [row_h * (i + 2) for i in rules_after]
         rules = pd.DataFrame([{"y": y, "w": 2 if y in heavy else 1} for y in heavy + light])
@@ -186,26 +212,41 @@ def _(MODEL_SERIES, MUTED, SERIES, TEXT, alt, pd):
             alt.StrokeWidth("w:Q", scale=None), alt.Opacity(value=1),
         )
         layers = [_text(left, b) for left in (True, False) for b in (True, False)]
+
         return alt.layer(rule, *layers).properties(width=total_w, height=total_h).configure_view(stroke=None)
 
     def steps_table(long, step_col, value_col, steps, corner, fmt, best="max"):
-        """Compact table: one row per series, one column per step; best model per column in bold."""
+        """Draw a compact table with one row per series and one column per step, the best model per column in bold,
+        and return it as a chart."""
+
+        # Pivot to one row per series and one column per step
         sub = long[long[step_col].isin(steps)]
         wide = sub.pivot(index="series", columns=step_col, values=value_col)
         wide = wide.loc[[s for s in SERIES if s in wide.index], steps]
         bold = set()
+
+        # Bold the best models of each step
         for k in steps:
-            # bold every model tied with the best on the displayed value; nothing if all models tie
+            # Bold every model tied with the best on the displayed value, and nothing if all models tie
             shown = wide.loc[[s for s in MODEL_SERIES if s in wide.index], k].map(fmt)
             target = fmt(wide.loc[shown.index, k].max() if best == "max" else wide.loc[shown.index, k].min())
             winners = shown.index[shown == target]
+
+            # Bold the winners only when some model falls short of them
             if len(winners) < len(shown):
                 bold.update((list(wide.index).index(w), str(k)) for w in winners)
+
+        # Format the values as strings
         out = pd.DataFrame({corner: wide.index})
+
+        # Add a column of formatted values per step
         for k in steps:
             out[str(k)] = [fmt(v) for v in wide[k]]
+
+        # Mute the reference rows, and set them off with a rule
         refs = [i for i, s in enumerate(wide.index) if s not in MODEL_SERIES]
         rules = (min(refs) - 1,) if refs else ()
+
         return chart_table(out, muted_rows=refs, rules_after=rules, bold=bold)
 
     return chart_table, steps_table
@@ -214,21 +255,31 @@ def _(MODEL_SERIES, MUTED, SERIES, TEXT, alt, pd):
 @app.cell
 def _(pd):
     def over_seeds(df, keys, value, lo, hi):
-        """Mean of value over seeds for each group of keys, with a band from the lowest to the highest seed; a
-        group with one seed keeps its run's bootstrap interval (lo, hi). n_seeds counts the seeds."""
+        """Average value over seeds for each group of keys, with a band from the lowest to the highest seed, and
+        return one row per group; a group with one seed keeps its run's bootstrap interval (lo, hi). n_seeds counts
+        the seeds."""
+
         def _one(group):
+            """Return one group's mean, band and seed count."""
+
             several = len(group) > 1
+
             return pd.Series({value: group[value].mean(),
                               "lo": group[value].min() if several else group[lo].iloc[0],
                               "hi": group[value].max() if several else group[hi].iloc[0],
                               "n_seeds": len(group)})
+
         return df.groupby(keys, sort=False)[[value, lo, hi]].apply(_one).reset_index()
 
     def seed_spread(values, fmt):
-        """mean, and the seeds' range if there are several: '0.68 (0.64–0.75)'."""
+        """Format the mean, and the seeds' range if they differ when formatted: '0.68 (0.64–0.75)'."""
+
         values = list(values)
+
+        # Show only the mean when the seeds agree once formatted
         if len(values) == 1 or fmt(min(values)) == fmt(max(values)):
             return fmt(sum(values) / len(values))
+
         return f"{fmt(sum(values) / len(values))} ({fmt(min(values))}–{fmt(max(values))})"
 
     return over_seeds, seed_spread
@@ -236,8 +287,10 @@ def _(pd):
 
 @app.cell
 def _(APPROACHES, SIZE_LABEL, over_seeds, pd, setting_pick, table):
-    # Experiment 1 data: per (size, approach, answered questions), from main's context runs
+    # Gather experiment 1's data per (size, approach, answered questions), from main's context runs
     def _context():
+        """Return the IG ratio and Spearman of every model over seeds, with random choice as a reference."""
+
         ctx = table("main", "context.csv")
         ctx = ctx[ctx.setting == setting_pick.value]
         models = ctx[ctx.approach.isin(APPROACHES)]
@@ -247,23 +300,29 @@ def _(APPROACHES, SIZE_LABEL, over_seeds, pd, setting_pick, table):
                        on=["backbone", "approach", "n_context"])
         out["series"] = out.approach.map(APPROACHES)
 
-        # Random choice doesn't depend on the model: the exact reference's rows, shown in every size's panel
+        # Take random choice from the exact reference's rows, since it doesn't depend on the model, and show it in
+        # every size's panel
         refs = ctx[ctx.approach == "exact"]
         rand = over_seeds(refs, ["n_context"], "random_ratio", "random_ratio_lo", "random_ratio_hi").rename(
             columns={"random_ratio": "ig_ratio"}).assign(series="Random", spearman=0.0)
         rand = pd.concat([rand.assign(backbone=size) for size in out.backbone.unique()])
         out = pd.concat([out, rand], ignore_index=True)
         out["size"] = out.backbone.map(SIZE_LABEL)
+
         return out
 
     context = _context()
+
     return (context,)
 
 
 @app.cell
 def _(SIZE_LABEL, over_seeds, pd, setting_pick, table, with_series):
-    # Experiment 2 data: per (size, model, questions asked), each model choosing its own questions
+    # Gather experiment 2's data per (size, model, questions asked), each model choosing its own questions
     def _play():
+        """Return the countries left and the share identified for every model over seeds, with random and exact
+        choice as references."""
+
         play = table("main", "play.csv")
         play = play[play.setting == setting_pick.value]
         models = with_series(play[play.chooser == "model"])
@@ -272,8 +331,9 @@ def _(SIZE_LABEL, over_seeds, pd, setting_pick, table, with_series):
         ident = over_seeds(models, keys, "identified", "identified_lo", "identified_hi")
         out = out.merge(ident.rename(columns={"lo": "id_lo", "hi": "id_hi"}).drop(columns="n_seeds"), on=keys)
 
-        # Random and exact choice with the exact elicitor: the true country's narrowing, independent of the model
         refs = []
+
+        # Add random and exact choice with the exact elicitor to every size's panel, as model-free references
         for chooser, series in (("random", "Random"), ("model", "Exact")):
             rows = play[(play.approach == "exact") & (play.chooser == chooser) & (play.get("rule", "country_ig") == "country_ig")]
             ref = over_seeds(rows, ["n_selected"], "n_consistent", "n_consistent_lo", "n_consistent_hi")
@@ -281,31 +341,41 @@ def _(SIZE_LABEL, over_seeds, pd, setting_pick, table, with_series):
             ref = ref.merge(ref_id.rename(columns={"lo": "id_lo", "hi": "id_hi"}).drop(columns="n_seeds"),
                             on="n_selected")
             refs += [ref.assign(series=series, backbone=size) for size in out.backbone.unique()]
+
         out = pd.concat([out, *refs], ignore_index=True)
         out["size"] = out.backbone.map(SIZE_LABEL)
+
         return out
 
     play = _play()
+
     return (play,)
 
 
 @app.cell
 def _(SIZE_LABEL, setting_pick, table, with_series):
-    # Cost data: a whole run of games per game, with each model choosing its own questions. Setup counts the
-    # model load and, for explicit, building its country x question table (even when it was loaded from cache).
+    # Gather the cost of a whole run of games per game, with each model choosing its own questions. Setup counts
+    # the model load and, for explicit, building its country x question table (even when it was loaded from cache).
     def _costs():
+        """Return each model's seconds per game, setup spread over the games, and its forward passes."""
+
+        # Spread the setup over the run's games
         costs = table("main", "costs.csv")
         costs = with_series(costs[(costs.setting == setting_pick.value) & (costs.chooser == "model")]).copy()
         costs["setup"] = costs[["setup_s", "table_s"]].max(axis=1)
         costs["seconds"] = costs.s_per_game + costs.setup / costs.n_trials
+
+        # Average over seeds
         out = costs.groupby(["backbone", "series"], sort=False).agg(
             seconds=("seconds", "mean"), game_s=("s_per_game", "mean"), setup=("setup", "mean"),
             select_s=("select_s_per_game", "mean"), target_s=("target_s_per_game", "mean"),
             passes=("passes_per_game", "mean"), n_trials=("n_trials", "first")).reset_index()
         out["size"] = out.backbone.map(SIZE_LABEL)
+
         return out
 
     costs = _costs()
+
     return (costs,)
 
 
@@ -323,6 +393,7 @@ def _(mo):
 
 @app.cell
 def _(ROOT, chart_table, pd):
+    # Compare the reported and reproduced target accuracy after 4 questions
     _fig2 = pd.read_csv(ROOT / "reproduce" / "replication" / "fig2.csv")
     _names = {"ours": "Wang et al. (meta-trained)", "ict": "In-context tuning", "base": "Llama-3.1-8B (base)"}
     _at4 = _fig2[_fig2.n_selected == 4].set_index("model").loc[list(_names)]
@@ -331,8 +402,10 @@ def _(ROOT, chart_table, pd):
         "Reported": [f"{v:.1%}" for v in _at4.paper_accuracy],
         "Reproduced": [f"{a:.1%} ± {s * 100:.1f}" for a, s in zip(_at4.accuracy, _at4.acc_sd_seeds)],
     })
+
     table_reproduction = chart_table(_tbl)
     table_reproduction
+
     return
 
 
@@ -355,41 +428,50 @@ def _(mo):
 
 @app.cell
 def _(APPROACHES, chart_table, pd, table):
-    # Training format: each (approach, format) at its lowest-val-loss lr, scored by val IG ratio in each setting
+    # Score each (approach, format) at its lowest-val-loss lr by val IG ratio in each setting
     _train = table("training_format", "training.csv")
     _ctx = table("training_format", "context_summary.csv")
     _best = _train.loc[_train.groupby(["approach", "format"]).best_val_loss.idxmin(), ["approach", "format", "lr"]]
     _rows = []
+
+    # Add a row per approach and format, at its best learning rate
     for _, _b in _best.iterrows():
         _c = _ctx[(_ctx.approach == _b.approach) & (_ctx.format == _b.format) & (_ctx.lr == _b.lr)].set_index("setting")
         _rows.append({"Model": APPROACHES[_b.approach], "Format": _b.format, "lr": f"{_b.lr:.0e}".replace("e-0", "e-"),
                       "IG ratio (new questions)": f"{_c.ig_ratio['new_questions']:.2f}",
                       "IG ratio (new countries)": f"{_c.ig_ratio['new_countries']:.2f}"})
+
+    # Bold the transcript rows
     _tbl = pd.DataFrame(_rows)
     table_format = chart_table(_tbl, rules_after=(1,),
                                bold={(i, c) for i, r in _tbl.iterrows() if r.Format == "transcript"
                                      for c in ("IG ratio (new questions)", "IG ratio (new countries)")})
     table_format
+
     return
 
 
 @app.cell
 def _(APPROACHES, ROOT, SIZE_LABEL, chart_table, pd, yaml):
-    # Learning rate: tune_lr's decision, by the lowest val loss
+    # Show tune_lr's learning rate decision, by the lowest val loss
     _lrs = yaml.safe_load((ROOT / "results" / "tune_lr" / "decisions.yaml").read_text())
     _tbl = pd.DataFrame([{"Learning rate": SIZE_LABEL[size],
                           **{APPROACHES[a]: f"{v['lr']:.0e}".replace("e-0", "e-") for a, v in per.items()}}
                          for size, per in _lrs.items()])
+
     table_lr = chart_table(_tbl)
     table_lr
+
     return
 
 
 @app.cell
 def _(APPROACHES, chart_table, pd, table):
-    # Label smoothing: val IG ratio and Spearman with and without, per approach
+    # Compare val IG ratio and Spearman with and without label smoothing, per approach
     _ctx = table("label_smoothing", "context_summary.csv")
     _rows = []
+
+    # Add a row per approach with and without smoothing
     for _a, _label in APPROACHES.items():
         for _s in (0.0, 0.1):
             _c = _ctx[(_ctx.approach == _a) & (_ctx.label_smoothing == _s)].set_index("setting")
@@ -398,16 +480,21 @@ def _(APPROACHES, chart_table, pd, table):
                           "IG ratio (new countries)": f"{_c.ig_ratio['new_countries']:.2f}",
                           "Spearman (new Qs)": f"{_c.spearman['new_questions']:.2f}",
                           "Spearman (new countries)": f"{_c.spearman['new_countries']:.2f}"})
+
     table_smoothing = chart_table(pd.DataFrame(_rows), rules_after=(1, 3))
     table_smoothing
+
     return
 
 
 @app.cell
 def _(APPROACHES, OUT, SIZE_LABEL, chart_table, pd, table, yaml):
-    # The settings main trained with: each (size, approach)'s seed-0 model's config
+    # List the settings main trained with, from each (size, approach)'s seed-0 model's config
     def _settings(cfg):
+        """Return a training config's settings as display strings."""
+
         approach, lora, optim = cfg["approach"], cfg["backbone"]["lora"], cfg["optim"]
+
         return {
             "Format": approach.get("format") or "–",
             "Learning rate": f"{optim['lr']:.0e}".replace("e-0", "e-"),
@@ -421,19 +508,25 @@ def _(APPROACHES, OUT, SIZE_LABEL, chart_table, pd, table, yaml):
         }
 
     def _hparam_table():
+        """Return one column of settings per approach, joining the sizes' values where they differ."""
+
         train = table("main", "training.csv")
         cols = {}
+
+        # Collect each approach's settings across the sizes
         for approach, label in APPROACHES.items():
             per_size = [_settings(yaml.safe_load((OUT / run / "config.yaml").read_text()))
                         for size in SIZE_LABEL
                         for run in train[(train.backbone == size) & (train.approach == approach)
                                          & (train.seed == 0)].run]
-            # show "1B / 8B" only where the sizes differ
+            # Show "1B / 8B" only where the sizes differ
             cols[label] = {k: " / ".join(dict.fromkeys(s[k] for s in per_size)) for k in per_size[0]}
+
         return pd.DataFrame(cols).rename_axis("").reset_index()
 
     table_hparams = chart_table(_hparam_table())
     table_hparams
+
     return
 
 
@@ -456,6 +549,7 @@ def _(mo):
 
 @app.cell
 def _(SIZE_LABEL, alt, context, series_enc):
+    # Encode the axis and tooltips
     _x = alt.X("n_context:Q", title="Answered questions", axis=alt.Axis(values=[0, 3, 6, 9, 12, 15]))
     _tip = [alt.Tooltip("series:N", title="Model"), alt.Tooltip("n_context:Q", title="Answered"),
             alt.Tooltip("ig_ratio:Q", title="IG ratio", format=".3f"),
@@ -463,6 +557,7 @@ def _(SIZE_LABEL, alt, context, series_enc):
             alt.Tooltip("hi:Q", title="Band high", format=".3f"),
             alt.Tooltip("n_seeds:Q", title="Seeds")]
 
+    # Draw the seed bands, the mean lines and the points, without bands or points for random choice
     _color, _dash = series_enc(context.series)
     _plain, _ = series_enc(context.series, legend=False)
     _band = alt.Chart().mark_area(opacity=0.15).encode(
@@ -480,6 +575,7 @@ def _(SIZE_LABEL, alt, context, series_enc):
         column=alt.Column("size:N", sort=list(SIZE_LABEL.values()))
     )
     fig_ig_ratio
+
     return
 
 
@@ -490,11 +586,13 @@ def _(TABLE_SIZE, context, steps_table):
         corner="Answered questions", fmt=lambda v: f"{v:.2f}",
     )
     table_ig_ratio
+
     return
 
 
 @app.cell
 def _(MUTED, SIZE_LABEL, alt, context, series_enc):
+    # Leave out random choice, which has no ranking to correlate
     _models = context[context.series != "Random"]
     _color, _dash = series_enc(_models.series)
     _plain, _ = series_enc(_models.series, legend=False)
@@ -502,6 +600,7 @@ def _(MUTED, SIZE_LABEL, alt, context, series_enc):
     _tip = [alt.Tooltip("series:N", title="Model"), alt.Tooltip("n_context:Q", title="Answered"),
             alt.Tooltip("spearman:Q", title="Spearman", format=".3f")]
 
+    # Draw a zero line, the seed bands, the mean lines and the points
     _zero = alt.Chart().mark_rule(color=MUTED, strokeDash=[6, 4], strokeWidth=1.5).encode(y=alt.datum(0))
     _band = alt.Chart().mark_area(opacity=0.15).encode(_x, alt.Y("sp_lo:Q"), alt.Y2("sp_hi:Q"), color=_color)
     _line = alt.Chart().mark_line().encode(
@@ -514,28 +613,41 @@ def _(MUTED, SIZE_LABEL, alt, context, series_enc):
         column=alt.Column("size:N", sort=list(SIZE_LABEL.values()))
     )
     fig_spearman
+
     return
 
 
 @app.cell
 def _(APPROACHES, SETTING_LABEL, SIZE_LABEL, chart_table, pd, seed_spread, table):
-    # Mean over 0-10 answered questions, per size, approach and setting: mean over seeds (range over seeds)
+    # Average over 0-10 answered questions, per size, approach and setting: mean over seeds (range over seeds)
     _summary = table("main", "context_summary.csv")
     _rows, _rules = [], []
+
+    # Add a row per size and approach, with a rule after each size
     for _size, _size_label in SIZE_LABEL.items():
+        # Add a row per approach that ran at this size
         for _a, _label in APPROACHES.items():
             _r = _summary[(_summary.backbone == _size) & (_summary.approach == _a)]
+
+            # Skip approaches with no runs at this size
             if _r.empty:
                 continue
+
             _row = {"Mean over 0–10 answered": f"{_label} ({_size_label.split('-')[-1]})", "Seeds": str(_r.seed.nunique())}
+
+            # Add the IG ratio and Spearman of each setting
             for _s, _s_label in SETTING_LABEL.items():
                 _rs = _r[_r.setting == _s]
                 _row[f"IG ratio ({_s_label.lower()})"] = seed_spread(_rs.ig_ratio, lambda v: f"{v:.2f}")
                 _row[f"Spearman ({_s_label.lower()})"] = seed_spread(_rs.spearman, lambda v: f"{v:.2f}")
+
             _rows.append(_row)
+
         _rules.append(len(_rows) - 1)
+
     table_context_summary = chart_table(pd.DataFrame(_rows), rules_after=tuple(_rules[:-1]))
     table_context_summary
+
     return
 
 
@@ -562,6 +674,7 @@ def _(mo):
 
 @app.cell
 def _(SIZE_LABEL, alt, play, series_enc):
+    # Encode the axes and tooltips
     _x = alt.X("n_selected:Q", title="Questions asked", axis=alt.Axis(values=[0, 2, 4, 6, 8, 10]))
     _y = alt.Y("n_consistent:Q", title="Countries remaining", scale=alt.Scale(type="log", domain=[1, 200]),
                axis=alt.Axis(values=[1, 3, 10, 30, 100]))
@@ -572,6 +685,7 @@ def _(SIZE_LABEL, alt, play, series_enc):
             alt.Tooltip("identified:Q", title="Identified", format=".0%"),
             alt.Tooltip("n_seeds:Q", title="Seeds")]
 
+    # Draw the seed bands, the mean lines and the points, without points for the references
     _color, _dash = series_enc(play.series)
     _plain, _ = series_enc(play.series, legend=False)
     _band = alt.Chart().mark_area(opacity=0.15).encode(_x, alt.Y("lo:Q"), alt.Y2("hi:Q"), color=_color)
@@ -582,6 +696,7 @@ def _(SIZE_LABEL, alt, play, series_enc):
 
     fig_play = alt.layer(_band, _line, _pts, data=play).facet(column=alt.Column("size:N", sort=list(SIZE_LABEL.values())))
     fig_play
+
     return
 
 
@@ -592,21 +707,33 @@ def _(TABLE_SIZE, play, steps_table):
         corner="Questions asked", fmt=lambda v: f"{v:.0f}" if v >= 10 else f"{v:.1f}", best="min",
     )
     table_play_steps
+
     return
 
 
 @app.cell
 def _(SIZE_LABEL, chart_table, pd, play):
+    # Take each model's row after the last question, per size
     _last = play[play.n_selected == play.n_selected.max()]
     _rows, _rules = [], []
+
+    # Add a row per size and model, with a rule after each size
     for _size in SIZE_LABEL.values():
+        # Add a row per model at this size
         for _series in ["Explicit", "Implicit", "Sequence", "Wang et al."]:
             _r = _last[(_last["size"] == _size) & (_last.series == _series)]
+
+            # Add the model only when it ran at this size
             if len(_r):
                 _rows.append((f"{_series} ({_size.split('-')[-1]})", _r.iloc[0]))
+
         _rules.append(len(_rows) - 1)
+
+    # Add the references once
     for _series in ["Random", "Exact"]:  # model-independent: identical at both sizes, so show the first found
         _r = _last[_last.series == _series]
+
+        # Add the reference when it ran
         if len(_r):
             _rows.append((_series, _r.iloc[0]))
 
@@ -619,9 +746,11 @@ def _(SIZE_LABEL, chart_table, pd, play):
         "Countries left": [f"{r.n_consistent:.1f} " + ("" if f"{r.lo:.1f}" == f"{r.hi:.1f}" else f"({r.lo:.1f}–{r.hi:.1f})" if r.n_seeds > 1
                            else f"[{r.lo:.1f}, {r.hi:.1f}]") for _, r in _rows],
     })
+
     _refs = [i for i, (n, _) in enumerate(_rows) if n in ("Random", "Exact")]
     table_play = chart_table(_tbl, muted_rows=_refs, rules_after=tuple(_rules))
     table_play
+
     return
 
 
@@ -642,41 +771,55 @@ def _(mo):
 
 @app.cell
 def _(MODELS, SIZE_LABEL, chart_table, mo, pd, seed_spread, setting_pick, table, with_series):
+    # Load target AUROC before any question and after the last one, and with the country known
     _play = table("main", "play.csv")
     _play = _play[(_play.setting == setting_pick.value) & (_play.n_selected.isin([0, _play.n_selected.max()]))]
     _known = table("main", "known_country.csv")
     _known = _known[_known.setting == setting_pick.value] if not _known.empty else _known
     _fmt = lambda v: f"{v:.2f}"  # noqa: E731
     _rows, _rules = [], []
+
+    # Add a row per size and model, with a rule after each size
     for _size, _size_label in SIZE_LABEL.items():
+        # Add a row per model that ran at this size
         for (_a, _rule), _label in MODELS.items():
             _r = with_series(_play)
             _r = _r[(_r.backbone == _size) & (_r.series == _label)]
+
+            # Skip models with no runs at this size
             if _r.empty:
                 continue
+
             _at = lambda chooser, n: _r[(_r.chooser == chooser) & (_r.n_selected == n)].auroc  # noqa: E731
             _k = _known[(_known.backbone == _size) & (_known.approach == _a)] if not _known.empty else _known
-            # Wang et al. is the sequence model, so only its own choices differ from Sequence's row
+            # Leave out Wang et al.'s other columns: it is the sequence model, so only its own choices differ from
+            # Sequence's row
             _same = _rule != "country_ig"
             _rows.append({"Target AUROC": f"{_label} ({_size_label.split('-')[-1]})",
                           "No questions": "–" if _same else seed_spread(_at("model", 0), _fmt),
                           "10, model's choice": seed_spread(_at("model", _r.n_selected.max()), _fmt),
                           "10, exact choice": "–" if _same else seed_spread(_at("exact", _r.n_selected.max()), _fmt),
                           "Country known": seed_spread(_k.auroc, _fmt) if len(_k) else "–"})
+
         _rules.append(len(_rows) - 1)
+
+    # Add the exact reference, and the accuracy of always answering no
     _always_no = _play[_play.n_selected == 0].always_no.mean()
     _exact0 = _play[(_play.approach == "exact") & (_play.chooser == "model") & (_play.n_selected == 0)
                     & (_play.get("rule", "country_ig") == "country_ig")].auroc
     _rows.append({"Target AUROC": "Exact", "No questions": seed_spread(_exact0, _fmt), "10, model's choice": "1.00",
                   "10, exact choice": "1.00", "Country known": "1.00"})
+
     table_targets = chart_table(pd.DataFrame(_rows), rules_after=tuple(_rules), muted_rows=(len(_rows) - 1,))
     mo.vstack([mo.md(f"Always answering no is {_always_no:.0%} accurate in this setting. Seeds: mean (range)."),
                table_targets])
+
     return
 
 
 @app.cell
 def _(SERIES, SIZE_LABEL, alt, color_scale, costs):
+    # Encode the axes and tooltips
     _x = alt.X("series:N", title=None, sort=SERIES[:4], axis=alt.Axis(labelAngle=0, labelFontSize=16))
     _y = alt.Y("seconds:Q", title="Seconds per game (log)", scale=alt.Scale(type="log", domain=[0.01, 100]),
                axis=alt.Axis(values=[0.01, 0.1, 1, 10, 100], format="~g"))
@@ -687,6 +830,7 @@ def _(SERIES, SIZE_LABEL, alt, color_scale, costs):
             alt.Tooltip("setup:Q", title="Setup (s, once)", format=".1f"),
             alt.Tooltip("passes:Q", title="Forward passes / game", format=",.0f")]
 
+    # Draw a bar per model, labeled with its seconds per game
     _bars = alt.Chart().mark_bar(size=56, cornerRadiusTopLeft=4, cornerRadiusTopRight=4).encode(
         _x, _y, alt.Y2(datum=0.01), color=alt.Color("series:N", scale=color_scale, legend=None), tooltip=_tip
     )
@@ -698,35 +842,45 @@ def _(SERIES, SIZE_LABEL, alt, color_scale, costs):
         column=alt.Column("size:N", sort=list(SIZE_LABEL.values()))
     )
     fig_cost
+
     return
 
 
 @app.cell
 def _(BASE_ENTITIES, SIZE_LABEL, alt, costs, np, pd, series_enc):
-    # Projected seconds per game as the entity set grows, at the measured number of games (100) and questions.
+    # Project seconds per game as the entity set grows, at the measured number of games (100) and questions.
     # Explicit: its table (entities x questions passes) and its exact-Bayes loop both scale with the entities.
     # Implicit: its prompts never list the entities, so its measured cost per game stays fixed.
     _entities = np.unique(np.round(np.logspace(np.log10(50), 5, 60)).astype(int))
     _rows = []
+
+    # Scale explicit's measured seconds with the entities, and keep implicit's fixed
     for _, _c in costs[costs.series.isin(["Explicit", "Implicit"])].iterrows():
         _scale = _entities / BASE_ENTITIES
         _sec = _c.seconds * _scale if _c.series == "Explicit" else np.full(len(_scale), _c.seconds)
         _rows.append(pd.DataFrame({"size": _c["size"], "series": _c.series, "entities": _entities, "seconds": _sec}))
+
     _proj = pd.concat(_rows, ignore_index=True)
 
-    # Where explicit's line crosses implicit's, per size
     _cross = []
+
+    # Solve for the entity count where the two costs meet, per size
     for _size, _g in costs.groupby("size"):
+        # Skip sizes missing either model
         if not {"Explicit", "Implicit"} <= set(_g.series):
             continue
+
         _e, _i = _g[_g.series == "Explicit"].iloc[0], _g[_g.series == "Implicit"].iloc[0]
         _n = _i.seconds / (_e.seconds / BASE_ENTITIES)
         _cross.append({"size": _size, "entities": _n, "seconds": _i.seconds, "label": f"≈{_n / 1000:.1f}k"})
+
+    # Combine the projected lines, the measured points and the crossings
     _cross = pd.DataFrame(_cross).assign(kind="cross")
     _measured = costs[costs.series.isin(["Explicit", "Implicit"])][["size", "series", "seconds"]].assign(
         entities=BASE_ENTITIES, kind="measured")
     _data = pd.concat([_proj.assign(kind="line"), _measured, _cross], ignore_index=True)
 
+    # Encode the axes
     _color, _dash = series_enc(_proj.series)
     _plain, _ = series_enc(_proj.series, legend=False)
     _x = alt.X("entities:Q", title="Number of entities (log)",
@@ -736,8 +890,10 @@ def _(BASE_ENTITIES, SIZE_LABEL, alt, costs, np, pd, series_enc):
                axis=alt.Axis(values=[0.01, 0.1, 1, 10, 100], format="~g"))
 
     def _only(kind):
+        """Start a chart layer showing only the rows of one kind."""
         return alt.Chart().transform_filter(alt.datum.kind == kind)
 
+    # Mark the measured entity count, then draw the lines, the measured points and the crossings
     _now = alt.Chart().mark_rule(color="#8c8c8c", strokeDash=[6, 4], strokeWidth=1.5).encode(
         x=alt.datum(BASE_ENTITIES))
     _lines = _only("line").mark_line(clip=True).encode(_x, _y, color=_color, strokeDash=_dash,
@@ -752,6 +908,7 @@ def _(BASE_ENTITIES, SIZE_LABEL, alt, costs, np, pd, series_enc):
         column=alt.Column("size:N", sort=list(SIZE_LABEL.values()))
     )
     fig_entity_scaling
+
     return
 
 
@@ -773,12 +930,15 @@ def _(mo):
 
 @app.cell
 def _(APPROACHES, COLORS, alt, pd, table):
+    # Take each model's choices under both rules, and random choice as a reference
     _play = table("rule", "play.csv")
     _models = {**APPROACHES, "exact": "Exact"}
     _rows = _play[_play.chooser == "model"].assign(
         series=lambda d: d.approach.map(_models),
         rule_label=lambda d: d.rule.map({"country_ig": "Country IG", "target_ig": "Target IG (Wang et al.)"}))
     _random = _play[(_play.chooser == "random") & (_play.approach == "exact") & (_play.rule == "country_ig")]
+
+    # Color by model and dash by rule
     _keep = [s for s in _models.values() if s in set(_rows.series)]
     _color = alt.Color("series:N", title=None, scale=alt.Scale(domain=_keep, range=[COLORS[i] for i in
                                                                                       (0, 1, 2, 4)][:len(_keep)]))
@@ -788,6 +948,8 @@ def _(APPROACHES, COLORS, alt, pd, table):
     _x = alt.X("n_selected:Q", title="Questions asked", axis=alt.Axis(values=[0, 2, 4, 6, 8, 10]))
     _y = alt.Y("n_consistent:Q", title="Countries remaining", scale=alt.Scale(type="log", domain=[1, 200]),
                axis=alt.Axis(values=[1, 3, 10, 30, 100]))
+
+    # Draw the models' lines, and random choice as a labeled grey line
     _lines = alt.Chart(_rows).mark_line().encode(
         _x, _y, color=_color, strokeDash=_dash, detail="rule:N",
         tooltip=[alt.Tooltip("series:N", title="Model"), alt.Tooltip("rule_label:N", title="Rule"),
@@ -796,34 +958,45 @@ def _(APPROACHES, COLORS, alt, pd, table):
     _rand = alt.Chart(_random).mark_line(color="#8c8c8c", strokeDash=[2, 3]).encode(_x, _y)
     _rand_label = alt.Chart(_random[_random.n_selected == _random.n_selected.max()]).mark_text(
         align="left", dx=8, color="#8c8c8c").encode(_x, _y, text=alt.value("Random"))
+
     fig_rule = (_rand + _rand_label + _lines).properties(width=460, height=300)
     fig_rule
+
     return
 
 
 @app.cell
 def _(APPROACHES, chart_table, pd, table):
+    # Compare each model under both rules after the last question, with its cost per game
     _play, _costs = table("rule", "play.csv"), table("rule", "costs.csv")
     _last = _play[(_play.chooser == "model") & (_play.n_selected == _play.n_selected.max())]
     _models = {**APPROACHES, "exact": "Exact"}
     _rules = {"country_ig": "Country IG", "target_ig": "Target IG"}
     _rows = []
+
+    # Add a row per model and rule
     for _a, _label in _models.items():
         for _r, _r_label in _rules.items():
             _p = _last[(_last.approach == _a) & (_last.rule == _r)]
             _c = _costs[(_costs.approach == _a) & (_costs.rule == _r) & (_costs.chooser == "model")]
+
+            # Skip model and rule pairs with no play run
             if _p.empty:
                 continue
+
             _p, _c = _p.iloc[0], _c.iloc[0]
             _rows.append({"After 10 questions": _label, "Rule": _r_label,
                           "Countries left": f"{_p.n_consistent:.1f} [{_p.n_consistent_lo:.1f}, {_p.n_consistent_hi:.1f}]",
                           "Identified": f"{_p.identified * 100:.0f}%",
                           "Target accuracy": f"{_p.accuracy:.3f}",
                           "s / game": f"{_c.s_per_game:.2f}" if _c.s_per_game < 10 else f"{_c.s_per_game:.0f}"})
+
+    # Set off each model's pair of rows, and mute the exact reference
     _tbl = pd.DataFrame(_rows)
     table_rule = chart_table(_tbl, rules_after=tuple(range(1, len(_tbl) - 1, 2)),
                              muted_rows=[i for i, r in _tbl.iterrows() if r["After 10 questions"] == "Exact"])
     table_rule
+
     return
 
 

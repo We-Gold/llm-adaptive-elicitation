@@ -64,6 +64,7 @@ class Single(QuestionFamily):
     answers: Callable[[QuestionBank], pd.Series]
 
     def add_to(self, bank: QuestionBank) -> None:
+        """Add the question to the bank, with answers from its answer function."""
         bank.add(Question(id=self.id, text=self.text, group=self.group, source=self.source, rule=self.rule,
                           answers=self.answers(bank)))
 
@@ -81,9 +82,13 @@ class Keyword(QuestionFamily):
     column_name: str = ""  # for the rule text when `column` is a function
 
     def add_to(self, bank: QuestionBank) -> None:
+        """Add the question to the bank, answering yes where the text matches the pattern."""
+
+        # Match the pattern in each text, leaving missing texts unknown
         texts = resolve(bank.table, self.column)
         answers = known(texts, lambda text: bool(re.search(self.pattern, text, re.I)))
         rule = f"{column_label(self.column, self.column_name)} matches /{self.pattern}/"
+
         bank.add(Question(id=self.id, text=self.text, group=self.group, source=self.source, rule=rule,
                           answers=answers))
 
@@ -110,6 +115,8 @@ class Thresholds(QuestionFamily):
     lower: tuple = LOWER_TAIL
 
     def add_to(self, bank: QuestionBank) -> None:
+        """Pick round thresholds from the feature's values and add one question per threshold to the bank."""
+
         values = resolve(bank.table, self.column)
         thresholds = pick_thresholds(values, self.step, self.fixed, self.upper, self.lower)
 
@@ -119,13 +126,18 @@ class Thresholds(QuestionFamily):
 
     def question(self, values: pd.Series, threshold: float, side: str) -> Question:
         """Build the "more than" (ABOVE) or "less than" (BELOW) question for one threshold."""
+
+        # Build an id-safe name and the wording of the threshold
         sign = "minus_" if threshold < 0 else ""
         threshold_id = sign + slug(f"{abs(threshold):g}")  # -25 -> "minus_25", 0.5 -> "0_5"
         wording = self.fmt(threshold)
+
+        # Ask "more than" for the upper tail and "less than" for the lower one
         if side == ABOVE:
             return Question(id=f"{self.id}_gt_{threshold_id}", text=self.above.format(x=wording), group=self.id,
                             source=self.source, rule=f"{self.id} > {threshold:g}",
                             answers=known(values, lambda v: v > threshold))
+
         return Question(id=f"{self.id}_lt_{threshold_id}", text=self.below.format(x=wording), group=self.id,
                         source=self.source, rule=f"{self.id} < {threshold:g}",
                         answers=known(values, lambda v: v < threshold))
@@ -144,6 +156,8 @@ class Categories(QuestionFamily):
     column_name: str = ""  # for the rule text when `column` is a function
 
     def add_to(self, bank: QuestionBank) -> None:
+        """Add one question per distinct value of the column to the bank."""
+
         values = resolve(bank.table, self.column)
         name = column_label(self.column, self.column_name)
 
@@ -178,6 +192,8 @@ class SetMembership(QuestionFamily):
     column_name: str = ""  # for the rule text when `column` is a function
 
     def add_to(self, bank: QuestionBank) -> None:
+        """Add one question per value that at least min_count entities have to the bank."""
+
         # Turn each cell into its set of normalized values, and count how many entities have each
         sets = resolve(bank.table, self.column).map(self.normalized_set)
         counts = Counter(value for values in sets.dropna() for value in values)
@@ -185,6 +201,8 @@ class SetMembership(QuestionFamily):
         # Add one question per value that enough entities have
         name = column_label(self.column, self.column_name)
         note = f" ({self.rule_note})" if self.rule_note else ""
+
+        # Add the question for each common enough value
         for value in sorted(value for value, count in counts.items() if count >= self.min_count):
             bank.add(Question(id=f"{self.id}_{slug(value)}", text=self.text.format(v=self.label(value)),
                               group=self.id, source=self.source, rule=f"{value!r} in {name}{note}",
@@ -192,8 +210,11 @@ class SetMembership(QuestionFamily):
 
     def normalized_set(self, cell: Any) -> set[str] | None:
         """Split a cell into its normalized values, dropping those normalized to None (None for a missing cell)."""
+
+        # Keep missing cells missing
         if pd.isna(cell):
             return None
+
         return {value for value in map(self.normalize, self.split(str(cell))) if value is not None}
 
 
@@ -212,6 +233,9 @@ class AgentScored(QuestionFamily):
     source: str
 
     def add_to(self, bank: QuestionBank) -> None:
+        """Add the agent's questions to the bank, and report agreement for check questions instead of adding them."""
+
+        # Add nothing until the agent has answered
         if not self.answers_csv.exists():
             return
 
@@ -220,6 +244,7 @@ class AgentScored(QuestionFamily):
         scored = pd.read_csv(self.answers_csv, dtype={"answer": "Int8"})
         grid = scored.pivot(index=bank.key, columns="question_id", values="answer").reindex(bank.table.index)
 
+        # Sort each agent question into a calibration check or a regular question
         for question in spec.itertuples():
             answers = grid[question.id].astype("boolean")
 
@@ -235,8 +260,11 @@ class AgentScored(QuestionFamily):
 
 def report_agreement(bank: QuestionBank, check_id: str, answers: pd.Series) -> None:
     """Print how often an agent check question agrees with the scripted question it repeats."""
+
+    # Compare the answers where both the agent and the scripted question know them
     scripted = bank.get(check_id.removeprefix(CHECK_PREFIX)).answers
     both = answers.notna() & scripted.notna()
     agree = int((answers == scripted)[both].sum())
     differ = list(answers.index[both & (answers != scripted)])
+
     print(f"agent check {check_id}: {agree}/{int(both.sum())} agree" + (f", differ: {differ}" if differ else ""))

@@ -25,6 +25,9 @@ class M49Source(Source):
     key = "iso3"
 
     def load(self) -> SourceFeatures:
+        """Read the raw M49 table and return its region and development-status columns, keyed by iso3."""
+
+        # Read the raw M49 table
         with open(UN_M49_DIR / M49_CSV, newline="") as file:
             rows = list(csv.DictReader(file))
 
@@ -32,4 +35,5 @@ class M49Source(Source):
         table = pd.DataFrame(rows).set_index("ISO-alpha3 Code")[list(COLUMNS)].rename(columns=COLUMNS)
         table = table.replace("", None)
         table.index.name = "iso3"
+
         return SourceFeatures(table, {new: f"UN M49: {old}" for old, new in COLUMNS.items()})

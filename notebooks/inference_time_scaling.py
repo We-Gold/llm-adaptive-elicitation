@@ -53,13 +53,19 @@ def _(pd):
 
     def config_value(text, pattern):
         """Read one value from a saved config.yaml (OmegaConf's plain YAML), without needing a YAML parser."""
+
         match = re.search(pattern, text, re.MULTILINE)
+
         return match.group(1) if match else None
 
     def measured_run(info_path):
-        """One finished play run's recorded costs, or None for runs from before costs were recorded."""
+        """Read one finished play run's recorded costs into a row, or return None for other runs and runs from before
+        costs were recorded."""
+
         info = json.loads(info_path.read_text())
         costs = info.get("costs")
+
+        # Skip runs that are not finished play runs of a known elicitor with recorded costs
         if info.get("kind") != "play" or info.get("status") != "done" or not costs or info.get("model") not in ELICITORS:
             return None
 
@@ -73,6 +79,8 @@ def _(pd):
         steps = pd.read_csv(run_dir / "metrics.csv")
         first = steps[(steps.method == "model_ig") & (steps.n_selected == 0)]
         table, game = costs.get("elicitor_setup") or {}, costs["game"]
+
+        # Record the run's settings and costs
         return {
             "run": f"{run_dir.parent.name}/{run_dir.name}", "elicitor": info["model"],
             "model": MODEL_NAMES.get(backbone, backbone), "gpu": info.get("gpu"), "started": info["started"],
@@ -85,18 +93,24 @@ def _(pd):
             "first_candidates": first.select_passes.mean() if info["model"] == "implicit" else None,
         }
 
+    # Collect every measured run, latest first
     runs = pd.DataFrame([row for path in sorted((ROOT / "outputs").rglob("run_info.json"))
                          if (row := measured_run(path)) is not None])
+
+    # Put the latest runs first
     if not runs.empty:
         runs = runs.sort_values("started", ascending=False, ignore_index=True)
+
     return ELICITORS, runs
 
 
 @app.cell
 def _(mo, runs):
     mo.stop(runs.empty, mo.md("**No play runs with recorded costs under `outputs/` yet.** Run `make experiment` first."))
+
     gpu = mo.ui.dropdown(["latest run of each", *sorted(runs.gpu.dropna().unique())], value="latest run of each",
                          label="Calibrate from runs on")
+
     mo.vstack([
         mo.md(f"""
     ## Measured runs
@@ -108,6 +122,7 @@ def _(mo, runs):
         runs[["run", "model", "elicitor", "gpu", "started", "setup_s", "game_s", "game_passes", "game_tokens",
               "table_passes", "table_s"]],
     ])
+
     return (gpu,)
 
 
@@ -118,16 +133,19 @@ def _(ELICITORS, gpu, pd, runs):
     MODELS = sorted(runs.model.unique())
 
     def pick(model, elicitor):
-        """The latest run of this model and elicitor, on the chosen GPU when there is one."""
+        """Return the latest run of this model and elicitor, on the chosen GPU when there is one, or None."""
+
         rows = runs[(runs.model == model) & (runs.elicitor == elicitor)]
         on_gpu = rows[rows.gpu == gpu.value]
         rows = on_gpu if len(on_gpu) else rows
+
         return rows.iloc[0] if len(rows) else None
 
+    # Pick the run that calibrates each model and elicitor
     picked = {(m, e): pick(m, e) for m in MODELS for e in ELICITORS}
     found = [run for run in picked.values() if run is not None]
 
-    # The game's settings, and the dataset's size, from the runs
+    # Read the game's settings, and the dataset's size, from the runs
     BASE_TRIALS, BASE_TRIAL_LENGTH, BASE_TARGETS = (int(found[0][key]) for key in ("trials", "trial_length", "targets"))
     tables = [run for run in found if run.elicitor == "explicit"]
     BASE_QUESTIONS = round(tables[0].table_passes / BASE_COUNTRIES) if tables else 102
@@ -135,54 +153,73 @@ def _(ELICITORS, gpu, pd, runs):
     KNOWN_FRACTION = (sum(candidates) / len(candidates) + BASE_TARGETS) / BASE_QUESTIONS if candidates else 0.99
     EXPLICIT_PASSES = BASE_COUNTRIES * BASE_QUESTIONS
 
-    # Padded tokens over a whole run: the table for explicit, the game (all 3 methods) for the others. Tokens
-    # don't depend on the model, so average over the runs found
+    # Measure padded tokens over a whole run: the table for explicit, the game (all 3 methods) for the others.
+    # Take explicit's tokens from its table run
     MEASURED_TOKENS = {"explicit": tables[0].table_tokens if tables else None}
+
+    # Average the game tokens of the implicit and sequence runs, which don't depend on the model
     for _e in ("implicit", "sequence"):
         _totals = [run.game_tokens for run in found if run.elicitor == _e]
         MEASURED_TOKENS[_e] = sum(_totals) / len(_totals) if _totals else None
 
-    # Model load: the setup time of implicit and sequence runs, which do nothing else in setup
     MODEL_LOAD_S = {}
+
+    # Average each model's load time over its implicit and sequence runs
     for _m in MODELS:
         _loads = [picked[(_m, e)].setup_s for e in ("implicit", "sequence") if picked[(_m, e)] is not None]
         MODEL_LOAD_S[_m] = sum(_loads) / len(_loads) if _loads else 0.0
 
-    # Padded tokens per second. Explicit's comes from its table (time less the model load); a missing run borrows
-    # another elicitor's throughput for the same model
+    # Measure padded tokens per second. Explicit's comes from its table (time less the model load); a missing run
+    # borrows another elicitor's throughput for the same model
     THROUGHPUT, sources = {}, []
+
+    # Measure each model's throughput per elicitor, then fill in the gaps
     for _m in MODELS:
         THROUGHPUT[_m] = {}
+
+        # Divide each run's padded tokens by the time they took
         for _e in ELICITORS:
             _run = picked[(_m, _e)]
+
+            # Skip elicitors with no run for this model
             if _run is None:
                 continue
+
+            # Time explicit by its table, less the model load, and the others by their game
             if _e == "explicit":
                 if _run.table_s:
                     THROUGHPUT[_m][_e] = _run.table_tokens / max(_run.table_s - MODEL_LOAD_S[_m], 1e-9)
             else:
                 THROUGHPUT[_m][_e] = _run.game_tokens / _run.game_s
+
+        # Fill in missing elicitors from another one, and note where each throughput came from
         for _e in ELICITORS:
             _note = "measured"
+
+            # Borrow another elicitor's throughput when this one has no run
             if _e not in THROUGHPUT[_m]:
                 _donor = next(e for e in ("implicit", "sequence", "explicit") if e in THROUGHPUT[_m])
                 THROUGHPUT[_m][_e], _note = THROUGHPUT[_m][_donor], f"no run: borrowed from {_donor}"
+
             _run = picked[(_m, _e)]
             sources.append({"model": _m, "elicitor": _e, "run": None if _run is None else _run.run,
                             "gpu": None if _run is None else _run.gpu,
                             "tokens/s": round(THROUGHPUT[_m][_e]), "throughput": _note})
 
-    # Explicit's game loop is Bayes and exact IG: its time per trial at the measured size
+    # Time explicit's game loop, which is Bayes and exact IG, per trial at the measured size
     BAYES_S_PER_TRIAL = tables[0].game_s / tables[0].trials if tables else 0.03
 
-    # Whole-run seconds (setup + game), to check the projection against; a cached table's time is added back
     MEASURED_SECONDS = {}
+
+    # Sum each measured run's setup, game and cached table time, to check the projection against
     for (_m, _e), _run in picked.items():
         if _run is not None:
             _table = _run.table_s if _run.table_cached and _run.table_s else 0
             MEASURED_SECONDS[(_e, _m)] = _run.setup_s + _run.game_s + _table
+
     throughput_sources = pd.DataFrame(sources)
     COLORS = ["#2a78d6", "#eb6834", "#1baf7a"]  # fixed categorical order: blue, orange, aqua
+
     return (
         BASE_COUNTRIES,
         BASE_QUESTIONS,
@@ -206,25 +243,31 @@ def _(ELICITORS, gpu, pd, runs):
 @app.cell
 def _(PLAY_METHODS):
     def trial_counts(elicitor, n_candidates, n_targets, trial_length):
-        """Passes in one trial, and the sum of history lengths over those passes.
+        """Count the passes in one trial and the sum of history lengths over those passes, and return both.
 
         Padded tokens are then a * passes + b * history_sum.
         """
+
         passes = history_sum = 0
         steps = min(trial_length, n_candidates)
-        # Target predictions before each question and after the last one, for every play method
+
+        # Count the target predictions before each question and after the last one, for every play method
         for h in range(steps + 1):
             passes += PLAY_METHODS * n_targets
             history_sum += PLAY_METHODS * n_targets * h
-        # Scoring the candidates before each question
+
+        # Count the passes that score the candidates before each question
         for h in range(steps):
             n = n_candidates - h
+
+            # Add the scoring passes of the LLM elicitors; explicit scores from its table
             if elicitor == "implicit":
                 passes += n
                 history_sum += n * h
             elif elicitor == "sequence":
                 passes += n_targets + n + 2 * n_targets * n
                 history_sum += (n_targets + n) * h + 2 * n_targets * n * (h + 1)
+
         return passes, history_sum
 
     return (trial_counts,)
@@ -247,11 +290,14 @@ def _(
     _n = round(BASE_QUESTIONS * KNOWN_FRACTION) - BASE_TARGETS
     mo.stop(None in (MEASURED_TOKENS["implicit"], MEASURED_TOKENS["sequence"]),
             mo.md("**The fit needs a finished implicit and sequence run with recorded costs.**"))
+
     _rows = [trial_counts(e, _n, BASE_TARGETS, BASE_TRIAL_LENGTH) for e in ("implicit", "sequence")]
     _y = [MEASURED_TOKENS["implicit"] / BASE_TRIALS, MEASURED_TOKENS["sequence"] / BASE_TRIALS]
     TOKENS_BASE, TOKENS_PER_TURN = np.linalg.solve(np.array(_rows, float), _y)
-    # Explicit prompts hold one country and one question, with no history
+
+    # Average explicit's tokens per pass: each prompt holds one country and one question, with no history
     EXPLICIT_TOKENS_PER_PASS = (MEASURED_TOKENS["explicit"] or 0.51e6) / EXPLICIT_PASSES
+
     return EXPLICIT_TOKENS_PER_PASS, TOKENS_BASE, TOKENS_PER_TURN
 
 
@@ -270,10 +316,15 @@ def _(
     trial_counts,
 ):
     def project(elicitor, model, countries, questions, n_targets, trial_length, trials, table_cached=False):
-        """Projected passes, padded tokens and seconds for one play run."""
+        """Project the passes, padded tokens and seconds of one play run, and return them with the setup and loop
+        split."""
+
         n_candidates = max(round(questions * KNOWN_FRACTION) - n_targets, 0)
         load = MODEL_LOAD_S[model]
+
+        # Cost explicit by its table and Bayes loop, and the others by their LLM passes
         if elicitor == "explicit":
+            # Fill the table once, unless it is cached
             passes = 0 if table_cached else countries * questions
             tokens = passes * EXPLICIT_TOKENS_PER_PASS
             # Bayes and exact IG work over countries x candidates at each step
@@ -286,15 +337,20 @@ def _(
             tokens = trials * (TOKENS_BASE * per_trial + TOKENS_PER_TURN * history_sum)
             loop = tokens / THROUGHPUT[model][elicitor]
             setup = load
+
         total = setup + loop
+
         return {"passes": passes, "tokens": tokens, "setup_s": setup, "loop_s": loop, "total_s": total,
                 "per_trial_s": total / trials if trials else float("nan")}
 
     def duration(seconds):
-        """Seconds as a short human-readable duration."""
+        """Format seconds as a short human-readable duration, in the largest unit that fits."""
+
+        # Use the largest unit the duration fills
         for unit, size in (("d", 86400), ("h", 3600), ("min", 60)):
             if seconds >= size:
                 return f"{seconds / size:.1f} {unit}"
+
         return f"{seconds:.1f} s"
 
     return duration, project
@@ -346,6 +402,8 @@ def _(
     project,
 ):
     _rows = []
+
+    # Add a row per model and elicitor
     for _model in MODELS:
         for _e in ELICITORS:
             _p = project(_e, _model, BASE_COUNTRIES, BASE_QUESTIONS, BASE_TARGETS, BASE_TRIAL_LENGTH, BASE_TRIALS)
@@ -353,7 +411,9 @@ def _(
             _rows.append({"model": _model, "elicitor": _e, "passes": f"{_p['passes']:,}",
                           "projected": duration(_p["total_s"]), "measured": duration(_m) if _m else "no run",
                           "projected ÷ measured": round(_p["total_s"] / _m, 2) if _m else None})
+
     pd.DataFrame(_rows)
+
     return
 
 
@@ -371,6 +431,7 @@ def _(mo):
 
 @app.cell
 def _(BASE_TARGETS, BASE_TRIALS, BASE_TRIAL_LENGTH, MODELS, mo):
+    # Build the controls for the model, the dataset size and the game
     model = mo.ui.dropdown(MODELS, value="8B" if "8B" in MODELS else MODELS[-1], label="Model")
     countries = mo.ui.slider(steps=[50, 100, 195, 500, 1000, 2000, 5000, 10000], value=195,
                              label="Countries C", show_value=True)
@@ -381,12 +442,14 @@ def _(BASE_TARGETS, BASE_TRIALS, BASE_TRIAL_LENGTH, MODELS, mo):
     trials = mo.ui.number(1, 100000, value=BASE_TRIALS, label="Trials")
     trial_per_country = mo.ui.checkbox(False, label="One trial per country (trials = C)")
     table_cached = mo.ui.checkbox(False, label="Explicit table already cached")
+
     mo.vstack([
         mo.hstack([model], justify="start"),
         mo.hstack([countries, questions], justify="start"),
         mo.hstack([n_targets, trial_length], justify="start"),
         mo.hstack([trials, trial_per_country, table_cached], justify="start"),
     ])
+
     return (
         countries,
         model,
@@ -411,12 +474,16 @@ def _(
     trials,
 ):
     def settings(**overrides):
-        """The current control values, with some replaced."""
+        """Return the current control values as project() arguments, with the given ones replaced."""
+
         s = {"countries": countries.value, "questions": questions.value, "n_targets": n_targets.value,
              "trial_length": trial_length.value, "trials": trials.value}
         s.update(overrides)
+
+        # Play one trial per country when asked
         if trial_per_country.value:
             s["trials"] = s["countries"]
+
         return dict(model=model.value, table_cached=table_cached.value, **s)
 
     return (settings,)
@@ -425,13 +492,17 @@ def _(
 @app.cell
 def _(ELICITORS, duration, mo, pd, project, settings):
     _rows = []
+
+    # Add a row per elicitor
     for _e in ELICITORS:
         _p = project(_e, **settings())
         _rows.append({"elicitor": _e, "LLM passes": f"{_p['passes']:,}", "padded tokens": f"{_p['tokens'] / 1e6:,.1f}M",
                       "setup": duration(_p["setup_s"]), "game loop": duration(_p["loop_s"]),
                       "total": duration(_p["total_s"]), "per trial": duration(_p["per_trial_s"])})
+
     current = pd.DataFrame(_rows).set_index("elicitor")
     mo.vstack([mo.md(f"**Projected run at the current setting** ({settings()['trials']:,} trials)"), current])
+
     return
 
 
@@ -440,10 +511,15 @@ def _(COLORS, ELICITORS, alt, duration, pd, project, settings):
     UNITS = (("days", 86400), ("hours", 3600), ("minutes", 60), ("seconds", 1))
 
     def time_chart(dim, xs, log):
-        """Projected run time for each elicitor as dim takes the values xs, as plain lines labeled at both ends."""
+        """Chart the projected run time of each elicitor as dim takes the values xs, as plain lines labeled at both
+        ends, and return the chart."""
+
+        # Project every elicitor at every x
         curve = pd.DataFrame([{"elicitor": e, dim: x, **project(e, **settings(**{dim: x}))}
                               for e in ELICITORS for x in xs])
         curve["label"] = curve["total_s"].map(duration)
+
+        # Plot seconds on log axes, or pick a readable unit for linear ones
         if log:
             curve["time"], unit = curve["total_s"], "seconds, log scale"
         else:
@@ -451,6 +527,7 @@ def _(COLORS, ELICITORS, alt, duration, pd, project, settings):
             unit, size = next((u, s) for u, s in UNITS if curve["total_s"].max() >= 2 * s)
             curve["time"] = curve["total_s"] / size
 
+        # Encode the axes, colors and tooltips
         scale = alt.Scale(type="log") if log else alt.Scale(domain=[min(xs), max(xs)])
         x = alt.X(f"{dim}:Q", scale=scale, title=f"{dim} (log scale)" if log else dim)
         y = alt.Y("time:Q", scale=alt.Scale(type="log") if log else alt.Scale(), title=f"run time ({unit})")
@@ -458,19 +535,25 @@ def _(COLORS, ELICITORS, alt, duration, pd, project, settings):
                           legend=alt.Legend(orient="top"))
         tooltip = [alt.Tooltip("elicitor:N"), alt.Tooltip(f"{dim}:Q", format=","),
                    alt.Tooltip("passes:Q", format=","), alt.Tooltip("label:N", title="run time")]
+
+        # Draw the lines, and label each one at both ends
         lines = alt.Chart(curve).mark_line(strokeWidth=2).encode(x, y, color, tooltip=tooltip)
         start = (alt.Chart(curve[curve[dim] == min(xs)]).mark_text(align="right", dx=-6)
                  .encode(x, y, text="label:N"))
         end = (alt.Chart(curve[curve[dim] == max(xs)]).mark_text(align="left", dx=6)
                .encode(x, y, text="label:N"))
         layers = [lines, start, end]
+
+        # Mark an hour and a day on log axes
         if log:
             # Reference lines at an hour and a day
             refs = pd.DataFrame({"time": [3600, 86400], "ref": ["1 hour", "1 day"]})
             layers = [alt.Chart(refs).mark_rule(strokeDash=[4, 4], color="gray", opacity=0.5).encode(y="time:Q"),
                       alt.Chart(refs).mark_text(align="left", dy=-6, color="gray")
                       .encode(y="time:Q", x=alt.value(4), text="ref:N"), *layers]
+
         title = f"Run time vs {dim}" + (" (log axes)" if log else f", {min(xs)}–{max(xs)} (linear axes)")
+
         return (alt.layer(*layers).properties(width="container", height=320, title=title)
                 .configure_view(stroke=None).properties(padding={"left": 60, "right": 70, "top": 10, "bottom": 10}))
 
@@ -480,11 +563,13 @@ def _(COLORS, ELICITORS, alt, duration, pd, project, settings):
 @app.cell
 def _(mo, np, time_chart):
     _log_xs = sorted(set(np.geomspace(25, 10000, 40).round().astype(int)))
+
     mo.vstack([
         mo.md("### Log axes, 25 to 10,000"),
         mo.ui.altair_chart(time_chart("questions", _log_xs, log=True)),
         mo.ui.altair_chart(time_chart("countries", _log_xs, log=True)),
     ])
+
     return
 
 
@@ -493,6 +578,7 @@ def _(mo):
     linear_range = mo.ui.range_slider(10, 1000, step=10, value=[10, 300], show_value=True,
                                       label="Linear chart range")
     linear_range
+
     return (linear_range,)
 
 
@@ -500,11 +586,13 @@ def _(mo):
 def _(linear_range, mo, np, time_chart):
     _lo, _hi = linear_range.value
     _linear_xs = sorted(set(np.linspace(_lo, _hi, 60).round().astype(int)))
+
     mo.vstack([
         mo.md(f"### Linear axes, {_lo} to {_hi}"),
         mo.ui.altair_chart(time_chart("questions", _linear_xs, log=False)),
         mo.ui.altair_chart(time_chart("countries", _linear_xs, log=False)),
     ])
+
     return
 
 

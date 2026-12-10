@@ -44,9 +44,11 @@ class ElicitationModel(ABC):
 
 
 def make_tokenizer(name: str):
-    """Load the model's tokenizer and add the <Answer>, <EOS>, ... tokens that mark up the Q/A text."""
+    """Load the model's tokenizer, add the <Answer>, <EOS>, ... tokens that mark up the Q/A text, and return it."""
+
     tokenizer = AutoTokenizer.from_pretrained(name)
     tokenizer.add_special_tokens({"additional_special_tokens": SPECIAL_TOKENS})
+
     return tokenizer
 
 

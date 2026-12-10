@@ -19,22 +19,29 @@ ABOVE, BELOW = "above", "below"
 
 def fmt_number(number: float) -> str:
     """Format a threshold for question text: 1e7 -> "10 million", 50000 -> "50,000", 0.5 -> "0.5"."""
+
+    # Spell large numbers with the largest word that fits
     for size, word in LARGE_NUMBER_WORDS:
         if abs(number) >= size:
             return f"{number / size:g} {word}"
+
     return f"{number:,.0f}" if number == int(number) else f"{number:g}"
 
 
 def log_grid(low: float, high: float) -> list[float]:
     """List the round numbers (ROUND_MANTISSAS x 10^k) covering [low, high], as threshold candidates."""
+
     low = max(low, MIN_LOG_VALUE)
     decades = range(math.floor(math.log10(low)), math.ceil(math.log10(high)) + 1)
+
     return [mantissa * 10**exponent for exponent in decades for mantissa in ROUND_MANTISSAS]
 
 
 def linear_grid(low: float, high: float, step: float) -> list[float]:
     """List the multiples of `step` covering [low, high], as threshold candidates."""
+
     multiples = range(math.floor(low / step), math.ceil(high / step) + 1)
+
     return [round(step * multiple, ROUNDING_DIGITS) for multiple in multiples]
 
 
@@ -47,13 +54,18 @@ def pick_thresholds(values: pd.Series, step: float | None = None, fixed: tuple =
     linear grid. `fixed` adds thresholds that are natural regardless of the
     data (the equator, for example), on whichever side is the minority.
     """
+
+    # Build the candidate grid over the observed range
     values = values.dropna().astype(float)
     grid = linear_grid(values.min(), values.max(), step) if step else log_grid(values.min(), values.max())
 
-    # For each target share, pick the round number whose yes share comes closest to it
     picked = {}
+
+    # Pick the upper-tail thresholds: the round number whose yes share comes closest to each target share
     for target in upper:
         picked.setdefault(min(grid, key=lambda v: abs((values > v).mean() - target)), ABOVE)
+
+    # Pick the lower-tail thresholds, keeping the side already picked for a shared threshold
     for target in lower:
         picked.setdefault(min(grid, key=lambda v: abs((values < v).mean() - target)), BELOW)
 
@@ -61,4 +73,5 @@ def pick_thresholds(values: pd.Series, step: float | None = None, fixed: tuple =
     for threshold in fixed:
         share_above = (values > threshold).mean()
         picked[threshold] = ABOVE if share_above <= MEDIAN else BELOW
+
     return dict(sorted(picked.items()))

@@ -43,6 +43,7 @@ class MatrixElicitor(Elicitor):
     has_posterior = True
 
     def __init__(self):
+        """Start without a matrix; subclasses set one in setup."""
         self.p_yes_matrix = None
 
     def set_matrix(self, p_yes_matrix: torch.Tensor) -> None:
@@ -50,19 +51,24 @@ class MatrixElicitor(Elicitor):
         self.p_yes_matrix = p_yes_matrix
 
     def log_posterior(self, history: History) -> torch.Tensor:
+        """Compute log P(country | history) by exact Bayes over the matrix."""
         return log_posterior(self.p_yes_matrix, history)
 
     def scores(self, history: History, candidates: list[int], targets: list[int]) -> torch.Tensor:
+        """Compute each candidate's exact information gain about the country, ignoring the targets."""
         return info_gain(self.log_posterior(history).exp(), self.p_yes_matrix[:, candidates])
 
     def p_yes(self, history: History, questions: list[int]) -> torch.Tensor:
+        """Predict P(yes | history) for each question by averaging the matrix over the posterior."""
         return predict_yes(self.log_posterior(history).exp(), self.p_yes_matrix[:, questions])
 
 
 class ExactElicitor(MatrixElicitor):
-    """Knows every country's answers (not which country is hidden): exact Bayes over the dataset, the reference."""
+    """An elicitor that knows every country's answers (not which country is hidden): exact Bayes over the dataset, the
+    reference."""
 
     def setup(self, bank: CountryBank, questions: list[int]) -> None:
+        """Use the dataset's own answers as the matrix."""
         self.set_matrix(bank.answers)
 
 
@@ -71,6 +77,7 @@ class TargetDirected:
     drop in the target predictions' entropy, exactly over the matrix) instead of information about the country."""
 
     def scores(self, history: History, candidates: list[int], targets: list[int]) -> torch.Tensor:
+        """Compute each candidate's expected drop in the targets' entropy, exactly over the matrix."""
         return target_info_gain(self.log_posterior(history).exp(), self.p_yes_matrix[:, candidates],
                                 self.p_yes_matrix[:, targets])
 

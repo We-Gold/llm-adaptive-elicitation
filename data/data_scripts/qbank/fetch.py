@@ -14,12 +14,14 @@ RETRY_STATUSES = (429, 500, 502, 503, 504)  # rate limited or transient server e
 
 def make_session(user_agent: str) -> requests.Session:
     """Create an HTTP session that identifies itself and retries timeouts and transient errors."""
+
     session = requests.Session()
     session.headers["User-Agent"] = user_agent
 
     # Retry transient failures on every HTTPS request with exponential backoff
     retry = Retry(total=RETRIES, backoff_factor=RETRY_BACKOFF, status_forcelist=RETRY_STATUSES)
     session.mount("https://", HTTPAdapter(max_retries=retry))
+
     return session
 
 
@@ -30,6 +32,7 @@ def now_utc() -> str:
 
 def write_rows_json(path: Path, meta: dict, rows: list[dict]) -> None:
     """Write {fetched_at, **meta, "rows": rows} to path with one row per line, so raw files stay diffable."""
+
     path.parent.mkdir(parents=True, exist_ok=True)
 
     # Serialize the rows one per line, and the header without its closing brace

@@ -25,6 +25,7 @@ def main() -> None:
     columns prefixed by source: wd_ Wikidata, wb_ World Bank, fb_ CIA World
     Factbook, m49_ UN M49. Known source errors are fixed from overrides.csv.
     """
+
     # Join every source onto the pinned country list and write the table
     features = FeatureTable(
         base=pd.DataFrame(load_countries()),

@@ -73,6 +73,8 @@ class Membership(QuestionFamily):
     fb_abbr: str
 
     def add_to(self, bank: QuestionBank) -> None:
+        """Add the membership question to the bank, merging Wikidata and Factbook answers where both list it."""
+
         # Answer from the Factbook: yes if listed as a full member (not observer, partner, ...)
         question_id = f"member_{self.org}"
         fb_answer = fb_participation(bank).map(
@@ -88,6 +90,7 @@ class Membership(QuestionFamily):
             answers = bank.merge(question_id, {"wikidata": wd_answer, "factbook": fb_answer})
             source = f"{WIKIDATA} + {FACTBOOK} (agreeing)"
             rule = f"{self.wd_label!r} in wd_member_of and {fb_rule}"
+
         bank.add(Question(id=question_id, text=f"Is it a member of {self.display}?", group="membership",
                           source=source, rule=rule, answers=answers))
 

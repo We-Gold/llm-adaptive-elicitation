@@ -45,16 +45,23 @@ PLUG_NAMES = {
 
 def starts_yes_no(column: str) -> AnswerFn:
     """Build an answer function reading Factbook "yes ..." / "no ..." fields, with anything else unknown."""
+
     def answer(text: str) -> bool | None:
+        """Return whether the text starts with yes rather than no, or None when it starts with neither."""
+
         match = re.match(r"(yes|no)\b", text.strip(), re.I)
         return None if match is None else match.group(1).lower() == "yes"
+
     return lambda bank: known(bank.table[column], answer).astype("boolean")
 
 
 def normalize_language(language: str) -> str | None:
     """Fold English dialects into English and drop sign languages."""
+
+    # Drop sign languages
     if SIGN_LANGUAGE in language:
         return None
+
     return ENGLISH if language.endswith(f" {ENGLISH}") else language
 
 

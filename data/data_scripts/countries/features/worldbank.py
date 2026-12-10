@@ -16,6 +16,8 @@ class WorldBankSource(Source):
     key = "iso3"
 
     def load(self) -> SourceFeatures:
+        """Read the raw World Bank files and return their metadata and indicator columns, keyed by iso3."""
+
         # Load the country metadata: region, income level, capital, coordinates
         metadata = json.loads((WORLDBANK_DIR / f"{WORLDBANK_METADATA}.json").read_text())["rows"]
         table = pd.DataFrame(metadata).set_index("iso3")[METADATA_COLUMNS]
@@ -26,8 +28,10 @@ class WorldBankSource(Source):
 
         # Add one column per indicator file, each holding the most recent value per country
         for path in sorted(WORLDBANK_DIR.glob("*.json")):
+            # Skip the metadata file, loaded above
             if path.stem == WORLDBANK_METADATA:
                 continue
+
             indicator = json.loads(path.read_text())
             column = f"{PREFIX}{path.stem}"
             table[column] = pd.Series({row["iso3"]: float(row["value"]) for row in indicator["rows"]})
@@ -35,4 +39,5 @@ class WorldBankSource(Source):
                                     "most recent year")
 
         table.index.name = "iso3"
+
         return SourceFeatures(table, descriptions)

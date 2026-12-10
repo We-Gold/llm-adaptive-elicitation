@@ -15,8 +15,10 @@ CACHE_KEY_LENGTH = 10
 
 
 def table_path(run_dir: str, checkpoint: str, questions: list[int]) -> Path:
-    """Where a checkpoint's predicted country x question table for these questions is cached."""
+    """Return where a checkpoint's predicted country x question table for these questions is cached."""
+
     key = hashlib.sha1(str(sorted(questions)).encode()).hexdigest()[:CACHE_KEY_LENGTH]
+
     return checkpoint_dir(run_dir, checkpoint) / f"p_yes_{key}.pt"
 
 
@@ -26,14 +28,20 @@ class ExplicitElicitor(MatrixElicitor):
     it cost to predict next to it, so a run that reuses it still reports that cost."""
 
     def __init__(self, run_dir: str, checkpoint="best", batch_size=64, device="cpu"):
+        """Remember which checkpoint to predict with; the model loads only if setup has to predict the matrix."""
+
         super().__init__()
         self.run_dir, self.checkpoint, self.batch_size, self.device = run_dir, checkpoint, batch_size, device
 
     def setup(self, bank: CountryBank, questions: list[int]) -> None:
-        """Predict (or load from the cache) P(yes) for every country and game question."""
+        """Predict (or load from the cache) P(yes) for every country and game question, caching a new prediction and
+        its cost, and record the cost in setup_cost."""
+
         # Reuse the predicted matrix if this checkpoint already scored these questions
         cache = table_path(self.run_dir, self.checkpoint, questions)
         cost_file = cache.with_suffix(".cost.json")
+
+        # Load the cached matrix and its cost, or predict and cache them
         if cache.exists():
             predicted = torch.load(cache)
             cost = json.loads(cost_file.read_text()) if cost_file.exists() else {}
@@ -42,6 +50,7 @@ class ExplicitElicitor(MatrixElicitor):
             # Predict it, timing the model load too, and save its cost with it
             with METER.measure() as cost:
                 predicted = self._predict(bank, questions)
+
             cache.parent.mkdir(parents=True, exist_ok=True)
             torch.save(predicted, cache)
             cost_file.write_text(json.dumps(cost.as_dict()))
@@ -53,11 +62,15 @@ class ExplicitElicitor(MatrixElicitor):
         self.set_matrix(p_yes_matrix)
 
     def _predict(self, bank: CountryBank, questions: list[int]) -> torch.Tensor:
-        """Ask the model P(yes) for every country and question, as a [n_countries, len(questions)] matrix."""
+        """Ask the model P(yes) for every country and question, and return it as a [n_countries, len(questions)]
+        matrix."""
+
+        # Load the model and ask it about every country and question
         model = load_trained(self.run_dir, self.checkpoint, self.device).model
         prompts = [explicit_prompt(bank.country_name(country), bank.question_text(question))
                    for country in range(bank.n_countries) for question in questions]
         logits = model.predict(prompts, self.batch_size)
+
         return torch.sigmoid(logits).double().view(bank.n_countries, len(questions))
 
 

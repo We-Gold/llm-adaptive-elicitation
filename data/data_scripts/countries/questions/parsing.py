@@ -36,28 +36,45 @@ def is_pair(text: object) -> bool:
 
 def fb_list(text: str) -> list[str]:
     """Split a Factbook list into lowercase items: "Gold, fish, rice (2023)" -> ["gold", "fish", "rice"]."""
+
+    # Give no items for Palestine's split values
     if is_pair(text):
         return []
+
+    # Drop the trailing year before splitting
     text = re.sub(TRAILING_YEAR, "", text)
+
     return [item.strip().lower() for item in re.split(LIST_SPLIT, text) if item.strip()]
 
 
 def top_partner(text: str | None) -> str | None:
     """Return the first-listed (largest) trade partner of a Factbook partner list."""
+
+    # Give no partner for missing or split values
     if pd.isna(text) or is_pair(text):
         return None
+
     match = re.match(TOP_PARTNER, text)
+
     return match.group(1) if match else None
 
 
 def fb_number(series: pd.Series, pattern: str) -> pd.Series:
     """Parse the first regex group of each text as a float ("12,002 km" -> 12002), "NEGL" as 0."""
+
     def parse(text: str | None) -> float | None:
+        """Parse one text's number, or return None when it has no single number."""
+
+        # Give no number for missing or split values
         if pd.isna(text) or is_pair(text):
             return None
+
+        # Read negligible amounts as zero
         if text.startswith(NEGLIGIBLE):
             return 0.0
+
         match = re.search(pattern, text)
+
         return float(match.group(1).replace(",", "")) if match else None
 
     return series.map(parse).astype("Float64")
@@ -65,22 +82,32 @@ def fb_number(series: pd.Series, pattern: str) -> pd.Series:
 
 def utc_offset(text: str | None) -> float | None:
     """Parse a capital's UTC offset in hours: "UTC+5:30 (10.5 hours ahead of ...)" -> 5.5; "UTC 0 (...)" -> 0."""
+
+    # Give no offset for missing or split values
     if pd.isna(text) or is_pair(text):
         return None
+
     match = re.match(UTC_OFFSET, text)
+
+    # Give no offset for text without one
     if not match:
         return None
 
     # Give the minutes the sign of the hours ("UTC-3:30" -> -3.5)
     hours = int(match.group(1) or 0)
+
     return hours + math.copysign(int(match.group(2) or 0) / 60, hours)
 
 
 def flag_description(text: str | None) -> str | None:
     """Extract the "description:" part of the flag field, dropping its meaning / history notes."""
+
+    # Give no description for missing or split values
     if pd.isna(text) or is_pair(text):
         return None
+
     text = re.sub(r"^description:\s*", "", text)
+
     return re.split(r"\s+(?:meaning|history|note):", text)[0]
 
 
@@ -89,12 +116,16 @@ def fb_memberships(text: str | None) -> dict[str, str | None] | None:
 
     "EU, OAS (observer)" -> {"EU": None, "OAS": "observer"}.
     """
+
+    # Give no memberships for missing values
     if pd.isna(text):
         return None
 
-    # Split on commas outside parentheses, then peel off the "(qualifier)"
     memberships = {}
+
+    # Record each organisation with its qualifier, splitting on commas outside parentheses
     for item in re.split(LIST_SPLIT, text):
         match = re.match(r"^(.*?)\s*(?:\((.*)\))?$", item.strip())
         memberships.setdefault(match.group(1), match.group(2))
+
     return memberships

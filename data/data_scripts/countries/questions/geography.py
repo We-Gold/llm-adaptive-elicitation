@@ -45,6 +45,7 @@ def land_borders(bank: QuestionBank) -> dict[str, set[str]]:
     pair counts if Wikidata has it (in either direction) and either country's
     Factbook land-border text names the other.
     """
+
     table = bank.table
 
     # Convert the Wikidata neighbours to iso3 codes
@@ -54,21 +55,27 @@ def land_borders(bank: QuestionBank) -> dict[str, set[str]]:
 
     # Remove the entries that are not country borders from the Factbook land-border text
     fb_text = table["fb_land_boundaries__border_countries"].fillna("")
+
+    # Blank out each non-country entry
     for entry in NOT_COUNTRY_BORDERS:
         fb_text = fb_text.str.replace(entry, "", regex=False)
+
+    # List the names each country goes by in Factbook text
     names = {iso: [table.at[iso, "name"]] + FB_ALIASES.get(iso, []) for iso in table.index}
 
     def mentions(iso: str, other: str) -> bool:
         """Check whether iso's Factbook land-border text names `other` as a whole word."""
         return any(re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", fb_text[iso]) for name in names[other])
 
-    # Keep the Wikidata pairs that the Factbook confirms, in both directions
     land = {iso: set() for iso in table.index}
+
+    # Add each Wikidata pair that either country's Factbook text confirms
     for country, neighbours in wikidata.items():
         for neighbour in neighbours:
             if mentions(country, neighbour) or mentions(neighbour, country):
                 land[country].add(neighbour)
                 land[neighbour].add(country)
+
     return land
 
 
@@ -76,6 +83,8 @@ class LandBorders(QuestionFamily):
     """One question per country: "Does it share a land border with X?"."""
 
     def add_to(self, bank: QuestionBank) -> None:
+        """Add one land-border question per country to the bank."""
+
         table = bank.table
         land = land_borders(bank)
 
@@ -85,8 +94,11 @@ class LandBorders(QuestionFamily):
 
         # Add one question per country, in name order
         for other in sorted(table.index, key=lambda iso: table.at[iso, "name"]):
+            # Answer yes for its land neighbours, leaving countries without border data unknown
             answers = pd.Series({iso: other in land[iso] for iso in table.index}, dtype="boolean")
             answers[no_data & ~answers] = None
+
+            # Add the question, naming the country as it reads in a sentence
             name = SENTENCE_NAMES.get(other, table.at[other, "name"])
             bank.add(Question(
                 id=f"borders_{other.lower()}", text=f"Does it share a land border with {name}?", group="land_border",

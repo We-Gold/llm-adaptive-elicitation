@@ -16,11 +16,16 @@ class SequenceElicitor(ImplicitElicitor):
     """
 
     def scores(self, history: History, candidates: list[int], targets: list[int]) -> torch.Tensor:
+        """Estimate how much each candidate's answer is expected to reduce the entropy of the target predictions."""
+
         # Write every prompt for the step, so one batched pass scores them all
         prompts = self._prompts(history, targets) + self._prompts(history, candidates)
+
+        # Add the target prompts under each simulated answer of each candidate
         for candidate in candidates:
             for answer in ANSWERS:
                 prompts += self._prompts(history + [(candidate, answer)], targets)
+
         p_yes = torch.sigmoid(self.model.predict(prompts, self.batch_size))
 
         # Split the predictions back into the target entropies now and after each simulated answer
@@ -32,4 +37,5 @@ class SequenceElicitor(ImplicitElicitor):
         # Average the entropy left after each answer, weighted by how likely the model thinks that answer is
         answer_probs = torch.stack([candidate_p_yes, 1 - candidate_p_yes], 1)
         expected_after = (answer_probs * entropy_after.mean(2)).sum(1)
+
         return entropy_now - expected_after

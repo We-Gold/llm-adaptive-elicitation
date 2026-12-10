@@ -19,23 +19,34 @@ GENERATION_SOURCES = ["fossil_fuels", "hydroelectricity", "solar", "wind", "nucl
 
 def generation_share(source: str) -> ColumnFn:
     """Build a column function for one source's share of generation capacity, 0% if a country lists others only."""
+
     def column(table: pd.DataFrame) -> pd.Series:
+        """Return the source's share, reading a missing share as 0% where the country lists other sources."""
+
+        # Find the countries that list any generation source
         listed = [GENERATION + name for name in GENERATION_SOURCES if GENERATION + name in table]
         lists_any = table[listed].notna().any(axis=1)
+
         share = fb_number(table[GENERATION + source], PERCENT)
+
         return share.mask(share.isna() & lists_any, 0.0)
+
     return column
 
 
 def sq_km(series: pd.Series) -> pd.Series:
     """Parse Factbook areas such as "39,960 sq km" or "1.284 million sq km" into km²."""
+
     millions = fb_number(series, SQ_KM_MILLIONS) * 1e6
+
     return millions.combine_first(fb_number(series, SQ_KM))
 
 
 def water_share(table: pd.DataFrame) -> pd.Series:
     """Compute water as a percentage of total area (unknown where the total rounds to 0, i.e. Vatican City)."""
+
     total = sq_km(table["fb_area__total"])
+
     return 100 * sq_km(table["fb_area__water"]) / total.mask(total == 0)
 
 

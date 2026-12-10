@@ -46,10 +46,15 @@ def has_shade(shades: set[str]) -> AnswerFn:
 
 def color_count_is(test: Callable[[int], bool]) -> AnswerFn:
     """Build an answer function applying `test` to the number of colour groups on the flag."""
+
     def answers(bank):
+        """Count the colour groups on each flag and apply `test` to the count."""
+
         n_colors = known(bank.sets("wd_flag_colors"),
                          lambda colors: sum(bool(colors & shades) for shades in FLAG_COLORS.values()))
+
         return known(n_colors, test)
+
     return answers
 
 

@@ -31,6 +31,7 @@ def main() -> None:
     since a narrow question can be the most informative once few candidates are
     left. Near-constant questions and copies of earlier ones are dropped.
     """
+
     # Generate every question, apply researched corrections and write the bank
     bank = QuestionBank(pd.read_csv(PROCESSED_DIR / FEATURES_CSV).set_index("iso3"))
     bank.generate(FAMILIES)

@@ -23,7 +23,9 @@ class PaperSelector(Protocol):
 
 
 def require_language_model(model: ElicitationModel, method: str) -> None:
-    """Fail clearly when a method that simulates answers is given a model that can't."""
+    """Raise a TypeError when a method that simulates answers is given a model that can't."""
+
+    # Reject models that can't simulate answers
     if not isinstance(model, PaperModel):
         raise TypeError(f"method {method} simulates answers with a language model; {model.name} isn't one")
 
@@ -34,17 +36,24 @@ def random(selection: PaperSelection) -> tuple[torch.Tensor, None]:
 
 
 def info_gain(selection: PaperSelection) -> tuple[torch.Tensor, torch.Tensor]:
-    """Choose the candidate with the highest expected information gain under the model."""
+    """Choose the candidate with the highest expected information gain under the model, and return it with the
+    scores."""
+
     scores = selection.model.eig(selection.trial)
+
     return torch.argmax(scores), scores
 
 
 def mcts(selection: PaperSelection) -> tuple[torch.Tensor, torch.Tensor]:
-    """Choose a candidate by Monte Carlo tree search over simulated answers."""
+    """Choose a candidate by Monte Carlo tree search over simulated answers, and return it with the scores."""
+
     require_language_model(selection.model, "mcts")
     trial = selection.trial
+
+    # Search the remaining steps of the trial
     scores = MCTS(selection.model.llm, selection.env, trial.context, trial.designs, trial.targets,
                   trial.answer_token, trial.answer_tokens, depth=trial.trial_length - trial.step - 2)
+
     return torch.argmax(scores), scores
 
 

@@ -26,11 +26,16 @@ def cells(row_html: str) -> list[str]:
 
 def parse_table(page: str) -> M49Table:
     """Parse the page's English M49 table, checking that every row matches the header."""
+
+    # Cut out the English table and split it into rows of cells
     start = page.index('id = "downloadTableEN"')
     table = page[start : page.index("</table>", start)]
     header, *rows = [cells(row) for row in re.findall(r"<tr[^>]*>(.*?)</tr>", table, re.S)]
+
+    # Check that the table has the expected shape
     assert "ISO-alpha3 Code" in header, header
     assert all(len(row) == len(header) for row in rows)
+
     return M49Table(header, rows)
 
 
@@ -43,6 +48,7 @@ def main() -> None:
     LDC / LLDC / SIDS / developed flags.
     """
     # Download the overview page and parse its English table
+
     response = make_session().get(URL, timeout=REQUEST_TIMEOUT)
     response.raise_for_status()
     header, rows = parse_table(response.text)
@@ -53,6 +59,7 @@ def main() -> None:
         writer = csv.writer(file)
         writer.writerow(header)
         writer.writerows(rows)
+
     (UN_M49_DIR / "SOURCE.txt").write_text(f"{URL}\nfetched_at: {now_utc()}\n")
     print(f"saved {len(rows)} countries/areas")
 

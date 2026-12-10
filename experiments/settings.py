@@ -8,17 +8,26 @@ HOLDS_OUT_QUESTIONS = ("group", "question", "countries_and_questions")
 
 
 def setting_parts(name: str, part: str) -> tuple[str, str]:
-    """The (countries part, questions part) of a setting, for part val or test."""
+    """Return the (countries part, questions part) a setting evaluates on, for part val or test."""
+
+    # Reject unknown setting names
     if name not in SETTINGS:
         raise ValueError(f"unknown setting {name!r}; choose from {list(SETTINGS)}")
+
     countries, questions = SETTINGS[name]
+
     return tuple(part if side == "held_out" else side for side in (countries, questions))
 
 
 def check_setting(name: str, unit: str) -> None:
-    """Fail unless a split with this unit holds out what the setting needs."""
+    """Raise a ValueError unless a split with this unit holds out what the setting needs."""
+
     countries, questions = SETTINGS[name]
+
+    # Require a split that holds out countries when the setting tests on new countries
     if countries == "held_out" and unit not in HOLDS_OUT_COUNTRIES:
         raise ValueError(f"setting {name} needs a split that holds out countries, not unit {unit!r}")
+
+    # Require a split that holds out questions when the setting tests on new questions
     if questions == "held_out" and unit not in HOLDS_OUT_QUESTIONS:
         raise ValueError(f"setting {name} needs a split that holds out questions, not unit {unit!r}")

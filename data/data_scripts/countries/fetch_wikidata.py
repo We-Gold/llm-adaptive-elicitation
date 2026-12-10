@@ -73,12 +73,15 @@ class QueryJob(NamedTuple):
 
 def property_query(pid: str, kind: str, qids: list[str]) -> str:
     """Build the SPARQL query for every statement of one property, with rank, dates and extra qualifiers."""
+
     values = " ".join(f"wd:{qid}" for qid in qids)
 
-    # Add optional clauses for the unit of quantities and any extra qualifiers
     unit = ""
+
+    # Fetch the unit of quantity properties
     if kind == "quantity":
         unit = f"OPTIONAL {{ ?st psv:{pid}/wikibase:quantityUnit ?unit . }}"
+
     extra = EXTRA_QUALIFIERS.get(pid, {})
     extra_vars = "".join(f" ?{var} ?{var}Label" for var in extra)
     extra_patterns = "\n  ".join(f"OPTIONAL {{ ?st pq:{qualifier} ?{var} . }}" for var, qualifier in extra.items())
@@ -100,7 +103,9 @@ SELECT ?country ?value ?valueLabel ?unit ?unitLabel ?rank ?start ?end ?pointInTi
 
 def flag_colors_query(qids: list[str]) -> str:
     """Build the SPARQL query for flag colours, which live on the flag item (P163), not on the country."""
+
     values = " ".join(f"wd:{qid}" for qid in qids)
+
     return f"""
 SELECT ?country ?flag ?flagLabel ?value ?valueLabel WHERE {{
   VALUES ?country {{ {values} }}
@@ -112,8 +117,12 @@ SELECT ?country ?flag ?flagLabel ?value ?valueLabel WHERE {{
 
 def run_query(session: requests.Session, query: str, retries: int = RETRIES) -> dict:
     """Run a SPARQL query, retrying rate limits, server errors and truncated responses."""
+
+    # Retry the query until it succeeds or runs out of attempts
     for attempt in range(retries):
         response = session.get(ENDPOINT, params={"query": query, "format": "json"}, timeout=QUERY_TIMEOUT)
+
+        # Return the rows on success, and fail at once on errors that retrying won't fix
         if response.status_code == requests.codes.ok:
             try:
                 return response.json()
@@ -129,32 +138,47 @@ def run_query(session: requests.Session, query: str, retries: int = RETRIES) -> 
             wait = int(response.headers.get("Retry-After", backoff))
             print(f"    HTTP {response.status_code}, retrying in {wait}s")
             time.sleep(wait)
+
     raise RuntimeError(f"query failed after {retries} attempts")
 
 
 def simplify(result: dict) -> list[dict]:
     """Flatten SPARQL JSON bindings to {var: value}, shortening entity URIs to ids."""
+
     rows = []
+
+    # Flatten each binding into a row
     for binding in result["results"]["bindings"]:
         row = {}
+
+        # Keep each variable's value
         for var, cell in binding.items():
             value = cell["value"]
+
+            # Shorten entity URIs to their ids
             if cell["type"] == "uri" and value.startswith(ENTITY_PREFIX):
                 value = value.removeprefix(ENTITY_PREFIX)
+
             row[var] = value
+
         rows.append(row)
+
     return rows
 
 
 def build_jobs(qids: list[str], only: list[str] | None) -> list[QueryJob]:
     """Build one query per property plus flag colours, keeping only those named in `only` if given."""
+
     jobs = [
         QueryJob(f"{pid}_{name}", property_query(pid, kind, qids))
         for pid, (name, kind) in PROPERTIES.items()
         if not only or pid in only
     ]
+
+    # Add the flag-colours query unless `only` leaves it out
     if not only or WIKIDATA_FLAG_COLORS in only:
         jobs.append(QueryJob(WIKIDATA_FLAG_COLORS, flag_colors_query(qids)))
+
     return jobs
 
 
@@ -165,6 +189,8 @@ def main() -> None:
     qualifiers, so choosing current values (latest population, active
     memberships, ...) is left to processing.
     """
+
+    # Parse which properties to fetch
     parser = argparse.ArgumentParser(description="Fetch raw country attributes from Wikidata.")
     parser.add_argument("--only", nargs="+", metavar="PID",
                         help=f"fetch only these properties (or '{WIKIDATA_FLAG_COLORS}')")
@@ -178,6 +204,8 @@ def main() -> None:
     # retrying (including truncated responses)
     session = requests.Session()
     session.headers["User-Agent"] = USER_AGENT
+
+    # Fetch and save each query in turn, pausing between them
     for name, query in jobs:
         print(f"fetching {name} ...")
         rows = simplify(run_query(session, query))

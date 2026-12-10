@@ -24,16 +24,20 @@ class PaperModel(ElicitationModel):
         # Attach the trained adapter
         if adapter:
             llm = PeftModel.from_pretrained(llm, resolve(adapter))
+
         self.llm = llm.eval().to(device)
 
     def predict(self, trial):
-        """Score each answer option of every target, given the Q/A pairs in the context."""
+        """Return the probability of each answer option for every target, given the Q/A pairs in the context."""
+
         context = trial.context.repeat(trial.targets.shape[0], 1)
         probs, _ = get_target_condition_probs(self.llm, context, trial.targets, trial.answer_token,
                                               trial.answer_tokens)
+
         return probs
 
     def eig(self, trial):
         """Estimate each candidate's expected information gain about the targets by simulating its answers."""
+
         return calc_info_gain(self.llm, trial.context, trial.designs, trial.targets, trial.answer_token,
                               trial.answer_tokens)

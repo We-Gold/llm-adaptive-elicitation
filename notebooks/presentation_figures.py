@@ -531,6 +531,65 @@ def _(APPROACHES, OUT, SIZE_LABEL, chart_table, pd, table, yaml):
 
 
 @app.cell
+def _(APPROACHES, COLORS, SERIES, SIZE_LABEL, alt, pd, table):
+    # Gather main's loss curves, with training loss averaged over each validation interval so both share one grid
+    def _curves():
+        """Return the training and validation loss of each (size, approach, step), averaged over seeds, with a band
+        from the lowest to the highest seed."""
+
+        curves = table("main", "training_curves.csv")
+        rows = []
+
+        # Average each run's training loss over the steps since its previous validation
+        for _, run in curves.groupby("run"):
+            run = run.sort_values("step")
+            val = run.dropna(subset=["val/loss"])
+            bins = pd.cut(run.step, [0, *val.step], right=True, labels=list(val.step))
+            train = run.dropna(subset=["train/loss"]).groupby(bins[run["train/loss"].notna()],
+                                                               observed=True)["train/loss"].mean()
+            keys = run.iloc[0][["backbone", "approach", "seed"]].to_dict()
+            rows += [{**keys, "step": s, "split": "Training", "loss": v} for s, v in train.items()]
+            rows += [{**keys, "step": s, "split": "Validation", "loss": v} for s, v in zip(val.step, val["val/loss"])]
+
+        long = pd.DataFrame(rows)
+        out = long.groupby(["backbone", "approach", "split", "step"]).loss.agg(
+            loss="mean", lo="min", hi="max", n_seeds="count").reset_index()
+        out["size"] = out.backbone.map(SIZE_LABEL)
+        out["series"] = out.approach.map(APPROACHES)
+
+        return out
+
+    _data = _curves()
+
+    # Color by approach, as in every other figure, and dash the training loss
+    _keep = [s for s in SERIES if s in set(_data.series)]
+    _color = alt.Color("series:N", legend=None,
+                       scale=alt.Scale(domain=_keep, range=[COLORS[SERIES.index(s)] for s in _keep]))
+    _dash = alt.StrokeDash("split:N", title=None, scale=alt.Scale(domain=["Training", "Validation"],
+                                                                  range=[[6, 4], [1, 0]]),
+                           legend=alt.Legend(symbolType="stroke", symbolStrokeColor="#191919"))
+    _x = alt.X("step:Q", title="Training step", axis=alt.Axis(
+        tickCount=3, labelExpr="datum.value == 0 ? '0' : format(datum.value / 1000, '~g') + 'k'"))
+    _y = alt.Y("loss:Q", title="Loss", scale=alt.Scale(zero=False))
+    _tip = [alt.Tooltip("series:N", title="Model"), alt.Tooltip("size:N", title="Size"),
+            alt.Tooltip("split:N", title="Split"), alt.Tooltip("step:Q", title="Step"),
+            alt.Tooltip("loss:Q", title="Loss", format=".3f"), alt.Tooltip("n_seeds:Q", title="Seeds")]
+
+    # Draw the seed bands and the mean lines, one panel per approach and size, each with its own step range
+    _band = alt.Chart().mark_area(opacity=0.15).encode(_x, alt.Y("lo:Q"), alt.Y2("hi:Q"), color=_color,
+                                                       detail="split:N")
+    _line = alt.Chart().mark_line(strokeWidth=2.5).encode(_x, _y, color=_color, strokeDash=_dash, tooltip=_tip)
+
+    fig_training = alt.layer(_band, _line, data=_data).properties(width=230, height=170).facet(
+        column=alt.Column("series:N", sort=list(APPROACHES.values()), title=None),
+        row=alt.Row("size:N", sort=list(SIZE_LABEL.values()), title=None),
+    ).resolve_scale(x="independent")
+    fig_training
+
+    return
+
+
+@app.cell
 def _(mo):
     mo.md(r"""
     ---

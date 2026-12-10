@@ -22,7 +22,7 @@ APPROACHES = {"explicit": "Explicit", "implicit": "Implicit", "sequence": "Seque
 RESULTS = ROOT / "results"
 RAW_FILES = ("results.jsonl", "metrics.csv", "metrics.jsonl", "config.yaml", "run_info.json")
 # Figures that don't change with the test setting: exported once, without a setting suffix
-SETTING_FREE = {"fig_rule", "table_rule", "table_format", "table_lr", "table_smoothing", "table_hparams",
+SETTING_FREE = {"fig_rule", "fig_training", "table_rule", "table_format", "table_lr", "table_smoothing", "table_hparams",
                 "table_reproduction"}
 NOTEBOOK = ROOT / "notebooks" / "presentation_figures.py"
 WORKSPACE = ROOT / "figures"

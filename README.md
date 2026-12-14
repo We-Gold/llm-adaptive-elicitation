@@ -1,5 +1,7 @@
 # Direct Information Gain Estimation for Adaptive Elicitation with LLMs
 
+**📄 [Final Report (PDF)](docs/Final_report.pdf)** · **📊 [Final Presentation (PDF)](docs/final_presentation.pdf)**
+
 In adaptive elicitation, a model asks questions to learn something hidden, choosing each question to maximize the information it gains. In Twenty Questions, for example, the guesser asks yes/no questions to identify an entity in as few questions as possible.
 
 We play this game with a fixed set of entities, the 195 countries, which an LLM already knows from pre-training.

@@ -1,5 +1,7 @@
 # Direct Information Gain Estimation for Adaptive Elicitation with LLMs
 
+**Weaver Goldman, Damian Jadczak, Omid Mahdavi, Elizabeth Mastrangelo** · CS/DS 541 Deep Learning Final Project, Worcester Polytechnic Institute (Fall 2026)
+
 **📄 [Final Report (PDF)](docs/Final_report.pdf)** · **📊 [Final Presentation (PDF)](docs/final_presentation.pdf)**
 
 In adaptive elicitation, a model asks questions to learn something hidden, choosing each question to maximize the information it gains. In Twenty Questions, for example, the guesser asks yes/no questions to identify an entity in as few questions as possible.
@@ -14,6 +16,8 @@ We compare both against the meta-trained model and target rule of Wang et al. (2
 
 ### Key Findings
 After 10 questions with Llama-3.1-8B, our explicit and implicit models narrow it down to 1.6-2.4 countries versus 10.3 countries for Wang et al. Our explicit and implicit models correctly identify the hidden country in 38-64% of games, versus 10% for Wang et al. Per selected question, explicit is about 60-65 times faster than Wang et al. and implicit about 8-9 times faster.
+
+![Countries remaining vs. questions asked for each method (new questions setting)](figures/src/fig-play-new-questions/figure.svg)
 
 ### Evaluation setup
 
@@ -77,3 +81,8 @@ make bundle                  # zip the results
 | [Baseline reproduction](docs/baseline.md) | B Baseline Reproduction |
 | [Running experiments](docs/experiments.md) | Experiment files, Slurm, results, W&B, troubleshooting |
 | [Figures](figures/README.md) | All figures and tables |
+
+
+## Acknowledgments
+
+Experiments were run on WPI's Turing high-performance computing cluster. We thank Wang et al. (2025) for releasing the code we used to reproduce their baseline.
